@@ -30,7 +30,7 @@ import type { RentalBreakdown } from "../../wasm/bridge";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
-import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useMoney, usePrefersReducedMotion } from "../hooks";
+import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport } from "../hooks";
 
 const { Text } = Typography;
 
@@ -247,16 +247,21 @@ export default function RentalPanel() {
   /** CNY 规范值 → 展示币种数值（瀑布图几何数据同源换算；rate 不可用时恒等） */
   const convert = (v: number): number => (rate !== null ? cnyToDisplay(v, rate) : v);
   /** 窄视口下结果 Descriptions 切纵向堆叠（标签上/值下），避免长 label 挤压数值列。
-   *  P10 ≤480 紧档：isCompact 承载图高 200 与图注下沉（槽 240 内共存） */
+   *  P10 ≤480 紧档：isCompact 承载图高 200 与图注下沉（槽 240 内共存）。
+   *  矮视口档（H<850）：isShort 承载瀑布图 240→210（第 4 轮复测 F1：1366×650·en
+   *  4/4 页内容 334>316 落页 18px 静默裁切 + 守卫挂横幅——图位 -30px 收口，en 两行
+   *  图注 38px 为最大内容档；768/720 矮档同收紧、≥850 档不变） */
   const isNarrow = useIsNarrowViewport();
   const isCompact = useIsCompactViewport();
+  const isShort = useShortViewport();
 
   const [group, setGroup] = useState<CityGroup | null>(null);
   const [groupCities, setGroupCities] = useState<CityRentParams[]>([]);
   const [repParams, setRepParams] = useState<CityRentParams | null>(null);
   /** P10 槽契约（§1.2 L4/L5；life 资产组与 pro 购房组两宿主共用）：结果 ⇄ 参数两态
    *  等高互换（槽 320 = D5 宽档图位）；超行走槽内分页——结果 3 页（摘要 / 瀑布图 240
-   *  D5 档：收租图 280 并入 240 档为 p10-spec §1.2 L5 有意变更登记 / 年度明细），
+   *  D5 档：收租图 280 并入 240 档为 p10-spec §1.2 L5 有意变更登记；矮档 H<850 210
+   *  = 第 4 轮复测 F1 收口登记 / 年度明细），
    *  参数 3 页（第 3 轮验收 F-01：房价租金利率年限 / 持有成本 / 城市参数） */
   const [slot, setSlot] = useState<"out" | "params">("out");
   const [outPage, setOutPage] = useState(0);
@@ -749,10 +754,11 @@ export default function RentalPanel() {
       ) : null}
       {/* C3 ⑥ 窄屏降级：瀑布图不渲染（<768 由样式层 media 承载信息无损降级——年度明细页 1 承载）；
           md+ 桌面图表 + 明细表并存（数据表替代即该明细表，C5 口径）。
-          P10 L5 槽：瀑布图 280 并入 240 档（p10-spec §1.2 L5 有意变更登记） */}
+          P10 L5 槽：瀑布图 280 并入 240 档（p10-spec §1.2 L5 有意变更登记）；
+          矮档 H<850 210（第 4 轮复测 F1：650·en 4/4 页 334>316 落页裁切 18px——图位 -30 收口） */}
       {data && outPage === 3 && waterfallRows && waterfallRows.length > 0 ? (
             <div className="wf-waterfall-chart" role="img" aria-label={t("rental.waterfallAria")}>
-              <ResponsiveContainer width="100%" height={isCompact ? 180 : 240}>
+              <ResponsiveContainer width="100%" height={isCompact ? 180 : isShort ? 210 : 240}>
                 <BarChart
                   data={waterfallRows}
                   margin={{ top: 24, right: 16, bottom: 0, left: 0 }}

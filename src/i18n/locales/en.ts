@@ -198,7 +198,9 @@ const en = {
       backLabel: "Back to task navigation",
     },
     migrate: {
-      notice: "The default view now uses the four-task navigation; the original nine panels live in Pro mode.",
+      // P10-F 修复轮（375×667 en 溢出归因）：94 字符在 <480 折两行压公式解构行——
+      // 缩至单行事实陈述；zh/zh-Hant 原文 CJK ≤30 字单行不动。
+      notice: "Nine original panels moved to Pro mode.",
     },
     // P10 §7 新键（L1 life 页 5 组新分段标签：规划 = 积累+养老组、资产 = 负债+收租组）
     lifeGroupPlan: "Planning",
@@ -889,7 +891,9 @@ const en = {
     lensAfterDepleted: "Depleted — all later years stay at 0",
     // ---- P9 life events (docs/p9-spec.md §10 key budget) ----
     eventsTitle: "Life events",
-    eventsEmpty: "No life events yet — add the first one; a home purchase, child-raising or health phase will take effect in the timeline",
+    // P10-F 修复轮（375×667 en life 溢出归因）：104 字符折三行（+54px）——缩至单行，
+    // 语义由按钮就近承载；zh/zh-Hant 原文 CJK 37 字 ≤2 行不动。
+    eventsEmpty: "No life events yet — add the first one below.",
     eventAdd: "Add event",
     eventCount: "{{count}} / 20",
     eventKindHome: "Home purchase",

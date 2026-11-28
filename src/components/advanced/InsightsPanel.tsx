@@ -164,8 +164,11 @@ export default function InsightsPanel() {
   const isNarrow = true;
   void useIsNarrowViewport;
   void useIsWorkbenchViewport;
-  /** E2 链条每页行数（≤480 档与深矮档 3 行 / 其余 4 行）；末页 = 锚点分节 */
-  const chainPerPage = isCompact || isShort ? 3 : 4;
+  /** E2 链条每页行数（≤480 紧档 2 行 / 深矮档 3 行 / 其余 4 行）；末页 = 锚点分节。
+   *  第 5 轮验收 F-01：375×667 en 紧档 3 行/页时链条页 1–3 活动面板根 Δ32/72/68
+   *  （398/438/434 > 366 预算）静默裁切 → 守卫挂横幅违例——紧档降 2 行/页收口，
+   *  页数由链条式二级分页既有机制承载（intro 恒首行不随行数增） */
+  const chainPerPage = isCompact ? 2 : isShort ? 3 : 4;
   const chainPages = Math.ceil(INSIGHT_CHAIN_STEPS.length / chainPerPage);
   const chainTotal = chainPages + 1;
   const safeSecPage = Math.min(secPage, chainTotal - 1);
@@ -253,12 +256,18 @@ export default function InsightsPanel() {
         <SlotPager label={t("insights.entryChain")} total={chainTotal} page={safeSecPage} onPage={setSecPage} />
       </div>
 
-      {/* —— E3 数据与来源（页 1 = 市场平均 / 页 2 = 育儿成本） —— */}
+      {/* —— E3 数据与来源（页 1 = 市场平均行 / 页 2 = 市场口径注 / 页 3 = 育儿成本；
+          第 5 轮验收 F-01：原页 1 行+注 368>366 压线裁切——口径注独立成页，
+          SlotPager 2→3 页（§2.5-8 条目内二级分页扩至数据与来源分节） —— */}
       <div className="wf-entry" hidden={entryId !== "data"}>
         {safeSecPage === 0 ? (
           <div className="wf-entry-sec">
             <SectionTitle titleKey="insights.marketTitle" />
             <EntryRows entries={INSIGHT_MARKET_ENTRIES} compact={isNarrow} />
+          </div>
+        ) : safeSecPage === 1 ? (
+          <div className="wf-entry-sec">
+            <SectionTitle titleKey="insights.marketTitle" />
             <Text type="secondary" className={isNarrow ? "wf-insight-note wf-entry-reading" : "wf-insight-note"}>
               {t("insights.marketNote")}
             </Text>
@@ -296,7 +305,7 @@ export default function InsightsPanel() {
             </div>
           </div>
         )}
-        <SlotPager label={t("insights.entryData")} total={2} page={safeSecPage} onPage={setSecPage} />
+        <SlotPager label={t("insights.entryData")} total={3} page={safeSecPage} onPage={setSecPage} />
       </div>
 
       {/* —— E4 医疗与证据（页 1 = 证据说明 / 页 2 = 医疗预留；P10fix §2.5-8 有意变更登记：

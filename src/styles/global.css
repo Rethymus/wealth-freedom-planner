@@ -891,6 +891,33 @@ body {
   }
 }
 
+/* 第 5 轮验收 F-02（375 en 单行切换控件双侧截断无省略号）：flex 居中载体上
+   text-overflow 不生效——文本是匿名 flex 项，超出按钮盒后双侧对称裁切（实测条目
+   span 实宽 113 落在 61px 按钮内呈「ula & t」「a & sou」）。≤480 紧档三处（公式原理
+   条目 SegBar / R1 分组条 / 组内页签）改块级单行省略：span 本级 block + 行高居中，
+   ellipsis 在块级文本上生效；可访问名全文仍由 input/label 语义承载（在册「单行
+   省略＋aria 全文兜底」机制同形，zh 两语标签 2–6 字不受影响） */
+@media (max-width: 479.9px) {
+  .wf-segbar .arco-radio-button-inner,
+  .wf-adv-seg .arco-radio-button-inner {
+    display: block;
+    line-height: 44px;
+  }
+
+  .wf-adv-tabs .arco-tabs-header-title {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .wf-adv-tabs .arco-tabs-header-title-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 /* SlotBox：等高槽容器（P10 骨架修复轮：flex 填充剩余空间——槽外固定区恒定时槽高恒定，
    内容切换等高互换、替换不加高；min-height 下限由调用方经 props 传入（图槽 200 硬底线）。
    overflow:hidden 的静默裁切由 A1 判定②′显式拦截：槽内容超限须由槽内分页消化，
@@ -1072,6 +1099,16 @@ body {
 
   .wf-entry .wf-group-line {
     margin: 8px 0 4px;
+  }
+}
+
+/* 第 5 轮验收 F-01 补档：375×667 en 链条条目 2 行/页仍余高行对 Δ10/6（页 3/4，
+   376/372 > 366 预算）——行文字 14px→caption 12px/18px 档（.wf-entry-reading 同源
+   先例），en 4 行折行行省 ~16px；紧档（≤480）承载，桌面档不动 */
+@media (max-width: 479.9px) {
+  .wf-entry .wf-insight-row .arco-typography {
+    font-size: var(--wf-text-caption);
+    line-height: 18px;
   }
 }
 
