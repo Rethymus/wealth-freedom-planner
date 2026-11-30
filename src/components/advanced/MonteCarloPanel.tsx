@@ -1267,15 +1267,22 @@ export default function MonteCarloPanel() {
           ) : null}
         </>
       ) : (
-        /* C6 空态组件化：未运行空态从 Alert 改为 Empty（错误仍用 Alert type="error"）；
-           T6 = S6 空态人格化：同族「未上弦的刻度尺」图形经 Empty icon 参数注入（两态共用） */
-        <Empty
-          style={{ marginTop: 8 }}
-          icon={<EmptyRulerArt size={56} />}
-          description={
-            returnMode === "bootstrap" ? t("mc.placeholderBootstrap") : t("mc.placeholder")
-          }
-        />
+        /* P14 案例②（IC-2）：结果空态由 arco Empty 改自研 stage（ADR-001 域内自研，零新库）——
+           三点（图形/文案/运行钮）收敛为垂直居中单列（H2 共轴 + A2 固定窄列 464，
+           .wf-empty-stage 承载），运行钮从槽外 .wf-mc-actions 行迁入列内（该行仅结果态
+           渲染）；T6 = S6 空态人格化：EmptyRulerArt 本体与取色零改动、size 56 不缩放
+           （A3/AP4 签名元素红线）；文案键 mc.placeholder / mc.placeholderBootstrap 零新键
+           （裁决 C-2：描述句兼任标题语义）。首跑完成帧 stage↔actions 行一次交换位移
+           （约 52px，与 A8 播报同帧——登记预期形态）。 */
+        <div className="wf-empty-stage">
+          <EmptyRulerArt size={56} />
+          <Text type="secondary" className="wf-empty-stage-desc">
+            {returnMode === "bootstrap" ? t("mc.placeholderBootstrap") : t("mc.placeholder")}
+          </Text>
+          <Button type="primary" loading={running} onClick={run} disabled={running} className="wf-pressable">
+            {t("mc.run")}
+          </Button>
+        </div>
       )}
       {/* 结果槽分页（P12 起 4 页：耗尽概率+统计前 4 行 / 统计后 6 行+策略口径 / 主图 /
           MDD 读数——3→4 页有意变更登记，docs/p12-spec.md §3.1） */}
@@ -1284,16 +1291,19 @@ export default function MonteCarloPanel() {
         )}
       </SlotBox>
 
-      <div className="wf-mc-actions">
-        <Button type="primary" loading={running} onClick={run} disabled={running} className="wf-pressable">
-          {t("mc.run")}
-        </Button>
-        {running ? (
-          <span className="wf-mc-running">
-            <Spin size={14} /> <Text type="secondary">{t("mc.running")}</Text>
-          </span>
-        ) : null}
-      </div>
+      {/* P14 案例②（IC-2）：仅结果态/重运行态渲染——空态态运行钮已迁入 .wf-empty-stage 列内 */}
+      {data ? (
+        <div className="wf-mc-actions">
+          <Button type="primary" loading={running} onClick={run} disabled={running} className="wf-pressable">
+            {t("mc.run")}
+          </Button>
+          {running ? (
+            <span className="wf-mc-running">
+              <Spin size={14} /> <Text type="secondary">{t("mc.running")}</Text>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       {error ? <Alert type="error" style={{ marginTop: 4 }} content={error} /> : null}
 

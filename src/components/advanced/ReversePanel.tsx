@@ -307,7 +307,10 @@ export default function ReversePanel() {
   if (isNarrow || isShort) {
     const safeRevPage = Math.min(revPage, 3);
     return (
-      <div ref={hostRef}>
+      /* P14 案例④（IC-4）：分页态槽盒定格致密——wf-reverse-paged 标记 ≥768 档
+         .wf-slot 定格（flex: 0 0 auto，恢复 SlotBox 请求高 200 下限语义，勿被
+         .wf-slot flex:1 1 0 拉满；<768 窄档零触碰，F-02 修复语义保值） */
+      <div ref={hostRef} className="wf-reverse-paged">
         <SlotBox height={200}>
           <div className="wf-slot-body">
             {safeRevPage <= 1 ? (

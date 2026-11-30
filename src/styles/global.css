@@ -106,6 +106,9 @@
   /* —— 顶栏几何（md+ 顶栏最小高度；悬浮输出卡吸附偏移由它派生） —— */
   --wf-topbar-h: 56px;
 
+  /* —— 布局几何（P14 §4 增补：尺寸令牌主题无关，零深色覆盖、零对比度涉面） —— */
+  --wf-empty-stage-w: 464px; /* MC 结果槽空态 stage 列宽（A2 宽档 464）：三件共轴定宽（§2） */
+
   /* —— 阴影层级（主题组） —— */
   --wf-shadow-1: 0 1px 2px rgba(29,33,41,0.06);
   --wf-shadow-2: 0 2px 6px rgba(29,33,41,0.08), 0 8px 24px rgba(29,33,41,0.08);
@@ -971,6 +974,18 @@ body {
   flex-direction: column;
 }
 
+/* P14 案例④（IC-4）：pro 反向分页态槽盒定格——分页切片内容定长（页 0/1 字段×3、
+   页 2 算例、页 3 读数），槽下余高以卡级负空间呈现（C1 固定盒 / H4 渐进披露正名），
+   恢复 SlotBox 请求高 200 下限语义。≥768 档专用（媒体条件隔离，<768 窄档分页分支
+   零触碰——F-02 修复语义保值）；整叶态不挂 wf-reverse-paged 零变化。
+   en 折行使槽至 212 为登记预期（IC-4 登记带，非违例）。 */
+@media (min-width: 768px) {
+  .wf-reverse-paged .wf-slot {
+    flex: 0 0 auto; /* 覆写 .wf-slot flex:1 1 0——定格不下拉不满 */
+    height: auto; /* SlotBox 内联 minHeight:200（slots.tsx）保持下限语义 */
+  }
+}
+
 .wf-slot-body {
   min-height: 0;
   flex: 1 1 auto;
@@ -1171,6 +1186,7 @@ body {
 @container principles (min-width: 768px) {
   .atlas-principles-body {
     max-width: 688px;
+    width: 100%; /* P14 案例③（IC-3）：688 意图落为实际布局值——取消 flex 拉伸后 shrink-to-fit=chip 自然宽（实测 611.7）不再决定列宽；content-box 下 content=688 → clientWidth=720 / border-box=722（评审 F2 口径登记） */
     margin-inline: auto;
   }
 }
@@ -1352,9 +1368,11 @@ body {
   flex-direction: column;
 }
 
-/* 原理档案页：阅读体撑满页框（内容溢出上抛页级） */
+/* 原理档案页：内容定格（P14 案例③ IC-3——P10「阅读体撑满页框」拉伸语义退役：
+   列内尾随空带出卡，余高以页底画布负空间呈现；溢出上抛页级语义保留不变，
+   principles 无 .wf-slot 宿主，定格不触发判定②′） */
 .atlas-page > .atlas-principles-body {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
 }
 
@@ -1488,6 +1506,14 @@ body {
   }
 
   .wf-slot .arco-empty-description {
+    font-size: var(--wf-text-caption);
+    line-height: 17px;
+  }
+
+  /* P14 IC-5 紧档等值迁移：MC 空态自研 stage 的文案紧档 caption 12/17 与
+     .arco-empty-description 同值迁移（MC 一宿；缺失即紧档空态文案回退 14px 档
+     致预算违例——零回退清单在册）；其余 Empty 宿主（seq 等）仍走上一条规则 */
+  .wf-slot .wf-empty-stage-desc {
     font-size: var(--wf-text-caption);
     line-height: 17px;
   }
@@ -1851,6 +1877,30 @@ body {
   margin-top: 8px;
 }
 
+/* P14 案例①（IC-1）：freedom 明细槽注行沉底——明细数据组上对齐 + 组间负空间 +
+   口径注沉底锚定，槽底缘恒由注行收尾、尾随空档消失（C1 内容定格 / H3 负空间分组）。
+   整块 @media (min-width: 768px) 门槛化（评审 F1）：本块选择器（`.wf-output-breakdown`
+   0-1-0 与 `.wf-output-breakdown > .wf-panel-note` 0-2-0）与紧档规则
+   `.wf-output-breakdown .wf-panel-note { margin-top: 2px }`（≤479.9 块内）特异度不占优，
+   无媒体条件则源序后者必胜、紧档将被 margin-top:auto 覆写——隔离只能靠媒体条件；
+   与 hooks.ts NARROW_MEDIA_QUERY "(max-width: 767.9px)" 精确互补，480–767.9 段维持
+   基线 .wf-panel-note margin-top:8px 零触碰。宿主唯一性：.wf-output-breakdown 全仓
+   仅 freedom 输出卡（BasicCalculator.tsx）在用，pro 明细表（.wf-amortize-table，
+   LoanPanel）与敏感性槽不受涉。 */
+@media (min-width: 768px) {
+  .wf-output-breakdown {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: var(--wf-space-3); /* 12px：注行沉底后注行底缘→槽底缘恒 12px（A1-2 [4,20] 带内）；缺此则距离恒 0 几何不可达（评审 F3） */
+  }
+  .wf-output-breakdown > .wf-panel-note {
+    margin-top: auto;
+    padding-top: var(--wf-space-2); /* 8px：注行与表尾最小间距（既有刻度令牌） */
+  }
+}
+
 /* 数值字段 */
 .wf-field-row {
   margin-bottom: 4px;
@@ -2040,6 +2090,24 @@ body {
 }
 
 /* 蒙特卡洛 */
+/* P14 §2 空态构图小件：MC 结果槽空态三件（图形/文案/运行钮）垂直居中单列——
+   共中心轴（H2）+ 定宽列（A2 宽档 --wf-empty-stage-w 464）；EmptyRulerArt 本体
+   与取色零改动、56px 不缩放（S6 签名元素红线）；文案走 --wf-text-secondary 在册
+   对（零新色令牌）；运行钮同 onClick/loading/disabled/wf-pressable 口径迁入列内 */
+.wf-empty-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* 三件共中心轴（H2） */
+  justify-content: center; /* 槽内垂直居中 */
+  gap: var(--wf-space-4);
+  text-align: center;
+  width: 100%;
+  max-width: var(--wf-empty-stage-w);
+  margin-inline: auto;
+}
+
 .wf-mc-actions {
   display: flex;
   align-items: center;
