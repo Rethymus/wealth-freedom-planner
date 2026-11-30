@@ -24,9 +24,9 @@
  *   - 静态服务 spawn <drv>/serve-dist.mjs <cwd>/dist <port>（端口占用则顺延，探测
  *     本机空闲端口起服）；gotoTask 携 ?task= 深链，等待 atlas 页根可见 + 落定。
  *
- * 输出：汇总 JSON 摘要（组数 / 失败组 / 白名单计数 / 耗时；白名单计数经 §6.1 管道
- * 聚合：window.__zs.phantomWhitelisted → done 帧 out → runSweep record → 汇总总计），
- * 失败组逐条列 state + issue。
+ * 输出：汇总 JSON 摘要（组数 / 失败组 / 两白名单计数 / 耗时；白名单计数经 §6.1 / P13
+ * §2.2 同构管道聚合：window.__zs.{phantomWhitelisted,hclipWhitelisted} → done 帧 out →
+ * runSweep record → 汇总总计），失败组逐条列 state + issue。
  *
  * 用法：node scripts/check-zero-scroll.mjs [--quick|--full]（npm run check:zeroscroll）
  */
@@ -202,7 +202,7 @@ async function main() {
   // 由在册组判定）——原「组数 300（含低于下限档 30 组）」易误读为 300 的子集。
   console.log(
     `[check-zero-scroll] ${QUICK && !FULL ? "--quick" : "--full"} 汇总：在册组数 ${summary.groups}（另：低于下限档 ${summary.belowFloor.groups} 组独立登记，不进 PASS 计数）、` +
-      `失败组 ${failedGroups.length}、幻影盒白名单计数 ${summary.phantomWhitelisted}、耗时 ${elapsed}s。`,
+      `失败组 ${failedGroups.length}、幻影盒白名单计数 ${summary.phantomWhitelisted}、横向裁切白名单计数 ${summary.hclipWhitelisted}、耗时 ${elapsed}s。`,
   );
   for (const r of failedGroups) {
     for (const f of r.failed) {
@@ -218,6 +218,7 @@ async function main() {
       groups: summary.groups,
       failedGroups: failedGroups.length,
       phantomWhitelisted: summary.phantomWhitelisted,
+      hclipWhitelisted: summary.hclipWhitelisted,
       belowFloorGroups: summary.belowFloor.groups,
       elapsedSec: elapsed,
     })}`,

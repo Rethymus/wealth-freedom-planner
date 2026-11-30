@@ -25,6 +25,21 @@
  *   ⑤ 提示不遮挡（P10fix §4-A4）：活动 Message 容器（.arco-message-wrapper-bottom /
  *      -top 任一存在且非空）与 .atlas-switch rect 不相交；.wf-fallback-banner 在
  *      文档流中与 .atlas-switch rect 不相交。
+ *   ⑥ doc 级横溢（P13 §1.1）：document.documentElement.scrollWidth >
+ *      window.innerWidth + 2 即挂——body 直挂元素与 .atlas-page 兄弟层撑宽文档不在
+ *      ① 页根枚举基（fixed portal 不参与 document.scrollWidth，构造零误杀，覆盖边界
+ *      随注释登记）；无 ellipsis 豁免——doc 级测文档几何，省略载体盒越出视口属真溢出，
+ *      与 ① 页根口径一致；belowFloor 收窄与 ① 同构（无 wf-fallback-scroll 才挂 P7）。
+ *   ⑦ 元素级可见裁切（P13 §1.2）：骑乘 ② 全后代枚举同一体内新增分支（不二次枚举）；
+ *      判定序按序短路——1 可见性三重门（rect.width>0 && rect.height>0 &&
+ *      offsetParent!==null，display:none/[hidden] 子树按构造出局）→ 2 右缘挂起条件
+ *      （rect.left < vw && rect.right > vw + 2；整体离屏 left ≥ vw 不拦、width=0 不拦）
+ *      → 3 ellipsis 祖先链豁免（§1.4，构造性豁免零计数）→ 4 ② 计挂容器祖先豁免
+ *      （祖先 overflowX ∈ {auto,scroll} 且 scrollWidth > clientWidth + 2 即跳过——防双计、
+ *      防可达内容误判静默；hidden 祖先不豁免，C-4）→ 5 HCLIP_WHITELIST 命中（计数
+ *      hclipWhitelisted，不判挂）→ 6 挂 P8。整分支在 belowFloor 回退档
+ *      （wf-fallback-scroll 在位）跳过。不接幻影盒白名单（其补救对象为不可见 input
+ *      自身盒，被第 1 步按构造排除；PHANTOM_WHITELIST 不豁免任何可见元素，§1.5 分册）。
  *
  * 遍历协议（visitedTasks 门控下的前置遍历 + 叶/槽贪心遍历）：
  *   - 先经任务切换逐页首展挂载（App.tsx visitedTasks），再逐页遍历；
@@ -74,7 +89,8 @@ export const THEMES = ["light", "dark"];
 
 /** 页内单步状态机（每步一个控制动作 + 断言；供 GUI 通道 ≤3s 预算的 evaluate 逐步驱动）。
  *  游标驻留 window.__zs（页面上下文跨 evaluate 持续）；返回 {done, state, issues, states,
- *  phantomWhitelisted?}（P12 §6.1 增列——白名单命中计数，返回契约向后兼容增列）。
+ *  phantomWhitelisted?, hclipWhitelisted?}（P12 §6.1 / P13 §2.2 增列——两白名单命中计数，
+ *  返回契约向后兼容增列）。
  *  低于下限档收窄口径由 runSweep 在 gotoTask 后置 window.__zsBelow = true 承载
  *  （本函数经 .toString() 注入页面、闭包不随行——配置只能走 window；页面重载后
  *  默认 undefined = 常规口径）：①放行 wf-fallback-scroll 页根 + 收尾补横幅在位
@@ -91,6 +107,13 @@ export const THEMES = ["light", "dark"];
  *    不豁免命中盒溢出，更不豁免任何可见元素）；
  *  ③ 计数管道：window.__zs.phantomWhitelisted 跨 evaluate 持续累计，done 分支随 out
  *    返回并清理（runSweep 逐组写 record 后汇总）。
+ *
+ * P13 §1.5 判定⑦ 豁免白名单（HCLIP_WHITELIST）与幻影盒白名单（PHANTOM_WHITELIST）
+ * 分册：匹配对象不同（可见元素自身 vs 不可见 input 自身盒）、豁免机制不同（跳过判定⑦
+ * vs 改测命中盒几何）、计数管道独立（hclipWhitelisted / phantomWhitelisted 分列，审计
+ * 互不稀释）。豁免三通道区分（审计口径）：可见性门出局 / ellipsis 与 ② 祖先豁免
+ * （零计数）/ 白名单豁免（+1，§2.2 管道可查）——静默豁免零容忍。治理沿幻影盒保守
+ * 默认先例：空册合入，新增条目先补证据注释再施工。
  */
 export function pageStepFn() {
   return async function inPageStep() {
@@ -100,10 +123,28 @@ export function pageStepFn() {
     // p10fix-spec.md:420）——溢出系「隐藏 input 自身盒」假阳性，非真实可滚容器；
     // 白名单条目须附证据注释，新增幻影源先补条目再施工。
     const PHANTOM_WHITELIST = [".wf-segbar input", ".wf-adv-seg input"];
+    // P13 §1.2/§2.1 判定⑦ 视口右缘裁切豁免白名单（本函数字符串化注入页面、闭包常量
+    // 不随行——白名单以字面量内置函数体，幻影盒先例同款约束）。与 PHANTOM_WHITELIST
+    // 分册（§1.5）：匹配语义 = el.matches(sel) 整元素匹配（非命中盒、非子级）——豁免
+    // 粒度 = 元素级；命中 → 跳过判定⑦ 并计数 hclipWhitelisted（+1，审计可查）。
+    // 条目格式（三段缺一不可）：
+    //   "selector" —— 豁免轴（right；left 预留本轮未启用）｜证据：docs/pXX-spec.md:行
+    //   ＋实测几何（视口档/语言、right−vw Δpx、成因一句话）｜豁免范围：仅判定⑦该轴，
+    //   ①/②/②′/⑥ 不豁免。保守默认：白名单外命中照挂，先补条目+证据再施工。
+    const HCLIP_WHITELIST = [];
     const belowFloor = window.__zsBelow === true;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const rectsIntersect = (a, b) =>
       a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    // P13 §1.4 判定⑦ ellipsis 意图豁免：el 至页根（stop，防走全文档）逐级查 computed
+    // text-overflow:ellipsis，任一命中即「单行省略＋aria 全文兜底」在册机制本体 →
+    // 跳过 ⑦（构造性豁免，不计数）。② 既有载体自判（:167 时代口径）零回退。
+    const inEllipsisCarrier = (el, stop) => {
+      for (let n = el; n && n !== stop; n = n.parentElement) {
+        if (getComputedStyle(n).textOverflow === "ellipsis") return true;
+      }
+      return false;
+    };
     const assertNow = () => {
       const issues = [];
       const page = document.querySelector(".atlas-page:not([hidden])");
@@ -128,6 +169,24 @@ export function pageStepFn() {
           issues.push(`P1页面横向溢出 ${page.scrollWidth}>${page.clientWidth}`);
         }
       }
+      // ⑥ doc 级横溢（P13 §1.1，与 ① 并列不替代）：document.documentElement 口径——
+      //    body 直挂元素与 .atlas-page 兄弟层撑宽文档不在 ① 页根枚举基；fixed portal
+      //    不参与 document.scrollWidth（构造零误杀，覆盖边界随注释登记）。无 ellipsis
+      //    豁免——doc 级测文档几何，省略载体盒越出视口属真溢出，与 ① 页根口径一致。
+      //    belowFloor 收窄与 ① 同构：回退档滚动显式可达，非静默。
+      const docEl = document.documentElement;
+      if (docEl.scrollWidth > window.innerWidth + 2) {
+        if (belowFloor) {
+          if (!page.classList.contains("wf-fallback-scroll")) {
+            issues.push(`P7文档横向静默裁切 ${docEl.scrollWidth}>${window.innerWidth}（无 wf-fallback-scroll）`);
+          }
+        } else {
+          issues.push(`P7文档横向溢出 ${docEl.scrollWidth}>${window.innerWidth}`);
+        }
+      }
+      // ⑦ 整分支收窄（P13 §1.2）：belowFloor 回退档（wf-fallback-scroll 在位）滚动
+      //    显式可达 → 越视口内容滚动可达非静默，整分支跳过（收窄同 §1.1）
+      const hclipNarrowed = belowFloor && page.classList.contains("wf-fallback-scroll");
       // ② 后代内滚枚举（第 2 轮验收 F-05：横向 auto/scroll 同族违例一并拦截——
       //    Arco Table 的 .arco-table-content-inner 横向滚动兜底由此显式可见；
       //    P12 §6.1：不可见 radio/checkbox 幻影盒按三步判定序先行分流）
@@ -172,6 +231,42 @@ export function pageStepFn() {
             });
             if (clippedChild) {
               issues.push(`P2横向静默裁切 <${el.tagName.toLowerCase()} class=${(el.className || "").toString().slice(0, 40)}> ${el.scrollWidth}>${el.clientWidth}`);
+            }
+          }
+        }
+        // ⑦ 元素级可见裁切（P13 §1.2；骑乘 ② 枚举同一体——不二次枚举；整分支在
+        //    belowFloor 回退档跳过，hclipNarrowed 见上）。判定序按序短路（顺序即性能
+        //    闸——祖先链 walk 只对已满足挂起条件的稀缺候选执行）：
+        //    1 可见性三重门（display:none/[hidden] 子树按构造出局——pro/risk 跨叶常驻
+        //      hidden 面板零负担）；2 右缘单轴挂起条件（在册全部横向案例
+        //      [13]/[16b]/F1/F4/F7-b/e 的共同受害轴；整体离屏 left ≥ vw 不拦、
+        //      width = 0 不拦）；3 ellipsis 祖先链豁免（构造性豁免零计数）；4 ② 计挂
+        //      容器祖先豁免（walk 自 el 起含 el 自身、止于页根——防双计、防可达内容
+        //      误判静默 C-4；hidden 祖先不豁免——hidden 裁切即静默本体，双旗为证据
+        //      冗余非误杀）；5 白名单命中计数不判挂；6 其余挂 P8（文案自带几何读数）。
+        //    不接幻影盒白名单：其补救对象（不可见 input 自身盒）被第 1 步按构造排除，
+        //    PHANTOM_WHITELIST「只豁免隐藏 input 自身盒、不豁免任何可见元素」语义
+        //    原样保持（§1.5 分册）。
+        if (!hclipNarrowed) {
+          const rect = el.getBoundingClientRect();
+          const vw = window.innerWidth;
+          if (rect.width > 0 && rect.height > 0 && el.offsetParent !== null && rect.left < vw && rect.right > vw + 2) {
+            if (!inEllipsisCarrier(el, page)) {
+              let inScrollableAncestor = false;
+              for (let n = el; n && n !== page; n = n.parentElement) {
+                const ncs = getComputedStyle(n);
+                if ((ncs.overflowX === "auto" || ncs.overflowX === "scroll") && n.scrollWidth > n.clientWidth + 2) {
+                  inScrollableAncestor = true;
+                  break;
+                }
+              }
+              if (!inScrollableAncestor) {
+                if (HCLIP_WHITELIST.some((sel) => el.matches(sel))) {
+                  window.__zs.hclipWhitelisted = (window.__zs.hclipWhitelisted || 0) + 1;
+                } else {
+                  issues.push(`P8元素级横向裁切 <${el.tagName.toLowerCase()} class=${(el.className || "").toString().slice(0, 40)}> right=${Math.round(rect.right)}>vw=${vw}`);
+                }
+              }
             }
           }
         }
@@ -236,14 +331,14 @@ export function pageStepFn() {
       await sleep(240);
     };
     if (!window.__zs) {
-      window.__zs = { radios: new Set(), nexts: new Set(), tabs: new Set(), states: 1, failed: [], phantomWhitelisted: 0 };
+      window.__zs = { radios: new Set(), nexts: new Set(), tabs: new Set(), states: 1, failed: [], phantomWhitelisted: 0, hclipWhitelisted: 0 };
       const issues0 = assertNow();
       if (issues0.length) window.__zs.failed.push({ state: "initial", issues: issues0 });
     }
 
     const pageEl = document.querySelector(".atlas-page:not([hidden])");
     if (!pageEl) {
-      const out = { done: true, state: "no-page", states: window.__zs.states, failed: window.__zs.failed, phantomWhitelisted: window.__zs.phantomWhitelisted || 0 };
+      const out = { done: true, state: "no-page", states: window.__zs.states, failed: window.__zs.failed, phantomWhitelisted: window.__zs.phantomWhitelisted || 0, hclipWhitelisted: window.__zs.hclipWhitelisted || 0 };
       window.__zs = undefined;
       return out;
     }
@@ -298,8 +393,9 @@ export function pageStepFn() {
           failed.push({ state: "final", issues: ["P6 回退横幅未渲染（红线 9：须明示不静默）"] });
         }
       }
-      // P12 §6.1 ③：白名单计数随 out 增列返回（向后兼容增列），随后随 __zs 清理
-      const out = { done: true, state: "done", states: window.__zs.states, failed, phantomWhitelisted: window.__zs.phantomWhitelisted || 0 };
+      // P12 §6.1 ③ / P13 §2.2：两白名单计数随 out 增列返回（向后兼容增列），随后随
+      // __zs 清理
+      const out = { done: true, state: "done", states: window.__zs.states, failed, phantomWhitelisted: window.__zs.phantomWhitelisted || 0, hclipWhitelisted: window.__zs.hclipWhitelisted || 0 };
       window.__zs = undefined;
       return out;
     }
@@ -359,18 +455,20 @@ export async function runSweep(driver, matrix = {}) {
           const failed = [];
           let states = 0;
           let phantomWhitelisted = 0;
+          let hclipWhitelisted = 0;
           for (let i = 0; i < 60; i += 1) {
             const r = await driver.evaluateStep(step);
             states = r.states;
             if (r.issues?.length) failed.push(...r.issues.map((s) => ({ state: r.state, issue: s })));
             if (r.done) {
               if (r.failed?.length) failed.push(...r.failed.map((f) => ({ state: f.state, issue: f.issues.join("；") })));
-              // P12 §6.1 ③：done 帧 out 白名单计数逐组入 record（缺省 0 向后兼容）
+              // P12 §6.1 ③ / P13 §2.2：done 帧 out 两白名单计数逐组入 record（缺省 0 向后兼容）
               phantomWhitelisted = r.phantomWhitelisted || 0;
+              hclipWhitelisted = r.hclipWhitelisted || 0;
               break;
             }
           }
-          const record = { task, viewport: vp, lang, theme, states, langInjectFailed, phantomWhitelisted, failed, ok: !langInjectFailed && failed.length === 0 };
+          const record = { task, viewport: vp, lang, theme, states, langInjectFailed, phantomWhitelisted, hclipWhitelisted, failed, ok: !langInjectFailed && failed.length === 0 };
           if (isBelow) belowFloorResults.push(record);
           else all.push(record);
         }
@@ -385,8 +483,10 @@ export async function runSweep(driver, matrix = {}) {
     themes,
     groups: all.length,
     passed: failed.length === 0,
-    // P12 §6.2：白名单计数经 record 逐组聚合汇总（window.__zs → done 帧 out → record）
+    // P12 §6.2 / P13 §2.2：两白名单计数经 record 逐组聚合汇总（window.__zs → done 帧
+    // out → record）；仅在册组聚合，belowFloor 桶逐组 record 携带、汇总不聚合（同口径）
     phantomWhitelisted: all.reduce((acc, r) => acc + (r.phantomWhitelisted || 0), 0),
+    hclipWhitelisted: all.reduce((acc, r) => acc + (r.hclipWhitelisted || 0), 0),
     results: all,
     belowFloor: {
       viewports: BELOW_FLOOR_VIEWPORTS,
@@ -401,7 +501,7 @@ export async function runSweep(driver, matrix = {}) {
 const isMain = process.argv[1] && import.meta.url === (await import("node:url")).pathToFileURL(process.argv[1]).href;
 if (isMain) {
   console.log(
-    "[zero-scroll-check] 本模块为零滚动 A1 断言承载（在册 10 视口×3 语言×2 主题×5 任务页 = 300 组 + 320×568 低于下限档单独登记；P12 §6.1 幻影盒白名单计数随组聚合）。" +
+    "[zero-scroll-check] 本模块为零滚动 A1 断言承载（在册 10 视口×3 语言×2 主题×5 任务页 = 300 组 + 320×568 低于下限档单独登记；P12 §6.1 幻影盒 / P13 §2.2 横向裁切两白名单计数随组聚合）。" +
       "正式 runner = scripts/check-zero-scroll.mjs（--quick 60 组 / --full 330 组，缺驱动 SKIPPED 退出 0）；" +
       "亦可由 GUI 自动化通道 import { runSweep } 后传入 { setViewport, gotoTask, setTheme, setLang, evaluate, evaluateStep }。" +
       "裸 node 直跑不产生任何断言结果。",
