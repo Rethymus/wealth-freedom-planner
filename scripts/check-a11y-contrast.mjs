@@ -150,6 +150,13 @@ const PAIRS = [
   // —— 验收 T2-2 / T2-3 增补：深色文字按钮提亮主色、跳链底色固定浅色品牌主色 ——
   { name: "深 文字按钮提亮主色 #7B9FD1 / 卡合成底", fg: "#7B9FD1", bg: DARK_CARD_COMPOSITE, need: 4.5, ref: 5.84 },
   { name: "深 白 / 跳链底 #4A6FA5", fg: "#FFFFFF", bg: "#4A6FA5", need: 4.5, ref: 5.11 },
+  // —— P12 双验收第 1 轮 F3 增补：深色 SegBar 选中档文字（global.css [data-theme=dark]
+  //    覆写规则新值 #A6C0E4）× 选中档组件合成底（fill-3 12% 白 ∷ bg-3，浏览器
+  //    getComputedStyle 实测链底 rgb(68,68,69)=#444445，gui 复测截图逐像素同值）。
+  //    原继承 rgb(var(--primary-6))=#4A6FA5 对同底 1.90:1 不达标（WCAG AA 4.5），改值后
+  //    实测 5.23:1；ref 为本脚本同式复算登记。静态令牌审计原未覆盖 Arco Radio.Button
+  //    checked 组件组合（门禁过而实渲染不达），本对子把该组合显式入册。 ——
+  { name: "深 SegBar 选中档 #A6C0E4 / 选中档合成底 #444445", fg: "#A6C0E4", bg: "#444445", need: 4.5, ref: 5.23 },
 
   // —— WF-03 扩对（宪法 §5.1 准入第 3 步；docs/wf03-spec.md §3 / §9 C1）——
   // 口径：「新值 × 当轮在役底」全部组合；跌破组合为「底约束」登记（exempt + 约束名），

@@ -580,6 +580,57 @@ const zhCN = {
     meanSyncLockAria: "跟随核心参数，点击解锁",
     meanSyncHint: "跟随基础模式核心参数；锁态显示与运行值随核心参数同步",
     meanSyncRestore: "恢复跟随核心参数",
+    // P12 §3.1 MC 面板四键（MDD 读数行 + 容忍阈值；复用 mc 命名空间）
+    drawdownTitle: "最大回撤分布",
+    drawdownTolerance: "回撤容忍阈值 %",
+    drawdownBreach: "超限概率",
+    drawdownNote: "按年末值计，年内更大回撤见压力情景",
+
+  },
+  pf: {
+    // P12 §3.3 新键族（38 键 ×3 语 = 114 条 + stressAnnualCmp 有意扩键 1 条——A-4
+    // 「2020 年度对照必注」的可执行承载，登记于实施报告 deliberate；命名空间 pf.
+    // 短前缀——键名即 dist 成本，C-1 协同）
+    title: "组合构建器",
+    weightStock: "股票",
+    weightBond: "债券",
+    weightGold: "黄金",
+    weightLinked: "通胀挂钩",
+    weightSumOk: "合计 100%",
+    weightSumErr: "合计 {{sum}}% ≠ 100%",
+    corrTitle: "相关性（年度收益）",
+    corrStockBond: "股 × 债",
+    corrStockGold: "股 × 金",
+    corrStockLinked: "股 × 挂钩",
+    corrBondGold: "债 × 金",
+    corrBondLinked: "债 × 挂钩",
+    corrGoldLinked: "金 × 挂钩",
+    corrReset: "恢复默认相关性",
+    corrTip:
+      "样本量 n=21（Fisher 95% 区间 [−0.72, +0.01]），点估计不稳定；金列为美元口径代理（黄金全球定价）；通胀挂钩为建模构念（境内无可投标的）。默认值取点估计，可向 0 方向调整（保守分散假设）。",
+    expReturn: "组合期望 μ",
+    vol: "组合波动 σ",
+    caliberPlan: "规划假设口径",
+    caliberHist: "历史复算口径",
+    caliberTip:
+      "双口径并列：历史均值受三个极端年支配严重偏乐观，规划默认为保守工程值；均非「预期收益」承诺。",
+    apply: "应用到模拟叶",
+    applyBootstrapBlock: "自助模式要求黄金与通胀挂钩权重为 0（无库内序列）",
+    // F5（P12 双验收第 1 轮）：历史复算门控口径句——原复用 applyBootstrapBlock 系错
+    // 状态归属（用户不在自助模式）；与 applyBootstrapBlock 同为长文折行档（豁免登记）
+    histCaliberBlock: "历史复算口径对黄金与通胀挂钩不适用（无库内序列）",
+    stressTitle: "历史压力情景",
+    stress2008: "2008 型（全球金融危机）",
+    stress2020: "2020 型（疫情 V 型）",
+    stress2022: "2022 型（股债同跌）",
+    stressShock: "冲击年 {{v}}",
+    stressRecover: "约 {{years}} 年收复",
+    stressUnrecovered: "至今未收复（距峰约 {{gap}}）",
+    stressPeakValley: "年内峰谷 {{v}}",
+    stressRecoverMonths: "约 {{months}} 个月收复",
+    stressAnnualCmp: "年度口径对照 {{a}} / {{b}}（该情景年度无回撤）",
+    stressNote: "纯收益口径（不含支取与通胀）；回撤按年末值计，年内更大回撤见模拟叶压力锚",
+    doneAria: "组合期望 {{mu}}、波动 {{sigma}}",
   },
   accumulation: {
     currentAssets: "当前资产",

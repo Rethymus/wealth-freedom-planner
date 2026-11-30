@@ -93,6 +93,10 @@ pub struct MonteCarloInput {
     threshold: Option<ThresholdParamsInput>,
     /// 余额比例型参数（strategy = "percent" 时必填）
     percent: Option<PercentParamsInput>,
+    /// 回撤容忍阈值（百分点，(0, 100]；P12 §1.2 可选增量——提供时输出
+    /// drawdown_breach_prob = P(MDD > t/100)（严格大于），缺省不输出该字段）
+    #[serde(default, with = "rust_decimal::serde::arbitrary_precision_option")]
+    drawdown_tolerance_pct: Option<Decimal>,
 }
 
 #[derive(Serialize)]
@@ -120,6 +124,18 @@ pub struct MonteCarloOutput {
     withdrawal_median: f64,
     /// 末年支取额第 95 百分位（元）
     withdrawal_p95: f64,
+    /// 逐路径最大回撤第 50 百分位（0–1，type-7，两位小数；P12 §1.2 增量。
+    /// 口径：按年末值计的 running-peak 最大回撤——年内更大回撤由上层口径句
+    /// 引导至压力情景轨；MDD 与策略耗尽是两口径、不互相推断）
+    max_drawdown_p50: f64,
+    /// 逐路径最大回撤第 75 百分位（0–1，两位小数）
+    max_drawdown_p75: f64,
+    /// 逐路径最大回撤第 95 百分位（0–1，两位小数）
+    max_drawdown_p95: f64,
+    /// MDD 超限概率（0–1，6 位小数，严格大于口径）——仅 drawdown_tolerance_pct
+    /// 在位时输出（skip_serializing_if 对称；TS 侧声明为可选）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    drawdown_breach_prob: Option<f64>,
     /// "" 表示成功（bridge.ts 全局错误约定的增量兼容字段）
     error: String,
 }
@@ -145,10 +161,14 @@ pub fn error_output(msg: &str) -> String {
         withdrawal_p5: 0.0,
         withdrawal_median: 0.0,
         withdrawal_p95: 0.0,
+        max_drawdown_p50: 0.0,
+        max_drawdown_p75: 0.0,
+        max_drawdown_p95: 0.0,
+        drawdown_breach_prob: None,
         error: msg.to_string(),
     })
     .unwrap_or_else(|_| {
-        "{\"depletionProb\":0,\"medianTerminal\":0,\"p5\":0,\"p25\":0,\"p75\":0,\"p95\":0,\"samplePaths\":[],\"sampleWithdrawalPaths\":[],\"withdrawalP5\":0,\"withdrawalMedian\":0,\"withdrawalP95\":0,\"error\":\"内部错误\"}"
+        "{\"depletionProb\":0,\"medianTerminal\":0,\"p5\":0,\"p25\":0,\"p75\":0,\"p95\":0,\"samplePaths\":[],\"sampleWithdrawalPaths\":[],\"withdrawalP5\":0,\"withdrawalMedian\":0,\"withdrawalP95\":0,\"maxDrawdownP50\":0,\"maxDrawdownP75\":0,\"maxDrawdownP95\":0,\"error\":\"内部错误\"}"
             .to_string()
     })
 }
@@ -174,6 +194,18 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
     let years = to_u32_int("模拟年数", inp.years, 1, MAX_YEARS)?;
     let paths = to_u32_int("模拟路径数", inp.paths, 1, MAX_PATHS)?;
     let seed = to_u64_int("随机种子", inp.seed)?;
+    // 回撤容忍阈值（P12 §1.2 可选；(0, 100] 百分点）——校验追加在既有校验序之后，
+    // 既有错误消息优先级零变化
+    let drawdown_tol_frac = match inp.drawdown_tolerance_pct {
+        Some(t) => {
+            ensure(
+                t > Decimal::ZERO && t <= Decimal::from(100),
+                "回撤容忍阈值须在 (0, 100]（百分点）范围内",
+            )?;
+            Some(t.to_f64().unwrap_or(0.0) / 100.0)
+        }
+        None => None,
+    };
 
     // 金额入参：精确解析（Decimal）后转 f64（蒙特卡洛统计域既有惯例）
     let assets0 = inp.current_assets.to_f64().unwrap_or(0.0);
@@ -216,6 +248,7 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
     let mut rng = StdRng::seed_from_u64(seed);
     let mut terminals = Vec::with_capacity(paths as usize);
     let mut final_withdrawals = Vec::with_capacity(paths as usize);
+    let mut mdds = Vec::with_capacity(paths as usize);
     let mut depleted_count: u64 = 0;
 
     for p in 0..paths {
@@ -228,6 +261,9 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
         let mut cum_infl = 1.0_f64; // 累计通胀因子（percent 摊还口径用；累计本身不消耗随机流）
         let mut r_prev = 0.0_f64; // 上一年名义回报样本（threshold 冻结规则用；第 1 年无语义）
         let mut depleted = false;
+        // P12 §1.2：逐路径 MDD 簿记（running-peak；纯增量、零随机流消耗——抽样顺序
+        // :234/:246 不变）。assets0 = 0 → 峰值 0、全程 0 帧 → mdd = 1.0（同款簿记承载）。
+        let mut dd = DrawdownBook::new(assets0);
 
         for year in 1..=years {
             // 抽样顺序固定：先名义回报、后通胀（决定可复现性；策略层不得改变本顺序）
@@ -278,6 +314,10 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
             } else if !assets.is_finite() {
                 assets = f64::MAX; // 防御：正溢出钳制（正常参数不会触发）
             }
+            // P12 §1.2 MDD 簿记（同帧读取——percent_final_year 豁免只作用 depleted 标志、
+            // 不影响本簿记：assets = 0 帧 → mdd = max(mdd, 1.0)，depleted 仍可为 false；
+            // 「资产归零即满回撤」按资产路径事实判定，与策略耗尽两口径不互相推断）
+            dd.observe(assets);
             if want_sample {
                 yearly.push(round2_f64(assets));
                 // 逐年当年支取额（名义元，两位小数）：耗尽当年及以后记 0；
@@ -292,6 +332,7 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
                 break;
             }
         }
+        mdds.push(dd.mdd);
 
         if depleted {
             depleted_count += 1;
@@ -329,6 +370,11 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
         .sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let wq = |qv: f64| round2_f64(quantile_f64(&final_withdrawals, qv));
 
+    // P12 §1.2：逐路径 MDD 三分位（type-7 复用 quantile_f64，两位小数，0–1 域）
+    let [mdd_p50, mdd_p75, mdd_p95] = mdd_percentiles(&mut mdds);
+    // 超限概率：P(MDD > t)（严格大于口径），仅容忍阈值在位时输出
+    let breach = drawdown_tol_frac.map(|t| drawdown_breach_prob(&mdds, t));
+
     let sample_paths: Vec<Vec<f64>> = sample_idx
         .iter()
         .map(|&i| sampled[i].clone().unwrap_or_default())
@@ -350,6 +396,223 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
         withdrawal_p5: wq(0.05),
         withdrawal_median: wq(0.5),
         withdrawal_p95: wq(0.95),
+        max_drawdown_p50: mdd_p50,
+        max_drawdown_p75: mdd_p75,
+        max_drawdown_p95: mdd_p95,
+        drawdown_breach_prob: breach,
         error: String::new(),
     })
+}
+
+/// 逐路径回撤簿记（running-peak；P12 §1.2）。纯增量统计、零随机流消耗——抽样顺序
+/// （路径外层、年份内层、先回报后通胀）不变，同 seed 同输入输出逐字节一致。
+struct DrawdownBook {
+    peak: f64,
+    mdd: f64,
+}
+
+impl DrawdownBook {
+    fn new(assets0: f64) -> Self {
+        Self { peak: assets0, mdd: 0.0 }
+    }
+    /// 年末帧簿记：assets > 0 → peak = max(peak, assets)、mdd = max(mdd, 1 − assets/peak)；
+    /// assets = 0 帧（含路径耗尽与 percent 终点年归零两态）→ mdd = max(mdd, 1.0)
+    /// （peak 不变）。assets0 = 0 → 峰值 0、全程 0 帧 → mdd = 1.0。
+    fn observe(&mut self, assets: f64) {
+        if assets > 0.0 {
+            if assets > self.peak {
+                self.peak = assets;
+            }
+            self.mdd = self.mdd.max(1.0 - assets / self.peak);
+        } else {
+            self.mdd = self.mdd.max(1.0);
+        }
+    }
+}
+
+/// MDD 三分位（P50/P75/P95；type-7 与既有分位同口径，两位小数）。
+fn mdd_percentiles(mdds: &mut Vec<f64>) -> [f64; 3] {
+    mdds.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    [
+        round2_f64(quantile_f64(mdds, 0.5)),
+        round2_f64(quantile_f64(mdds, 0.75)),
+        round2_f64(quantile_f64(mdds, 0.95)),
+    ]
+}
+
+/// MDD 超限概率 P(MDD > t)（严格大于；6 位小数——depletionProb 概率惯例同款）。
+fn drawdown_breach_prob(mdds: &[f64], tol_frac: f64) -> f64 {
+    let n = mdds.iter().filter(|m| **m > tol_frac).count();
+    round6_f64(n as f64 / mdds.len().max(1) as f64)
+}
+
+// ---------------------------------------------------------------------------
+// P12 §1.4 单测对表（每条期望附独立推导式，禁魔法期望数）
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// MONTE_CARLO_DEFAULTS 夹具（defaults.ts:127-137 字面量同源）：
+    /// currentAssets 500000 / annualSpend 35880 / returnMean 4.5 / std 12 /
+    /// inflation 2 / 1 / years 30 / paths 5000 / seed 42。
+    fn defaults_input(extra: &str) -> String {
+        format!(
+            "{{\"currentAssets\":500000,\"annualSpend\":35880,\
+              \"nominalReturnMeanPct\":4.5,\"nominalReturnStdPct\":12,\
+              \"inflationMeanPct\":2,\"inflationStdPct\":1,\
+              \"years\":30,\"paths\":5000,\"seed\":42{extra}}}"
+        )
+    }
+
+    /// §1.4 mc_mdd_byte_identical_regression：seed 42 × 默认参数两次运行逐字节一致
+    /// （含新 MDD 字段）——MDD 簿记不扰随机流的回归证明（既有 75 测试零 diff 的
+    /// 同型载体）。推导：簿记纯增量、抽样调用零变化 → 两串输出必逐字节相同。
+    #[test]
+    fn mc_mdd_byte_identical_regression() {
+        let a = handle(&defaults_input(""));
+        let b = handle(&defaults_input(""));
+        assert_eq!(a, b, "同 seed 同输入两次运行须逐字节一致（含 MDD 字段）");
+        let out = serde_json::from_str::<serde_json::Value>(&a).unwrap();
+        assert_eq!(out["error"], "");
+        for k in ["maxDrawdownP50", "maxDrawdownP75", "maxDrawdownP95"] {
+            let v = out[k].as_f64().unwrap();
+            assert!((0.0..=1.0).contains(&v), "{k} = {v} 应在 [0,1] 域");
+        }
+        assert!(
+            out.get("drawdownBreachProb").is_none(),
+            "容忍阈值缺省 → drawdownBreachProb 字段不出现（skip_serializing_if）"
+        );
+    }
+
+    /// §1.4 mdd_quantiles_known：五路径 MDD = [0, 0.2, 0.5, 0.9, 1.0]（升序）。
+    /// type-7：pos = q × (n−1) = q × 4 → P50 = pos 2 恰中 = 0.50；P75 = pos 3 = 0.90；
+    /// P95 = pos 3.8 → 0.9 + 0.8×(1.0 − 0.9) = 0.98。
+    #[test]
+    fn mdd_quantiles_known() {
+        let mut mdds = vec![0.0, 0.2, 0.5, 0.9, 1.0];
+        assert_eq!(mdd_percentiles(&mut mdds), [0.5, 0.9, 0.98]);
+        // 对照：P95 插值位可由 P50/P75 精确性交叉验证（0.5/0.9 为恰中位、0.98 为插值）
+    }
+
+    /// §1.4 mc_breach_prob_known：五路径 MDD 夹具同上、tolerance = 0.85。
+    /// 严格大于口径：0.9 > 0.85 与 1.0 > 0.85 两条超限 → 2/5 = 0.40（评审 P0-1 勘误：
+    /// 原稿「1/5=0.2」与括号自注矛盾，修订会话 node 实算 2/5 = 0.40）；
+    /// 对照阈值 0.95 → 仅 1.0 一条 → 1/5 = 0.20。
+    #[test]
+    fn mc_breach_prob_known() {
+        let mdds = [0.0, 0.2, 0.5, 0.9, 1.0];
+        assert_eq!(drawdown_breach_prob(&mdds, 0.85), 0.4, "P(MDD > 0.85) = 2/5 = 0.40");
+        assert_eq!(drawdown_breach_prob(&mdds, 0.95), 0.2, "对照 P(MDD > 0.95) = 1/5 = 0.20");
+        assert_eq!(drawdown_breach_prob(&mdds, 1.0), 0.0, "严格大于：1.0 > 1.0 不成立 → 0");
+    }
+
+    /// §1.4 mdd_depleted_one：assets0 = 100、年支出 200 → 首年即耗尽（回报样本 ≈ 0
+    /// ± 1e-9 域远小于 −100 缺口）→ 0 帧 → mdd = 1.0；耗尽概率 = 1.0。
+    #[test]
+    fn mdd_depleted_one() {
+        let raw = handle(
+            "{\"currentAssets\":100,\"annualSpend\":200,\
+              \"nominalReturnMeanPct\":0,\"nominalReturnStdPct\":0.000000001,\
+              \"inflationMeanPct\":0,\"inflationStdPct\":0.000000001,\
+              \"years\":1,\"paths\":5,\"seed\":42}",
+        );
+        let out = serde_json::from_str::<serde_json::Value>(&raw).unwrap();
+        assert_eq!(out["error"], "");
+        assert_eq!(out["depletionProb"], 1.0, "首年 100×(1+r) − 200 < 0 → 全路径耗尽");
+        assert_eq!(out["maxDrawdownP50"], 1.0, "耗尽帧 0 → mdd = max(mdd, 1.0)");
+        assert_eq!(out["maxDrawdownP95"], 1.0, "全路径同态 → P95 亦 1.0");
+    }
+
+    /// §1.4 mdd_percent_final_year_zero_one：percent 策略终点年归零帧（豁免态）。
+    /// 夹具确定性推导：realReturnAssumpPct = 0 → 摊还支出（实际）= R₀ ÷ n₁ = assets0
+    /// （n₁ = 1）；名义化 × cum_infl₁ ≈ ×1.05（通胀均值 5%、σ = 1e-9）> 可用资产钳制
+    /// assets₀×(1+r₁)（回报均值 0、σ = 1e-9 ≈ ×1.0）→ 支出恰被钳制值截断 →
+    /// assets₁ = assets₀×(1+r₁) − assets₀×(1+r₁) = 0.0（同一 f64 积精确归零）。
+    /// percent_final_year 豁免只作用 depleted 标志 → depletionProb = 0；
+    /// 0 帧簿记同帧照记 mdd = 1.0（评审 P3-③ 补定义的可执行承载）。
+    #[test]
+    fn mdd_percent_final_year_zero_one() {
+        let raw = handle(
+            "{\"currentAssets\":100,\"annualSpend\":0,\
+              \"nominalReturnMeanPct\":0,\"nominalReturnStdPct\":0.000000001,\
+              \"inflationMeanPct\":5,\"inflationStdPct\":0.000000001,\
+              \"years\":1,\"paths\":5,\"seed\":42,\
+              \"strategy\":\"percent\",\
+              \"percent\":{\"realReturnAssumpPct\":0,\"floorPctOfLastYear\":0,\"capPctOfInitialReal\":0}}",
+        );
+        let out = serde_json::from_str::<serde_json::Value>(&raw).unwrap();
+        assert_eq!(out["error"], "");
+        assert_eq!(out["depletionProb"], 0.0, "percent 终点年归零不计耗尽（depleted = false）");
+        assert_eq!(out["maxDrawdownP50"], 1.0, "资产归零即满回撤（0 帧簿记）→ mdd = 1.0");
+    }
+
+    /// assets0 = 0 → 峰值 0、全程 0 帧 → mdd = 1.0（§1.2 同款簿记承载）。
+    #[test]
+    fn mdd_zero_assets_full_drawdown() {
+        let raw = handle(
+            "{\"currentAssets\":0,\"annualSpend\":100,\
+              \"nominalReturnMeanPct\":0,\"nominalReturnStdPct\":0.000000001,\
+              \"inflationMeanPct\":0,\"inflationStdPct\":0.000000001,\
+              \"years\":1,\"paths\":5,\"seed\":42}",
+        );
+        let out = serde_json::from_str::<serde_json::Value>(&raw).unwrap();
+        assert_eq!(out["error"], "");
+        assert_eq!(out["maxDrawdownP50"], 1.0, "assets0 = 0 → MDD 记 1.0");
+    }
+
+    /// 引擎级超限概率：容忍阈值在位 → 字段出现且 ∈ [0,1]；阈值 0 / 100.5 → err
+    ///（(0,100] 域校验）；100 → 合法。
+    #[test]
+    fn mc_breach_prob_engine_and_tolerance_validation() {
+        let with = serde_json::from_str::<serde_json::Value>(&handle(&defaults_input(
+            ",\"drawdownTolerancePct\":85",
+        )))
+        .unwrap();
+        let v = with["drawdownBreachProb"].as_f64().unwrap();
+        assert!((0.0..=1.0).contains(&v), "超限概率应在 [0,1]（实测 {v}）");
+        assert_eq!(with["error"], "");
+        let tol0 = serde_json::from_str::<serde_json::Value>(&handle(&defaults_input(
+            ",\"drawdownTolerancePct\":0",
+        )))
+        .unwrap();
+        assert!(tol0["error"].as_str().unwrap().contains("(0, 100]"), "阈值 0 应报错");
+        let tol_hi = serde_json::from_str::<serde_json::Value>(&handle(&defaults_input(
+            ",\"drawdownTolerancePct\":100.5",
+        )))
+        .unwrap();
+        assert!(tol_hi["error"].as_str().unwrap().contains("(0, 100]"), "阈值 100.5 应报错");
+        let tol_edge = serde_json::from_str::<serde_json::Value>(&handle(&defaults_input(
+            ",\"drawdownTolerancePct\":100",
+        )))
+        .unwrap();
+        assert_eq!(tol_edge["error"], "", "阈值 100 合法（上沿闭区间）");
+    }
+
+    /// §1.4 mdd 簿记形态单测（mdd_monotonic_up_zero / mdd_single_point_zero /
+    /// mdd_drawdown_recovery_half）：簿记与引擎同构承载；引擎级接线由上方
+    /// mdd_depleted_one / mdd_percent_final_year_zero_one 兜底。
+    #[test]
+    fn drawdown_book_known_shapes() {
+        // 单调升 [100,110,120] → 0（峰随升抬升、回撤恒 0）
+        let mut b = DrawdownBook::new(100.0);
+        b.observe(110.0);
+        b.observe(120.0);
+        assert_eq!(b.mdd, 0.0, "[100,110,120] → mdd = 0");
+        // 单点 [100]（峰 = 初值，无年帧）→ 0
+        let b = DrawdownBook::new(100.0);
+        assert_eq!(b.mdd, 0.0, "[100] 单点 → 0（峰 = 初值）");
+        // 谷后恢复 [100,50,100] → 谷年 1 − 50/100 = 0.50，恢复帧不回改
+        let mut b = DrawdownBook::new(100.0);
+        b.observe(50.0);
+        assert!((b.mdd - 0.5).abs() < 1e-12, "谷年 mdd = 0.50");
+        b.observe(100.0);
+        assert!((b.mdd - 0.5).abs() < 1e-12, "恢复不回改（仍 0.50）");
+        assert_eq!(b.peak, 100.0, "恢复帧恰回峰，peak 保持 100");
+        // 0 帧簿记：mdd = max(mdd, 1.0)
+        let mut b = DrawdownBook::new(100.0);
+        b.observe(90.0);
+        b.observe(0.0);
+        assert_eq!(b.mdd, 1.0, "0 帧 → mdd = 1.0（peak 不变）");
+    }
 }

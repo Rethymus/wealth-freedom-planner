@@ -69,6 +69,8 @@ async function loadModule(rel, name, deps = []) {
     code = code.replace(/from "\.\/pensionParams"/g, 'from "./pensionParams.mjs"');
     // 骨架修复轮（F6）：taxTables 依赖说明符同步补 .mjs 扩展（Node ESM 显式扩展名）
     code = code.replace(/from "\.\/taxTables"/g, 'from "./taxTables.mjs"');
+    // P12 组 L：portfolio.ts 依赖 indexSeries——同款说明符重写（Node ESM 显式扩展名）
+    code = code.replace(/from "\.\/indexSeries"/g, 'from "./indexSeries.mjs"');
   }
   const outFile = join(dir, `${name}.mjs`);
   writeFileSync(outFile, code, "utf8");
@@ -98,6 +100,12 @@ try {
     // 骨架修复轮（F6）：defaults 播种中国税表——taxTables 入 deps（defaults.ts 新增
     // `from "./taxTables"` 导入；转译产物为 ESM，须同目录携带该依赖）
     { rel: "../src/data/taxTables.ts", name: "taxTables" },
+  ]);
+  // P12 §3.4/§7.1：组合参数数据层（组 L 载体）——indexSeries 入 deps（portfolio.ts
+  // 压力锚自库内具名序列派生，单一真源；loadModule 重写说明符见下方同款 replace）；
+  // indexSeries 模块本体复用下方组 J 既有加载绑定（L3 复取同源复核）
+  const { mod: portfolio } = await loadModule("../src/data/portfolio.ts", "portfolio", [
+    { rel: "../src/data/indexSeries.ts", name: "indexSeries" },
   ]);
   const { mod: presets } = await loadModule("../src/data/presets.ts", "presets");
   const { mod: insights } = await loadModule("../src/data/insights.ts", "insights");
@@ -703,9 +711,196 @@ try {
     }
   });
 
+  // ---- 组 L 组合参数登记机读（P12 §7.1；A–K 零变化锁定）----
+  // L1 相关矩阵域：六格 ρ∈[−1,1]、默认值/区间表与 §3.4 一致、对角恒 1（数据层常量）。
+  // 默认值逐格登记推导：股债 −0.42（库内 csi300tr×cba00101 2005–2025 复算 corr=−0.4218
+  // 两位登记，n=21）、股金 +0.14（Damodaran 金列 × 标普含股息 2005–2025 窗 +0.1418）、
+  // 股挂 +0.1 / 债挂 +0.5 / 金挂 +0.1（工程参数）、债金 +0.3（C-3 钳制上沿——点估计
+  // +0.32 落在建议区间 [−0.1,+0.3] 之外，区间自洽优先）。
+  const CORR_EXPECT = [
+    ["stockBond", -0.42, -0.6, 0],
+    ["stockGold", 0.14, -0.2, 0.2],
+    ["stockLinked", 0.1, 0, 0.3],
+    ["bondGold", 0.3, -0.1, 0.3],
+    ["bondLinked", 0.5, 0.3, 0.7],
+    ["goldLinked", 0.1, 0, 0.3],
+  ];
+  assert.equal(
+    portfolio.PORTFOLIO_CORR.length,
+    6,
+    "断言 L1-0 失败：相关矩阵应恰六格（上三角序）",
+  );
+  for (const [id, d, lo, hi] of CORR_EXPECT) {
+    const entry = portfolio.PORTFOLIO_CORR.find((c) => c.id === id);
+    assert.ok(entry, `断言 L1-1 失败：缺相关性格 ${id}`);
+    assert.equal(entry.default, d, `断言 L1-2 失败：${id} 默认值应 = ${d}`);
+    assert.ok(
+      entry.default >= -1 && entry.default <= 1,
+      `断言 L1-3 失败：${id} 默认值越 ρ 域 [−1,1]`,
+    );
+    assert.equal(entry.min, lo, `断言 L1-4 失败：${id} 区间下沿应 = ${lo}`);
+    assert.equal(entry.max, hi, `断言 L1-5 失败：${id} 区间上沿应 = ${hi}`);
+    assert.ok(
+      entry.default >= entry.min && entry.default <= entry.max,
+      `断言 L1-6 失败：${id} 默认值应落在自身编辑区间内`,
+    );
+  }
+  assert.equal(
+    portfolio.PORTFOLIO_CORR_DIAGONAL,
+    1,
+    "断言 L1-7 失败：对角恒 1（数学恒等，不可编）",
+  );
+  // 默认权重（A-2/A5b 唯一基准；评审 P3-⑦）：股 60 / 债 40 / 金 0 / 挂钩 0，Σ = 100
+  assert.deepEqual(
+    portfolio.PORTFOLIO_DEFAULT_WEIGHTS_PCT,
+    [60, 40, 0, 0],
+    "断言 L1-8 失败：默认权重应 = [60, 40, 0, 0]",
+  );
+  assert.equal(
+    portfolio.PORTFOLIO_DEFAULT_WEIGHTS_PCT.reduce((a, b) => a + b, 0),
+    100,
+    "断言 L1-9 失败：默认权重 Σ 应恰为 100",
+  );
+
+  // L2 权重与预设域：四类 μ/σ 规划默认值逐值 + 历史复算对照值（注释载算式）。
+  // 规划口径聚合推导（评审 P3-⑦ 预填 A-2 断言式）：默认权重 60/40 下
+  // μ_p = 0.6×8.0 + 0.4×4.0 = 6.40；σ_p = √(0.36×12.0² + 0.16×3.5² +
+  // 2×0.6×0.4×(−0.42)×12.0×3.5) = √(51.84+1.96−8.4672) = √45.3328 = 6.732964 → 6.73。
+  // 历史复算口径（对照，自 indexSeries 对齐窗逐值复算 n=21）：股 19.56/53.26、债 4.21/3.39。
+  const plan = portfolio.PORTFOLIO_CLASS_PARAMS.plan;
+  const hist = portfolio.PORTFOLIO_CLASS_PARAMS.history;
+  assert.deepEqual(
+    [plan.stock.muPct, plan.stock.sigmaPct],
+    [8.0, 12.0],
+    "断言 L2-1 失败：股规划 μ/σ 应 = 8.0/12.0",
+  );
+  assert.deepEqual(
+    [plan.bond.muPct, plan.bond.sigmaPct],
+    [4.0, 3.5],
+    "断言 L2-2 失败：债规划 μ/σ 应 = 4.0/3.5",
+  );
+  assert.deepEqual(
+    [plan.gold.muPct, plan.gold.sigmaPct],
+    [5.0, 20.0],
+    "断言 L2-3 失败：金规划 μ/σ 应 = 5.0/20.0",
+  );
+  assert.deepEqual(
+    [plan.linked.muPct, plan.linked.sigmaPct],
+    [1.5, 4.0],
+    "断言 L2-4 失败：挂钩规划 μ/σ 应 = 1.5/4.0",
+  );
+  assert.deepEqual(
+    [hist.stock.muPct, hist.stock.sigmaPct],
+    [19.56, 53.26],
+    "断言 L2-5 失败：股历史复算 μ/σ 应 = 19.56/53.26（csi300tr 2005–2025 复算）",
+  );
+  assert.deepEqual(
+    [hist.bond.muPct, hist.bond.sigmaPct],
+    [4.21, 3.39],
+    "断言 L2-6 失败：债历史复算 μ/σ 应 = 4.21/3.39（cba00101 2005–2025 复算）",
+  );
+  assert.equal(
+    hist.gold === null && hist.linked === null,
+    true,
+    "断言 L2-7 失败：金/挂钩历史复算口径不适用（null 如实承载——无库内序列）",
+  );
+
+  // L3 压力锚跨表同源（评审 P0-3 修订：逐锚钉名源序列）：portfolio.ts 压力表库内
+  // 同源值按年份对齐与具名序列逐值严格相等——2008 股 → csi300tr、2008 债 → cba00101、
+  // 2022 股 → csi300（价格）、2022 债 → cba00101、2020 年度对照 → csi300 + cba00101
+  // （数据层经 seriesValueByYear 自具名序列派生——单一真源，本断言按年份独立复取复核）。
+  const byYear = (id, year) => {
+    const s = indexSeries.INDEX_SERIES[id];
+    return s.annualReturnsPct[year - s.firstYear];
+  };
+  const cards = Object.fromEntries(
+    portfolio.PORTFOLIO_STRESS_CARDS.map((c) => [c.id, c]),
+  );
+  assert.equal(
+    cards.s2008.shockReturnsPct[0],
+    byYear("csi300tr", 2008),
+    "断言 L3-1 失败：2008 股锚应与 csi300tr[2008] 严格相等（全收益口径）",
+  );
+  assert.equal(
+    cards.s2008.shockReturnsPct[1],
+    byYear("cba00101", 2008),
+    "断言 L3-2 失败：2008 债锚应与 cba00101[2008] 严格相等",
+  );
+  assert.equal(
+    cards.s2022.shockReturnsPct[0],
+    byYear("csi300", 2022),
+    "断言 L3-3 失败：2022 股锚应与 csi300[2022] 严格相等（价格口径——股类双口径系调研 §3.2 照录）",
+  );
+  assert.equal(
+    cards.s2022.shockReturnsPct[1],
+    byYear("cba00101", 2022),
+    "断言 L3-4 失败：2022 债锚应与 cba00101[2022] 严格相等",
+  );
+  assert.deepEqual(
+    cards.s2020.annualContrastPct,
+    [byYear("csi300", 2020), byYear("cba00101", 2020)],
+    "断言 L3-5 失败：2020 年度对照应与 csi300[2020]/cba00101[2020] 逐值严格相等（年度口径该情景无回撤对照）",
+  );
+  // 引擎恢复输入（P2-1 裁定：2008/2022 = 5.0% 年化 × 5 年上限；2020 披露卡 0 = 不走引擎）
+  assert.deepEqual(
+    [cards.s2008.recoveryAnnualRatePct, cards.s2008.recoveryMaxYears],
+    [5.0, 5],
+    "断言 L3-6 失败：2008 恢复引擎输入应 = 5.0/5（默认 60/40 下 9 年 > 5 年上限 → 引擎 −1 哨兵）",
+  );
+  assert.deepEqual(
+    [cards.s2022.recoveryAnnualRatePct, cards.s2022.recoveryMaxYears],
+    [5.0, 5],
+    "断言 L3-7 失败：2022 恢复引擎输入应 = 5.0/5（默认 60/40 下 k=3 收复）",
+  );
+
+  // L4 溯源：source 关键字、fetchedAt 格式与 ≤ 构建日、样本量披露串在位、恢复未完成
+  // 两处登记在位（哨兵 −1 或等价标记 + 距峰百分数）。
+  const pfMeta = portfolio.PORTFOLIO_META_NOTE;
+  for (const kw of ["中证指数", "中国债券", "Damodaran", "财政部"]) {
+    assert.ok(
+      pfMeta.source.includes(kw) || portfolio.LINKED_CLASS_REF_ANCHOR.source.includes(kw),
+      `断言 L4-1 失败：组合参数溯源应含关键字「${kw}」`,
+    );
+  }
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(pfMeta.fetchedAt), "断言 L4-2 失败：fetchedAt 应匹配 YYYY-MM-DD");
+  assert.ok(
+    pfMeta.fetchedAt <= buildDayIso,
+    `断言 L4-2 失败：fetchedAt=${pfMeta.fetchedAt} 不应晚于构建日 ${buildDayIso}`,
+  );
+  assert.ok(pfMeta.sampleSize.includes("n=21"), "断言 L4-3 失败：样本量披露应含「n=21」");
+  assert.ok(pfMeta.fisher.includes("Fisher"), "断言 L4-3 失败：区间披露应含「Fisher」");
+  assert.ok(
+    pfMeta.fisher.includes("-0.72") || pfMeta.fisher.includes("−0.72"),
+    "断言 L4-3 失败：Fisher 区间披露应在位",
+  );
+  // 恢复未完成两处（2008/2022 数据层距峰；哨兵由引擎 recoveryYears = −1 承载、数据层
+  // 以 gapFromPeakPct 非空 = 未收复态标记）
+  assert.equal(cards.s2008.gapFromPeakPct, -8.9, "断言 L4-4 失败：2008 距峰 −8.9% 应登记在位");
+  assert.equal(cards.s2022.gapFromPeakPct, -5.6, "断言 L4-4 失败：2022 距峰 −5.6% 应登记在位");
+  assert.equal(cards.s2020.gapFromPeakPct, null, "断言 L4-4 失败：2020 披露卡无距峰（恢复完成）");
+  assert.equal(cards.s2020.recoverMonths, 3, "断言 L4-5 失败：2020 披露卡恢复约 3 个月应在位");
+  assert.equal(
+    portfolio.LINKED_CLASS_REF_ANCHOR.tenYearRealYieldPct,
+    2.79,
+    "断言 L4-6 失败：挂钩类参照锚 10Y 实际收益率 +2.79% 应登记在位（2026-11-27 官方直读）",
+  );
+
+  // L5 台账同步：data-dictionary.md 含组合参数表登记行（readFileSync 字面量断言——
+  // 文件内容断言机制沿组 K readFileSync 同式成立；data-dictionary.md 读取系本组首例、
+  // 非既有先例——评审 P3-⑥ 勘误）。
+  const dataDict = readFileSync(new URL("../docs/data-dictionary.md", import.meta.url), "utf8");
+  assert.ok(
+    dataDict.includes("组合参数台账（src/data/portfolio.ts"),
+    "断言 L5-1 失败：data-dictionary.md 应含组合参数台账登记行",
+  );
+  assert.ok(
+    dataDict.includes("PORTFOLIO_CORR") && dataDict.includes("PORTFOLIO_STRESS_CARDS"),
+    "断言 L5-2 失败：台账行应含相关矩阵与压力锚点表登记名",
+  );
+
   cleanup();
   console.log(
-    "[check-data] 十一组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）",
+    "[check-data] 十二组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）",
   );
 } catch (e) {
   cleanup();

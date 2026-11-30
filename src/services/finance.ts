@@ -9,6 +9,7 @@
  *   （不信任 JSON 解析结果），error 字段非空按业务错误处理。
  */
 import init, {
+  aggregate_portfolio as wasmAggregatePortfolio,
   amortize as wasmAmortize,
   calculate_baseline as wasmCalculateBaseline,
   estimate_pension as wasmEstimatePension,
@@ -17,6 +18,7 @@ import init, {
   reverse_estimate as wasmReverseEstimate,
   run_monte_carlo as wasmRunMonteCarlo,
   run_monte_carlo_bootstrap as wasmRunMonteCarloBootstrap,
+  run_stress_scenario as wasmRunStressScenario,
   simulate_accumulation as wasmSimulateAccumulation,
   simulate_sequence as wasmSimulateSequence,
   solve_required_saving as wasmSolveRequiredSaving,
@@ -37,6 +39,8 @@ import type {
   MonteCarloOutput,
   PensionInput,
   PensionOutput,
+  PortfolioInput,
+  PortfolioOutput,
   RentalAnalysisInput,
   RentalAnalysisOutput,
   RequiredSavingInput,
@@ -46,6 +50,8 @@ import type {
   SequenceDirection,
   SequenceSimInput,
   SequenceSimOutput,
+  StressScenarioInput,
+  StressScenarioOutput,
   WasmFn,
 } from "../wasm/bridge";
 import type { PensionInputs } from "../data/pensionParams";
@@ -245,6 +251,14 @@ function parseMonteCarlo(
       withdrawalP5: num(obj, "withdrawalP5", fnLabel),
       withdrawalMedian: num(obj, "withdrawalMedian", fnLabel),
       withdrawalP95: num(obj, "withdrawalP95", fnLabel),
+      // P12 §1.2 增量：逐路径 MDD 三分位（0–1，两位小数）+ 可选超限概率
+      // （仅输入容忍阈值在位时出现——skip_serializing_if 对称，此处按在位读取）
+      maxDrawdownP50: num(obj, "maxDrawdownP50", fnLabel),
+      maxDrawdownP75: num(obj, "maxDrawdownP75", fnLabel),
+      maxDrawdownP95: num(obj, "maxDrawdownP95", fnLabel),
+      ...(obj["drawdownBreachProb"] !== undefined
+        ? { drawdownBreachProb: num(obj, "drawdownBreachProb", fnLabel) }
+        : {}),
     },
   };
 }
@@ -393,6 +407,50 @@ export function calcMonteCarloBootstrap(
 /** 确定性序列模拟（契约 simulate_sequence，docs/p2-spec.md §3.1；无随机） */
 export function calcSequence(input: SequenceSimInput): Promise<FinanceResult<SequenceSimOutput>> {
   return invoke("simulate_sequence", wasmSimulateSequence, input, parseSequence);
+}
+
+function parsePortfolio(obj: Record<string, unknown>): FinanceResult<PortfolioOutput> {
+  const err = businessError(obj);
+  // seriesPct：仅自助模式且校验通过时为数组；其余为 null（引擎 skip 承载）
+  const seriesRaw = obj["seriesPct"];
+  const seriesPct = seriesRaw === null || seriesRaw === undefined
+    ? null
+    : numArray(obj, "seriesPct", "aggregate_portfolio");
+  const data: PortfolioOutput = {
+    muPPct: num(obj, "muPPct", "aggregate_portfolio"),
+    sigmaPPct: num(obj, "sigmaPPct", "aggregate_portfolio"),
+    seriesPct,
+    error: err ?? "",
+  };
+  if (err) return { ok: false, error: err, notReady: false };
+  return { ok: true, data };
+}
+
+/** 多资产组合层聚合（契约 aggregate_portfolio，docs/p12-spec.md §1.1；确定性纯函数） */
+export function calcPortfolioAggregate(
+  input: PortfolioInput,
+): Promise<FinanceResult<PortfolioOutput>> {
+  return invoke("aggregate_portfolio", wasmAggregatePortfolio, input, parsePortfolio);
+}
+
+function parseStressScenario(obj: Record<string, unknown>): FinanceResult<StressScenarioOutput> {
+  const err = businessError(obj);
+  const data: StressScenarioOutput = {
+    shockYearReturnPct: num(obj, "shockYearReturnPct", "run_stress_scenario"),
+    pathYearEnd: numArray(obj, "pathYearEnd", "run_stress_scenario"),
+    maxDrawdown: num(obj, "maxDrawdown", "run_stress_scenario"),
+    recoveryYears: num(obj, "recoveryYears", "run_stress_scenario"),
+    error: err ?? "",
+  };
+  if (err) return { ok: false, error: err, notReady: false };
+  return { ok: true, data };
+}
+
+/** 确定性压力情景（契约 run_stress_scenario，docs/p12-spec.md §1.3；纯收益口径、零随机） */
+export function calcStressScenario(
+  input: StressScenarioInput,
+): Promise<FinanceResult<StressScenarioOutput>> {
+  return invoke("run_stress_scenario", wasmRunStressScenario, input, parseStressScenario);
 }
 
 /** 目标日期反推所需月储蓄（契约 solve_required_saving，docs/p2-spec.md §5.1；闭式解） */

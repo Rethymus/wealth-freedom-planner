@@ -28,9 +28,11 @@ pub mod bootstrap;
 pub mod common;
 pub mod montecarlo;
 pub mod pension;
+pub mod portfolio;
 pub mod rental;
 pub mod reverse;
 pub mod sequence;
+pub mod stress;
 pub mod tax;
 pub mod withdrawal;
 
@@ -124,4 +126,16 @@ pub fn solve_required_saving(input: &str) -> String {
         || reverse::handle_required_saving(input),
         reverse::error_output_required_saving,
     )
+}
+
+/// 多资产组合层聚合（P12 §1.1）：JSON（PortfolioInput）→ JSON（PortfolioOutput）
+#[wasm_bindgen]
+pub fn aggregate_portfolio(input: &str) -> String {
+    run_safe(|| portfolio::handle(input), portfolio::error_output)
+}
+
+/// 确定性压力情景（P12 §1.3，纯收益口径）：JSON（StressScenarioInput）→ JSON（StressScenarioOutput）
+#[wasm_bindgen]
+pub fn run_stress_scenario(input: &str) -> String {
+    run_safe(|| stress::handle(input), stress::error_output)
 }

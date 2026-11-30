@@ -43,6 +43,8 @@ export interface FinanceWasmModule {
   estimate_pension: WasmFn;
   simulate_sequence: WasmFn;
   solve_required_saving: WasmFn;
+  aggregate_portfolio: WasmFn;
+  run_stress_scenario: WasmFn;
 }
 
 // ---------------------------------------------------------------------------
@@ -338,6 +340,12 @@ export interface MonteCarloInput {
   threshold?: ThresholdStrategyParams;
   /** 余额比例型参数（strategy = "percent" 时必填） */
   percent?: PercentStrategyParams;
+  /**
+   * 回撤容忍阈值（百分点，(0, 100]；P12 可选增量）。提供时输出
+   * drawdownBreachProb = P(MDD > t/100)（严格大于）；缺省不输出该字段
+   * （TS 侧 `?` 与 Rust 侧 skip_serializing_if 对称）。
+   */
+  drawdownTolerancePct?: number;
 }
 
 /** 蒙特卡洛模拟输出 */
@@ -365,6 +373,14 @@ export interface MonteCarloOutput {
   withdrawalMedian: number;
   /** 末年支取额第 95 百分位（元） */
   withdrawalP95: number;
+  /** 逐路径最大回撤第 50 百分位（0–1，type-7，两位小数；P12 增量，口径见下方 MDD 段） */
+  maxDrawdownP50: number;
+  /** 逐路径最大回撤第 75 百分位（0–1，两位小数） */
+  maxDrawdownP75: number;
+  /** 逐路径最大回撤第 95 百分位（0–1，两位小数） */
+  maxDrawdownP95: number;
+  /** MDD 超限概率（0–1，6 位小数，严格大于）——仅输入 drawdownTolerancePct 在位时出现 */
+  drawdownBreachProb?: number;
 }
 
 // run_monte_carlo 语义（Rust 侧实现遵循）：
@@ -375,6 +391,21 @@ export interface MonteCarloOutput {
 // - 各分位数基于全部路径的期末值（耗尽路径记 0）；
 // - 随机数使用 rand 0.8 + rand_distr（wasm32 目标须开启 getrandom "js" feature，
 //   见 src/wasm/Cargo.toml），seed 经 StdRng::seed_from_u64 保证可复现。
+
+// run_monte_carlo MDD 口径（P12 §1.2，两 MC 函数同段同口径——Rust 侧实现遵循）：
+// - 每路径维护 running peak（初值 = currentAssets）与 mdd：每年末 assets > 0 时
+//   peak = max(peak, assets)、mdd = max(mdd, 1 − assets/peak)；assets = 0 帧
+//   （含路径耗尽与 percent 终点年归零两态）→ mdd = max(mdd, 1.0)（peak 不变）；
+//   currentAssets = 0 → 峰值 0、全程 0 帧 → MDD 记 1.0；
+// - percent 策略终点年归零豁免只作用 depleted 标志、不影响本簿记——同帧读取照记
+//   mdd = 1.0 而 depleted 可为 false：「资产归零即满回撤」按资产路径事实判定，
+//   MDD 与策略耗尽是两口径、不互相推断；
+// - maxDrawdownP50/P75/P95 = 全部路径 mdd 值的 type-7 分位（与期末值分位同法），
+//   两位小数、0–1 域；**按年末值计**——年内更大回撤由 UI 口径句引导至压力情景轨；
+// - 簿记纯增量、零随机流消耗：抽样顺序（路径外层、年份内层、先回报后通胀）不变，
+//   同 seed 同输入输出逐字节一致（含新增 MDD 字段）；
+// - drawdownTolerancePct ∈ (0, 100]（百分点）：在位时输出 drawdownBreachProb =
+//   P(MDD > t/100)（严格大于，6 位小数）；缺省不输出该字段；域校验失败 → error。
 
 // run_monte_carlo 支取策略语义（Rust 侧实现遵循）：
 // - 记 cum_infl_t = ∏(1 + 通胀样本)（第 t 年含当年），wr0 = annualSpend ÷ currentAssets；
@@ -612,7 +643,99 @@ export type MonteCarloBootstrapInput = MonteCarloInput & {
 // - 通胀样本与递推、耗尽判定、统计（depletionProb 6 位小数、期末分位 type-7
 //   两位小数、samplePaths 50 条索引公式）与 run_monte_carlo 完全一致；
 // - σ ≤ 0 / years ≤ 0 / 序列为空 / 序列元素越界 → error；
-// - 错误安全形状与 run_monte_carlo 相同（数值 0、samplePaths 空数组）。
+// - 错误安全形状与 run_monte_carlo 相同（数值 0、samplePaths 空数组）；
+// - MDD 簿记与超限概率口径与 run_monte_carlo 完全一致（上方 P12 §1.2 MDD 段同款：
+//   running-peak、0 帧记 1.0、type-7 两位小数、严格大于超限、簿记零随机流消耗）。
+
+// ---------------------------------------------------------------------------
+// l. aggregate_portfolio —— 多资产组合层聚合（P12；确定性纯函数）
+// ---------------------------------------------------------------------------
+
+/** 组合聚合输入（四类资产：股 / 债 / 金 / 通胀挂钩；权重与相关以百分点承载） */
+export interface PortfolioInput {
+  /** 四类权重（百分点，各 ∈ [0,100] 非负整数，Σ 恰 100）：[股, 债, 金, 通胀挂钩] */
+  weightsPct: [number, number, number, number];
+  /** 上三角相关（百分点刻度承载 ρ×100，各 ∈ [−100,100]）：
+   *  [股债, 股金, 股挂, 债金, 债挂, 金挂]（对角恒 1 由引擎构造承载、不可编） */
+  corrPct: [number, number, number, number, number, number];
+  /** 各类期望收益（百分点，|v| ≤ 1000） */
+  muPct: [number, number, number, number];
+  /** 各类波动（百分点，须 > 0 且 ≤ 1000） */
+  sigmaPct: [number, number, number, number];
+  /** 自助模式：[股年度序列, 债年度序列]（库内对齐窗口；金/挂钩无库内序列——
+   *  引擎侧 series 在位但对应权重 > 0 → error 双层防御，UI 门控之外兜底） */
+  series?: [number[], number[]];
+}
+
+/** 组合聚合输出 */
+export interface PortfolioOutput {
+  /** 组合期望 μ_p（百分点，两位小数）= Σ wᵢμᵢ */
+  muPPct: number;
+  /** 组合波动 σ_p（百分点，两位小数）= √(ΣᵢΣⱼ wᵢwⱼρᵢⱼσᵢσⱼ)（ρᵢᵢ=1） */
+  sigmaPPct: number;
+  /** 自助模式聚合年度序列（百分点，两位小数；仅 series 入参在位且校验通过时输出） */
+  seriesPct: number[] | null;
+  /** "" 表示成功（bridge.ts 全局错误约定） */
+  error: string;
+}
+
+// aggregate_portfolio 语义（Rust 侧实现遵循）：
+// - 校验序固定：权重逐域（0–100 非负整数百分点，非整数即 err）→ Σ 权重恰 100
+//   （严格相等）→ ρ 六格域 [−100,100] → μ 域（|v| ≤ 1000）与 σ 域（> 0 且 ≤ 1000）
+//   → series 元素域（|v| ≤ 1000 且 > −100）+ 对齐（长度不等 → error「序列窗口须对齐」）
+//   + 金/挂钩权重 > 0 且 series 在位 → error；任一失败 → error + 全 0 安全形状；
+// - μ_p = Σ wᵢμᵢ、σ_p = √(ΣᵢΣⱼ wᵢwⱼρᵢⱼσᵢσⱼ)（六格即对称矩阵上三角，构造上无
+//   不对称态；Decimal 精确解析后 f64 统计域计算，输出两位小数）；
+// - 自助序列聚合：r_p,t = Σ wᵢrᵢ,t 逐年聚合（Decimal 域，series[0]/[1] 按索引对齐）；
+// - 确定性纯函数、零随机流（路线裁决案 A「组合层预聚合」，研究档案 §2）。
+
+// ---------------------------------------------------------------------------
+// m. run_stress_scenario —— 确定性压力情景（P12；纯收益口径，C-4 收窄）
+// ---------------------------------------------------------------------------
+
+/** 压力情景输入（权重 × 冲击年向量 + 恢复期二选一；数据层压力锚点表供值） */
+export interface StressScenarioInput {
+  /** 四类权重（百分点，各 ∈ [0,100] 非负整数，Σ 恰 100）：[股, 债, 金, 通胀挂钩] */
+  weightsPct: [number, number, number, number];
+  /** 按资产类的冲击年收益（百分点，有符号；数据层历史联合年锚点——压力相关由
+   *  历史向量自动携带，不人为设定「压力相关系数」，研究档案 §2.3-3） */
+  shockReturnsPct: [number, number, number, number];
+  /** 恢复期逐年收益年表（百分点）——与年化率模式二选一 */
+  recoveryReturnsPct?: number[];
+  /** 恢复期年化收益率（百分点）——须与 maxRecoveryYears 成对提供 */
+  recoveryAnnualRatePct?: number;
+  /** 年化率模式恢复上限年数（[1, 200] 整数） */
+  maxRecoveryYears?: number;
+  /** 情景前资产（元，≥ 0） */
+  currentAssets: number;
+}
+
+/** 压力情景输出 */
+export interface StressScenarioOutput {
+  /** 组合冲击年收益（百分点，两位小数）= Σ wᵢ·shockᵢ */
+  shockYearReturnPct: number;
+  /** 逐年年末资产（元，两位小数；首元素 = 冲击年年末，其后为恢复期） */
+  pathYearEnd: number[];
+  /** 路径最大回撤（0–1，两位小数；running-peak 口径） */
+  maxDrawdown: number;
+  /** 恢复期年数（**不含冲击年**；冲击年末已 ≥ 情景前资产 → 0；全程未收复 → −1 哨兵，
+   *  如实承载「恢复未完成」，禁止上层硬编恢复年数） */
+  recoveryYears: number;
+  /** "" 表示成功（bridge.ts 全局错误约定） */
+  error: string;
+}
+
+// run_stress_scenario 语义（Rust 侧实现遵循）：
+// - 递推（C-4 纯收益口径，不含支取与通胀上行——压力卡回答「该情景下资产路径形态」，
+//   含支取路径语义归 MC 轨）：第 1 年组合冲击 r₀ = Σ wᵢ·shockᵢ；
+//   年末资产 A₁ = A₀×(1+r₀)，其后 Aₜ = Aₜ₋₁×(1+rₜ)（恢复期逐年收益）；
+// - MDD 与两 MC 函数 running-peak 同口径（0 帧 → 1.0；A₀ = 0 → 全程 0 帧 → 1.0）；
+// - recoveryYears = 首个 Aₜ ≥ A₀ 的 t − 1（t 自冲击年 = 1 起计；恢复期年数不含
+//   冲击年——评审差一修正；冲击年末已 ≥ A₀ → 0）；恢复年表耗尽或年化率模式达
+//   maxRecoveryYears 上限仍未收复 → −1 哨兵；
+// - 恢复期输入二选一：逐年收益年表，或年化率 + 上限年数成对；两者同时在位或均缺省
+//   → error；校验序固定（权重整数域 → 冲击收益域 → 恢复输入 → 资产非负）；
+// - 确定性纯函数、零随机流（reverse.rs 闭式解 / sequence.rs 确定性框架先例同构）。
 
 // ---------------------------------------------------------------------------
 // i. estimate_pension —— 社保养老金估算（简化两层公式）

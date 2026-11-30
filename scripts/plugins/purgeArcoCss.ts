@@ -140,6 +140,66 @@ const DENYLIST: readonly DenylistEntry[] = [
   // 'size="large"' 零命中）；运行时类名遍历 arco-btn-size-large 零出现。
   // dist 实测 13 规则 ≈ 1.2KB
   { name: "arco-btn-size-large", pattern: /\.arco-btn-size-large(?![a-z0-9_-])/ },
+
+  // —— P12 回收盘点扩充（docs/p12-spec.md §8 顺序 0；C-1 破线闸门回收。逐条附证据，
+  //    启用对应形态前须先摘除条目再施工）——
+  // Tag 调色板死色（7 色 + custom-color）：全仓 Tag color= 字面量枚举 = arcoblue / gray /
+  //   red / orange / green / blue（BasicCalculator:836 条件三元、InsightsPanel:91/:128
+  //   VERIFICATION 映射 official=green media=blue video=orange、InsightsPanel:375 gray、
+  //   RentalPanel:518 arcoblue、ScenarioPanel:409 gray|red、CurrencySection:117 orange|green
+  //   六源 grep 全录）；下列七色字面量全仓零出现，运行 DOM 不可达。
+  //   color prop 仅接受调色板字面量（组件库 Tag color 映射类名 arco-tag-<color>），
+  //   非调色板值走 arco-tag-custom-color（本仓无该路径）。
+  {
+    name: "arco-tag-color-unused",
+    pattern: /\.arco-tag-(orangered|gold|lime|cyan|purple|pinkpurple|magenta|custom-color)[a-z0-9_-]*/,
+  },
+  // Tag 关闭钮 / 加载态（closable / loading prop）：全仓 grep 'closable|<Tag[^>]*loading'
+  //   零命中——Tag 仅静态标签（p5-spec §4 边界沿用），close-btn / close-icon /
+  //   loading-icon 运行 DOM 不存在。
+  { name: "arco-tag-close-loading", pattern: /\.arco-tag-(close-btn|close-icon|loading-icon)[a-z0-9_-]*/ },
+  // Grid 响应式断点（sm/lg/xl/xxl/xxxl）与 order/pull/push/offset 增强位：全仓 Col 仅传
+  //   xs / md 两断点（fields.tsx xs/md 先例、槽内紧凑两列、BasicCalculator 同族——grep
+  //   'sm=|lg=|xl=|xxl=|xxxl=|order=|pull=|push=|offset=' 零命中）。断点类仅在对应 prop
+  //   传入时由组件渲染，媒体查询规则属结构性死代码。
+  {
+    name: "arco-col-responsive-unused",
+    pattern: /\.arco-col-(sm|lg|xl|xxl|xxxl|order|pull|push|offset)[a-z0-9_-]*/,
+  },
+  // Button status 语义色（status="danger|success|warning" prop）：全仓零命中（grep
+  //   'status="' 排除 store 布尔后零出现）；错误/警示语义由自有 CSS 令牌承载。
+  { name: "arco-btn-status-unused", pattern: /\.arco-btn-status[a-z0-9_-]*/ },
+  // Button dashed / outline / link 变体：全仓 Button type= 仅 primary / text 两字面量 +
+  //   省略 type（组件库缺省渲染 arco-btn-secondary——在役），dashed / outline / href 链接
+  //   形态零出现。
+  { name: "arco-btn-dashed-outline-link", pattern: /\.arco-btn-(dashed|outline|link)[a-z0-9_-]*/ },
+  // Button.Group 组合按钮：src/ grep 'Button.Group|ButtonGroup' 零命中。
+  { name: "arco-btn-group", pattern: /\.arco-btn-group[a-z0-9_-]*/ },
+  // Button shape="round" 胶囊变体：全仓 shape= 仅 shape="circle" 一处（App.tsx:597 主题
+  //   切换钮；global.css:1548 .arco-btn-shape-circle 自有几何保护规则引用同值在役）——
+  //   shape-circle 保留、仅摘 round（反向凭据在案）。
+  { name: "arco-btn-shape-round", pattern: /\.arco-btn-shape-round(?![a-z0-9_-])/ },
+  // ResizeBox / Affix 全族（Layout 样式级联传递链，main.tsx:31 引入 Layout 样式连带
+  //   ResizeBox/Affix css；组件本体 src/ grep 'ResizeBox|Affix' 零命中，App 壳仅用
+  //   Layout 的 Header/Content 两导出）+ draggable 拖拽手柄（ResizeBox 专属子结构）。
+  { name: "arco-resizebox", pattern: /\.arco-resizebox[a-z0-9_-]*/ },
+  { name: "arco-draggable", pattern: /\.arco-draggable[a-z0-9_-]*/ },
+  { name: "arco-affix", pattern: /\.arco-affix[a-z0-9_-]*/ },
+  // Progress circle / steps / 状态色 / 尺寸档变体：全仓 3 处 <Progress 均缺省 line 型、
+  //   无 type / status / size prop（MonteCarloPanel:1093、AccumulationPanel:675/:689——
+  //   grep 逐一核实）；is-line 在役保留，is-circle 随 circle 一并死代码化。
+  {
+    name: "arco-progress-circle-steps",
+    pattern: /\.arco-progress-(circle|steps|is-circle|is-success|is-warning|is-error|small|mini|large)[a-z0-9_-]*/,
+  },
+  // Switch type line / round 变体 + loading / 文案槽 / dot-icon：全仓 5 处 <Switch 均
+  //   缺省 circle 型、无 type / loading / icon / 子文案（grep 逐一核实）；
+  //   arco-switch-small（App:573 / ScenarioPanel:459 size="small"）与 arco-switch-dot
+  //   / checked（本体结构）保留。
+  {
+    name: "arco-switch-unused-variants",
+    pattern: /\.arco-switch-(type-line|type-round|loading|text-holder|text|dot-icon)[a-z0-9_-]*/,
+  },
 ];
 
 export interface PurgeStats {

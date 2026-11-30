@@ -265,6 +265,10 @@ export default function ReversePanel() {
         <Descriptions
           border
           size="small"
+          /* F7-e（P12 双验收 --full 新暴露）：md:3 统计表挂专类（global.css ≥768 档
+             fixed 17.5/16 + 内边距 4px——6 格行值列金额文本域 ≥104px；裸表原 auto
+             nowrap 布局在 en 768 档 min-content 804 > 700 被 body 静默裁切） */
+          className="wf-desc-md3"
           layout={isNarrow ? "vertical" : "horizontal"}
           column={isNarrow || isWorkbench ? 1 : { xs: 1, md: 3 }}
           data={[

@@ -2,6 +2,11 @@
 /* eslint-disable */
 
 /**
+ * 多资产组合层聚合（P12 §1.1）：JSON（PortfolioInput）→ JSON（PortfolioOutput）
+ */
+export function aggregate_portfolio(input: string): string;
+
+/**
  * 还款计划：JSON（AmortizeInput）→ JSON（AmortizeOutput）
  */
 export function amortize(input: string): string;
@@ -42,6 +47,11 @@ export function run_monte_carlo(input: string): string;
 export function run_monte_carlo_bootstrap(input: string): string;
 
 /**
+ * 确定性压力情景（P12 §1.3，纯收益口径）：JSON（StressScenarioInput）→ JSON（StressScenarioOutput）
+ */
+export function run_stress_scenario(input: string): string;
+
+/**
  * 打工积累模拟：JSON（AccumulationInput）→ JSON（AccumulationOutput）
  */
 export function simulate_accumulation(input: string): string;
@@ -60,6 +70,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly aggregate_portfolio: (a: number, b: number, c: number) => void;
     readonly amortize: (a: number, b: number, c: number) => void;
     readonly calculate_baseline: (a: number, b: number, c: number) => void;
     readonly estimate_pension: (a: number, b: number, c: number) => void;
@@ -68,6 +79,7 @@ export interface InitOutput {
     readonly reverse_estimate: (a: number, b: number, c: number) => void;
     readonly run_monte_carlo: (a: number, b: number, c: number) => void;
     readonly run_monte_carlo_bootstrap: (a: number, b: number, c: number) => void;
+    readonly run_stress_scenario: (a: number, b: number, c: number) => void;
     readonly simulate_accumulation: (a: number, b: number, c: number) => void;
     readonly simulate_sequence: (a: number, b: number, c: number) => void;
     readonly solve_required_saving: (a: number, b: number, c: number) => void;

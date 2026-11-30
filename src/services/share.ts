@@ -33,6 +33,18 @@ import type { LifeEventInput } from "./finance";
 const MAX_LIFE_EVENTS = 20;
 
 /** 分享链接版本（切片形状或字段语义变更时递增；解码端仅接受当前版本）。
+ * v8：ShareState 新增四键 portfolioEnabled / portfolioWeightsPct / portfolioCorrPct /
+ *   drawdownTolerancePct（P12 组合构建器新业务输入面——权重/相关矩阵/回撤容忍阈值；
+ *   不入载荷则接收方 MC 输入失真（发送方组合应用值不同步），违反「发送方所见 =
+ *   接收方所得」纪律）。编码端无条件写四键（portfolioEnabled=false 时权重/相关仍随
+ *   载荷携带——形状恒定，解码端校验面最简）；解码端逐键严格校验：portfolioEnabled
+ *   严格布尔；portfolioWeightsPct 须为 4 元素数组、逐元 0–100 非负整数百分点且 Σ 恰
+ *   100（严格相等，整数域内可精确判定——引擎 portfolio.rs 同整数域）；
+ *   portfolioCorrPct 须为 6 元素数组、逐元有限数且 |ρ| ≤ 1（小数承载）；
+ *   drawdownTolerancePct 有限数 0–100（0 = 未启用）；任一不符 → 整体 null（禁止
+ *   部分恢复）。压力情景零载荷键（三卡输入为数据层常量 + 当前权重，无用户输入面
+ *   ——C-4/§3.1 裁决）。v7 及更早链接与情景库存档一次性失效，需重新生成/重存
+ *   ——延续 v1→…→v7 既有决策（形状变更即递增、版本单点闸自动承载、无迁移代码）；
  * v7：ShareState 新增第 14–17 键 reverseSynced / mcSpendSynced / accExpenseSynced /
  *   accMeansSynced（P10fix §3.4 共享参数单源化四组级口径标志——布尔，业务输入切片的
  *   一部分；不入载荷则接收方会在锁态派生显示下看到 payload 里的旧面板值，发送方所见
@@ -62,7 +74,7 @@ const MAX_LIFE_EVENTS = 20;
  * 链接一次性失效，需重新生成分享链接——延续 v1 → v2 升级的既有决策，见本注释先例）；
  * v2：pension.monthsDivisor 编码值改为「联动态取面板所见表值」（effectiveMonthsDivisor
  * 口径），发送方所见与接收方所得一致；v1 链接按损坏处理（静默回落默认 + 提示） */
-export const SHARE_LINK_VERSION = 7;
+export const SHARE_LINK_VERSION = 8;
 
 /** hash 前缀（#s=<payload>） */
 const HASH_PREFIX = "#s=";
@@ -95,6 +107,18 @@ export interface ShareState {
   mcSpendSynced: boolean;
   accExpenseSynced: boolean;
   accMeansSynced: boolean;
+  /** P12 v8 新增四键：组合构建器业务输入面（必填，逐键严格校验——任一不符 →
+   *  整体 null；编码端无条件写四键，portfolioEnabled=false 时权重/相关仍随载荷
+   *  携带（形状恒定）；压力情景零载荷键——三卡输入为数据层常量 + 当前权重） */
+  /** 组合参数随链接恢复开关（严格布尔） */
+  portfolioEnabled: boolean;
+  /** 四类权重（百分点整数域 0–100，Σ=100 严格相等 + 逐域校验——引擎
+   *  portfolio.rs 同整数域）：[股, 债, 金, 通胀挂钩] */
+  portfolioWeightsPct: number[];
+  /** 上三角相关六格（小数承载，域 [−1,1]）：[股债, 股金, 股挂, 债金, 债挂, 金挂] */
+  portfolioCorrPct: number[];
+  /** 回撤容忍阈值（0–100，0 = 未启用；>0 时随 monteCarlo 切片进引擎入参） */
+  drawdownTolerancePct: number;
 }
 
 interface SharePayload extends ShareState {
@@ -345,6 +369,9 @@ export function decodeShareState(hash: string): DecodeResult | null {
     "accMeansSynced",
   ]);
   if (syncFlags === null) return null;
+  // ---- P12 v8：组合四键必填键严格校验（任一不符 → 整体 null，禁止部分恢复）----
+  const portfolio = decodePortfolioKeys(obj);
+  if (portfolio === null) return null;
   if (!isNum(progress)) return null;
   if (method !== "equal_payment" && method !== "equal_principal") return null;
   if (returnMode !== "normal" && returnMode !== "bootstrap") return null;
@@ -376,8 +403,48 @@ export function decodeShareState(hash: string): DecodeResult | null {
     pension: pension as unknown as PensionInputs,
     lifeEvents, // v5：事件切片（校验已完成，label 已置缺省空串）
     ...syncFlags, // v6+v7：五口径标志（严格布尔校验已完成——mcMeansSynced + 单源化四键）
+    portfolioEnabled: portfolio.enabled, // v8：组合四键（校验已完成——布尔 + 权重整数域 + 相关域 + 阈值域）
+    portfolioWeightsPct: portfolio.weightsPct,
+    portfolioCorrPct: portfolio.corrPct,
+    drawdownTolerancePct: portfolio.drawdownTolerancePct,
   };
   return { state, strategyNormalizedFromLegacy };
+}
+
+/** P12 v8 组合四键严格校验（禁止部分恢复——任一不符返回 null）：
+ *  - portfolioEnabled：严格 true|false；
+ *  - portfolioWeightsPct：4 元素数组、逐元有限数且为 0–100 非负整数百分点、Σ 恰 100
+ *    （严格相等——整数域内精确可判定，引擎 portfolio.rs 同整数域）；
+ *  - portfolioCorrPct：6 元素数组、逐元有限数且 |ρ| ≤ 1（小数承载）；
+ *  - drawdownTolerancePct：有限数 0–100（0 = 未启用）。 */
+function decodePortfolioKeys(obj: Record<string, unknown>): {
+  enabled: boolean;
+  weightsPct: number[];
+  corrPct: number[];
+  drawdownTolerancePct: number;
+} | null {
+  const enabled = obj["portfolioEnabled"];
+  if (enabled !== true && enabled !== false) return null;
+  const weightsRaw = obj["portfolioWeightsPct"];
+  if (!Array.isArray(weightsRaw) || weightsRaw.length !== 4) return null;
+  const weightsPct: number[] = [];
+  let sum = 0;
+  for (const w of weightsRaw) {
+    if (!isNum(w) || !Number.isInteger(w) || w < 0 || w > 100) return null;
+    sum += w;
+    weightsPct.push(w);
+  }
+  if (sum !== 100) return null;
+  const corrRaw = obj["portfolioCorrPct"];
+  if (!Array.isArray(corrRaw) || corrRaw.length !== 6) return null;
+  const corrPct: number[] = [];
+  for (const r of corrRaw) {
+    if (!isNum(r) || r < -1 || r > 1) return null;
+    corrPct.push(r);
+  }
+  const tol = obj["drawdownTolerancePct"];
+  if (!isNum(tol) || tol < 0 || tol > 100) return null;
+  return { enabled, weightsPct, corrPct, drawdownTolerancePct: tol };
 }
 
 /** 由载荷构造完整分享 URL */

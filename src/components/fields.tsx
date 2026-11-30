@@ -4,7 +4,8 @@
  * - InputNumber 不传 min/max（Arco 会在键入/失焦/越界时把非法值静默钳制到边界，
  *   见 @arco-design/web-react InputNumber getLegalValue 的三处调用），范围校验
  *   收敛到本组件 handleChange：合法值才落 store，越界值不落库、保留显示并点亮错误；
- * - 清空输入时保留上次有效值并恢复显示。
+ * - 清空输入时保留上次有效值并恢复显示（传入 opt-in `onEmpty` 的字段除外——清空
+ *   即回调，承载「空 = 关闭」语义字段，如 MC 回撤容忍阈值置 undefined）。
  */
 import { Grid, InputNumber, Tooltip, Typography } from "@arco-design/web-react";
 import { IconQuestionCircle } from "@arco-design/web-react/icon";
@@ -49,6 +50,11 @@ export interface NumberFieldProps {
    *  越界错误文案的 min/max 插值维持 limit 原值（CNY 域）——报错边界与展示币种错位为
    *  本轮按现状简化不扩大（p4-spec §14 #13），由换算横幅「自动回写为人民币口径」表述兜底。 */
   convertRate?: number | null;
+  /** 清空输入回调（opt-in；P12 双验收第 1 轮 F8 增补）：传入时清空输入（非有限值）
+   *  改走本回调而不保留旧值——「空 = 关闭」语义字段经此把可选参数落 undefined
+   *  （MC 回撤容忍阈值 A-3「清空时超限概率行消失」的可执行承载）。缺省不传 =
+   *  既有行为零变化（保留上次有效值并恢复显示）。 */
+  onEmpty?: () => void;
   /** WF-04 T2 公式解构高亮锚点（wf04-spec §1-T2）：true 时 wf-field 容器挂静态描边类
    *  + label 加粗（纯展示态，置位/清除由宿主成对驱动；缺省 false = 既有行为零变化。
    *  实现注记：字段宿主 Col 由本组件自渲染，外包 div 会破坏 FieldRow 栅格——以本可选
@@ -70,6 +76,7 @@ export function NumberField({
   disabled,
   convertRate,
   highlighted,
+  onEmpty,
 }: NumberFieldProps) {
   const { t } = useTranslation();
   const { min, max, step, precision } = limit;
@@ -113,6 +120,10 @@ export function NumberField({
    *  落库前先同步 syncedRef：用户自身写入引发的 value 变化不触发重挂。 */
   const handleChange = (v: number) => {
     if (!Number.isFinite(v)) {
+      if (onEmpty) {
+        onEmpty(); // opt-in：清空 = 关闭（宿主把可选参数落 undefined；显示经外部值重挂载刷新）
+        return;
+      }
       setPendingInvalid(null); // 清空输入：恢复显示上次有效值
       return;
     }

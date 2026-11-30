@@ -24,6 +24,11 @@ import { effectiveMonthsDivisor } from "../data/pensionParams";
 import type { IndexId, MonteCarloReturnMode } from "../data/indexSeries";
 import { PRESET_PROFILES } from "../data/presets";
 import type { PresetId } from "../data/presets";
+import {
+  PORTFOLIO_CORR,
+  PORTFOLIO_DEFAULT_WEIGHTS_PCT,
+} from "../data/portfolio";
+import type { PortfolioInputs } from "../data/portfolio";
 import { decodeShareState } from "../services/share";
 import type { ShareState } from "../services/share";
 import type { LifeEventInput } from "../services/finance";
@@ -87,6 +92,16 @@ interface CalculatorState {
   rentalInputs: RentalAnalysisInput;
   /** 蒙特卡洛面板输入 */
   monteCarloInputs: MonteCarloInput;
+  /** P12 组合构建器业务输入切片（新业务输入面 → share v8 载荷四键之一组）：
+   *  四类权重（百分点整数域）+ 上三角相关六格（小数域 [−1,1]）；
+   *  应用动作写 monteCarloInputs 两均值并置 mcMeansSynced=false（解锁——组合应用值
+   *  是用户显式输入面，不得被基线联动覆盖） */
+  portfolioInputs: PortfolioInputs;
+  setPortfolioInputs: (patch: Partial<PortfolioInputs>) => void;
+  /** P12 组合参数随链接恢复开关（share v8 键；默认 true；无 UI 开关——形状恒定承载
+   *  「发送方所见 = 接收方所得」，编码端无条件写四键） */
+  portfolioEnabled: boolean;
+  setPortfolioEnabled: (v: boolean) => void;
   /** 税务估算面板输入 */
   taxInputs: EstimateTaxInput;
   /** 打工积累模拟面板输入 */
@@ -204,6 +219,8 @@ function businessDefaults() {
     loanInputs: { ...LOAN_DEFAULTS },
     rentalInputs: { ...RENTAL_DEFAULTS },
     monteCarloInputs: { ...MONTE_CARLO_DEFAULTS },
+    portfolioInputs: defaultPortfolioInputs(),
+    portfolioEnabled: true,
     taxInputs: { ...TAX_ESTIMATE_DEFAULTS },
     accumulationInputs: { ...ACCUMULATION_DEFAULTS },
     accumulationTargetSynced: true,
@@ -225,6 +242,15 @@ function businessDefaults() {
 
 /** 币种默认值：初始态与 resetAll 共用，防两处字面量漂移（base 固定 CNY，仅展示币种可换） */
 const DEFAULT_CURRENCY: CurrencySetting = { base: "CNY", display: "CNY" };
+
+/** P12 组合构建器默认输入：权重 60/40/0/0（§3.4 默认权重）+ 相关矩阵六格默认值
+ *  （PORTFOLIO_CORR 单源派生——数据层与 store 两处字面量漂移禁绝） */
+function defaultPortfolioInputs(): PortfolioInputs {
+  return {
+    weightsPct: [...PORTFOLIO_DEFAULT_WEIGHTS_PCT],
+    corrPct: PORTFOLIO_CORR.map((c) => c.default) as PortfolioInputs["corrPct"],
+  };
+}
 
 /** P10fix v7：单源化四口径标志的载荷 ⇄ 状态映射（buildShareState 装配与 applyShareState
  *  恢复共用同一键序——发送方所见 = 接收方所得；与 mcMeansSynced「随载荷恢复」同口径） */
@@ -297,6 +323,10 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
     set((state) => ({ rentalInputs: { ...state.rentalInputs, ...patch } })),
   setMonteCarloInputs: (patch) =>
     set((state) => ({ monteCarloInputs: { ...state.monteCarloInputs, ...patch } })),
+  // P12 组合切片 setter（逐字段浅合并；数组整体替换）
+  setPortfolioInputs: (patch) =>
+    set((state) => ({ portfolioInputs: { ...state.portfolioInputs, ...patch } })),
+  setPortfolioEnabled: (v) => set({ portfolioEnabled: v }),
   setTaxInputs: (patch) =>
     set((state) => ({ taxInputs: { ...state.taxInputs, ...patch } })),
   setAccumulationInputs: (patch) =>
@@ -357,7 +387,6 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
       reverseInputs: decoded.state.reverse,
       loanInputs: decoded.state.loan,
       rentalInputs: decoded.state.rental,
-      monteCarloInputs: decoded.state.monteCarlo,
       monteCarloReturnMode: decoded.state.monteCarloReturnMode,
       monteCarloSeriesId: decoded.state.monteCarloSeriesId,
       mcMeansSynced: decoded.state.mcMeansSynced, // P10 v6：MC 均值口径标志随链接恢复（发送方所见 = 接收方所得）
@@ -365,6 +394,20 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
       // 本身；与下方 accumulationTargetSynced/pensionMonthsSynced 恢复 false 的历史口径
       // 不同，两套口径并存登记，旧两键本轮零改动——p10fix-spec §3.4 偏差登记）
       ...syncFlagsOf(decoded.state),
+      // P12 v8：组合四键随链接整体恢复（载荷校验已完成；组合权重/相关为发送方显式
+      // 输入面——不随链接恢复即发送方所见 ≠ 接收方所得）；monteCarlo 切片以载荷值
+      // 恢复，drawdownTolerancePct 0 = 未启用 → 不落键（引擎 (0,100] 域校验拒 0）
+      portfolioInputs: {
+        weightsPct: [...decoded.state.portfolioWeightsPct] as PortfolioInputs["weightsPct"],
+        corrPct: [...decoded.state.portfolioCorrPct] as PortfolioInputs["corrPct"],
+      },
+      portfolioEnabled: decoded.state.portfolioEnabled,
+      monteCarloInputs: {
+        ...decoded.state.monteCarlo,
+        ...(decoded.state.drawdownTolerancePct > 0
+          ? { drawdownTolerancePct: decoded.state.drawdownTolerancePct }
+          : {}),
+      },
       taxInputs: decoded.state.tax,
       accumulationInputs: decoded.state.accumulation,
       accumulationTargetSynced: false, // 目标值以链接携带的原值呈现，不联动
@@ -395,6 +438,12 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
       // P10fix v7：单源化四口径标志入载荷（第 14–17 键；发送方所见 = 接收方所得，
       // 锁态派生值不单独入载荷——随 baseline 切片入链）
       ...syncFlagsOf(s),
+      // P12 v8：组合四键入载荷（编码端无条件写——portfolioEnabled=false 时权重/相关
+      // 仍随载荷携带，形状恒定；权重/相关取面板切片现值、阈值 0 = 未启用口径归一）
+      portfolioEnabled: s.portfolioEnabled,
+      portfolioWeightsPct: [...s.portfolioInputs.weightsPct],
+      portfolioCorrPct: [...s.portfolioInputs.corrPct],
+      drawdownTolerancePct: s.monteCarloInputs.drawdownTolerancePct ?? 0,
       tax: s.taxInputs,
       accumulation: s.accumulationInputs,
       progressCurrentAssets: s.progressInputs.currentAssets,

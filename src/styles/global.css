@@ -852,11 +852,27 @@ body {
   align-items: stretch;
 }
 
-/* 按钮是 group 直接子元素（radio-group-inner 不存在——组件库实测）；flex 直挂 group */
+/* 按钮是 group 直接子元素（radio-group-inner 不存在——组件库实测）；flex 直挂 group。
+   F4（P12 双验收第 1 轮）：basis 由 0 改 auto——等分（1 1 0）把长标签 chip 压到
+   「等份额 < 自身内容宽」而省略（375 档 K1 首 chip「蒙特卡洛模拟/Monte Carlo」
+   三语均缺尾字、1366 档 en 口径档「Planning assumptions」缺尾字实测），auto 基 =
+   内容优先分宽 + grow 等分余量（桌面观感与等分基本一致），内容超预算时 shrink
+   按内容占比收敛、短标签 chip 保完整，残余溢出走既有单行省略＋aria 全文在册机制 */
 .wf-segbar .arco-radio-button,
 .wf-adv-seg .arco-radio-button {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
+}
+
+/* F3（P12 双验收第 1 轮）：深色主题 SegBar 选中档文字对比度修复。组件库选中态
+   color = rgb(var(--primary-6))（#4A6FA5，深色块刻意与浅色同值保主按钮白字恒定，
+   global.css [data-theme="dark"] body 块），而选中档合成底 = fill-3(12% 白) ∷
+   bg-3（组件库 button 型覆写）≈ #444445 → 实测 1.90:1 < 4.5（WCAG AA 不达标；
+   浅色同对 5.11:1 在册达标）。改用深色提亮主族 #A6C0E4（--wf-ring-halo 同值深色
+   令牌）对同底实测 5.23:1 ≥ 4.5；check:a11y PAIRS 已补该对子（双验收修复登记）。 */
+[data-theme="dark"] .wf-segbar .arco-radio-button.arco-radio-checked,
+[data-theme="dark"] .wf-adv-seg .arco-radio-button.arco-radio-checked {
+  color: #a6c0e4;
 }
 
 .wf-segbar .arco-radio-button-inner,
@@ -904,10 +920,35 @@ body {
     line-height: 44px;
   }
 
+  .wf-adv-tabs .arco-tabs-header {
+    /* F7 连带（P12 双验收第 1 轮 F-12 新判定实测暴露）：页签行原宽 = 内容宽（en 375
+       pro 实测 .arco-tabs-header 458px > 容器 287，第 2+ 页签被 overflow:hidden 裁出
+       可点域——组件无箭头兜底，真实用户不可达；Arco 仅 translateX 平移把活动页签
+       拽回视口）。行宽钉死 = 容器宽（border-box——行自身 content-box 3px 内边距
+       曾再溢 6px），页签 max-width 百分比才有正确解析基（否则按超宽行自身解析、
+       封宽失效）。 */
+    width: 100%;
+    box-sizing: border-box;
+  }
+
   .wf-adv-tabs .arco-tabs-header-title {
     min-width: 0;
-    max-width: 100%;
+    /* 同上：按组内页签数均分封宽（AdvancedPanel 挂 wf-adv-tabs-{n}）：3×32% /
+       4×24% / 2×49% ≤ 100%，超宽页签单行省略；capsule 内边距收窄保可读字符数；
+       全文经 title 悬停属性（AdvancedPanel title={descKey} 既有）与 aria 语义兜底
+       （在册「单行省略＋全文可达」机制同形）。 */
+    max-width: 32%;
+    padding-left: 4px;
+    padding-right: 4px;
     overflow: hidden;
+  }
+
+  .wf-adv-tabs.wf-adv-tabs-4 .arco-tabs-header-title {
+    max-width: 24%;
+  }
+
+  .wf-adv-tabs.wf-adv-tabs-2 .arco-tabs-header-title {
+    max-width: 49%;
   }
 
   .wf-adv-tabs .arco-tabs-header-title-text {
@@ -936,6 +977,15 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* F7 连带（P12 双验收第 1 轮 F-12 新判定实测暴露）：触控命中包装是 inline 元素语义
+   （hug 开关本体 ±10px 命中扩展），但作为 wf-slot-body（flex column）直接子级时被
+   stretch 拉满整行且负 margin 使其超出槽客户区（情景叶叠影态实测 span 1048 > 槽
+   1046、scrollWidth 1056 > 1046，两视口同构 +10）。改 hug 左起：仅直挂子级生效，
+   嵌套于行内容器（BasicCalculator 字段行等）的既有用法零触碰。 */
+.wf-slot-body > .wf-touch-target {
+  align-self: flex-start;
 }
 
 /* 明细 Descriptions 槽内紧凑（全局：行距收敛 + fixed 布局防 label 挤压——
@@ -1012,6 +1062,12 @@ body {
   width: 100%;
   justify-content: flex-start;
   text-align: left;
+  /* F7 连带（P12 双验收第 1 轮 F-12 新判定实测暴露）：Arco 按钮默认 nowrap，长标签
+     （zh「核心参数（回报率与通胀；默认 名义 4.5% / 通胀 2%）展开」≈378px）在 375 档
+     容器 317px 内溢出、内层 span 右缘出页根客户区（页根 scrollWidth 407 > 343，
+     en 同态 +257）。放开换行：桌面容器充裕渲染零变化，窄档折行两行（无信息丢失，
+     行高增量由槽 flex 吸收——A9 纵向判定随 sweep 终审）。 */
+  white-space: normal;
 }
 
 /* P10fix §2.5-5 退役登记：原 C3 页内底部分享 dock 行选择器（.wf-action-dock）随 F0
@@ -1897,6 +1953,63 @@ body {
   }
 }
 
+/* F1（P12 双验收第 1 轮）：槽内 Descriptions 读数表桌面档（≥768）改 fixed 布局 +
+   标签列 30%/值列 20%（md:2 四格行）。根因：组件库 label width:1px + nowrap 使表格
+   min-content 超容器、被 .arco-descriptions-body 的 overflow:hidden 静默裁切——en
+   1366×768 MC 结果槽读数表实测表宽 1394 > 槽 1080（整列裁掉 172px，F1 原发现）。
+   lab 实测对照（en 1366，四种布局）：wrap+auto（标签列塌缩 40px、行 5-7 折、槽纵向
+   溢出 581>535）/ fixed 等分（同塌缩）均不可行；fixed 定比例 → 标签列折行 ≤2、
+   表高 57-101px，列比例与改前 auto 分布（zh/en 帧标签列 ≈350px → 30% = 323）同域。
+   32/18 → 30/20 勘误（F7-e 连带）：md:2 值列 18% 在 768 档槽 ≈660px 下值文本域
+   79px < 最长金额 ≈85px（¥60,227.97 右缘出格 6px），20% → 92px 收口。
+   作用域 = .wf-slot 内全部 Descriptions，但排除 .wf-output-breakdown（pro 明细表
+   自有 40% 标签 + nowrap 值列配方，fixed 化会重演其登记过的 0 宽叠印缺陷）；页级
+   非槽表格（贷款摊销 arco-table 等）零触碰；md:3 统计表走下方 wf-desc-md3 专块
+   （F7-e）；<768 沿用既有 ≤767.9px 全局换行兜底（本块 media 不覆盖窄档）。 */
+@media (min-width: 768px) {
+  .wf-slot .arco-descriptions:not(.wf-output-breakdown) .arco-descriptions-table {
+    table-layout: fixed;
+  }
+
+  .wf-slot .arco-descriptions:not(.wf-output-breakdown) .arco-descriptions-item-label {
+    width: 30%;
+    white-space: normal;
+  }
+
+  .wf-slot .arco-descriptions:not(.wf-output-breakdown) .arco-descriptions-item-value {
+    /* 20%：值文本域下限核对——768 档槽 ≈660px → 值列 132 − 组件库 20px×2 内边距
+       = 92px ≥ 最长金额「¥60,227.97」≈85px（32/18 档实测 79px 右缘出格 6px——
+       F7-e 同族值列裁切，20/30 档收口；1366 档 216−40=176 恒裕） */
+    width: 20%;
+  }
+
+  /* F7-e（P12 双验收 --full 新暴露）：pro 各面板 md:3 结果统计表（裸 Descriptions：
+     反向 804 > 700 / 贷款 719 > 700 @768 en——6 格行 30/20 归一后值列 13.3% = 93 −
+     40 内边距 = 53px < 最长金额文本 92px（「¥1,698,006.38」实测），文本出格被 body
+     裁切）。挂类（ReversePanel / LoanPanel / MonteCarloPanel 序列两表）后按 md:3
+     自有比例：标签 17.5% 折行 ≤2、值列 16% + 内边距收窄 4px → 值文本域 = 700×16%
+     − 8 = 104px ≥ 92px（1366 档恒裕）；column=1（workbench/窄档）两格行归一放满
+     52/48。选择器带 .wf-slot/.arco-tabs-pane 前缀压过上方槽内基线（同特异性后至
+     胜出）；CurrencySection 同为 md:3 但系顶栏弹层（非槽非 pane），不入本配方。 */
+  .wf-slot .wf-desc-md3 .arco-descriptions-table,
+  .arco-tabs-pane .wf-desc-md3 .arco-descriptions-table {
+    table-layout: fixed;
+  }
+
+  .wf-slot .wf-desc-md3 .arco-descriptions-item-label,
+  .arco-tabs-pane .wf-desc-md3 .arco-descriptions-item-label {
+    width: 16.5%;
+    white-space: normal;
+    padding: 3px 2px;
+  }
+
+  .wf-slot .wf-desc-md3 .arco-descriptions-item-value,
+  .arco-tabs-pane .wf-desc-md3 .arco-descriptions-item-value {
+    width: 16.5%;
+    padding: 3px 2px;
+  }
+}
+
 /* V1（第 1 轮视觉验收 P0）配套：双栏左栏容器 ~351px 窄于桌面档 nowrap 假设，en 长
    label（如 "Total (= financial freedom reference line)"）会把单列键值表撑出容器、
    被裁切层静默裁掉数值列。左栏内允许 label 换行防溢出——规则已随 WF-03 双栏语义
@@ -2739,3 +2852,37 @@ body {
     margin-top: 8px;
   }
 }
+
+/* ===== P12 组合构建器（risk 页第三叶；docs/p12-spec.md §3.1） =====
+   固定区三行：口径档行（SegBar + FieldTip）/ 读数行（μ_p/σ_p 统计栈）/
+   应用钮行（复用既有 .wf-mc-actions）。槽内三页复用 SlotPager 既有原语。 */
+.wf-pf-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; }
+/* F4（P12 双验收第 1 轮）：口径档 SegBar 作为 flex item 须可伸可缩——min-width:auto
+   使其拒缩至内容 min-content（en 375×667 实测组宽 363 > 行宽 343，右缘溢出 20px、
+   页根 scrollWidth +20；1366 档 en 档名 chip 被压至 min-content 等分而省略）。
+   grow=1 桌面撑满行（chips 摆脱 min-content 等分），min-width:0 允许收进行宽内
+   （FieldTip 换行让位，与 wrap 行为一致） */
+.wf-pf-readout .wf-segbar { flex: 1 1 auto; min-width: 0; }
+.wf-pf-stat { display: inline-flex; align-items: baseline; gap: 6px; margin: 0; }
+.wf-pf-stat-label { font-size: 12px; color: var(--wf-text-tertiary); }
+.wf-pf-stat b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.wf-pf-sum { display: block; margin: 4px 0 0; font-size: 12px; }
+.wf-pf-corr-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 0; }
+.wf-pf-corr-head-label { display: inline-flex; align-items: center; gap: 6px; }
+.wf-pf-corr-head .arco-btn { min-height: 0; padding: 0 8px; }
+/* 相关性格标签 12px 不折行 + 字段距压缩（A-9 实测 en 375×667 档 344>307 收口：
+   输入 44 触控红线不动，省 label 距 2px + 字段距 6px × 3 行 = 24px；恢复钮并入
+   分页器行——独立钮行 44px 放不下） */
+.wf-pf-corr .wf-field-label .arco-typography { font-size: 12px; white-space: nowrap; }
+.wf-pf-corr .wf-field { margin-bottom: 4px; }
+.wf-pf-corr .wf-field-label { margin-bottom: 2px; }
+.wf-pf-corr-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-pf-corr-foot .wf-slot-pager { flex: 1; }
+/* A-9 实测收口（375×667 zh/en 双档）：空提示区不占行——hint 与错误互斥渲染、两者
+   皆空时 wf-field-hint 为空 div 占 ~20px 行高，折叠后相关性格 3 行省 60px */
+.wf-field-hint:empty { display: none; }
+.wf-pf-card { display: flex; flex-direction: column; gap: 1px; padding: 2px 8px; margin-bottom: 4px; border-radius: 8px; background: var(--wf-bg-inset); }
+.wf-pf-card-title { font-size: 12px; margin: 0; }
+.wf-pf-card .arco-typography { font-size: 12px; line-height: 1.35; margin: 0; }
+.wf-pf-block-note { font-size: 12px; }
+.wf-pf-note { font-size: 12px; line-height: 1.35; margin: 0; display: block; }

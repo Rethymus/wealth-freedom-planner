@@ -529,7 +529,56 @@ const zhHant = {
     // P10 §7 新鍵（§4.3 MC 均值「跟隨核心參數」鎖標：aria / hint / 恢復聯動按鈕）
     "meanSyncLockAria": "跟隨核心參數，點擊解鎖",
     "meanSyncHint": "跟隨基礎模式核心參數；鎖態顯示與運行值隨核心參數同步",
-    "meanSyncRestore": "恢復跟隨核心參數"
+    "meanSyncRestore": "恢復跟隨核心參數",
+    // P12 §3.1 MC 面板四鍵（MDD 讀數行 + 容忍閾值；復用 mc 命名空間）
+    "drawdownTitle": "最大回撤分佈",
+    "drawdownTolerance": "回撤容忍閾值 %",
+    "drawdownBreach": "超限概率",
+    "drawdownNote": "按年末值計，年內更大回撤見壓力情景"
+  },
+  "pf": {
+    // P12 §3.3 新鍵族（與 zh-CN 同構；stressAnnualCmp 有意擴鍵登記同源）
+    "title": "組合建構器",
+    "weightStock": "股票",
+    "weightBond": "債券",
+    "weightGold": "黃金",
+    "weightLinked": "通脹掛鉤",
+    "weightSumOk": "合計 100%",
+    "weightSumErr": "合計 {{sum}}% ≠ 100%",
+    "corrTitle": "相關性（年度收益）",
+    "corrStockBond": "股 × 債",
+    "corrStockGold": "股 × 金",
+    "corrStockLinked": "股 × 掛鉤",
+    "corrBondGold": "債 × 金",
+    "corrBondLinked": "債 × 掛鉤",
+    "corrGoldLinked": "金 × 掛鉤",
+    "corrReset": "恢復預設相關性",
+    "corrTip":
+      "樣本量 n=21（Fisher 95% 區間 [−0.72, +0.01]），點估計不穩定；金列為美元口徑代理（黃金全球定價）；通脹掛鉤為建模構念（境內無可投標的）。預設值取點估計，可向 0 方向調整（保守分散假設）。",
+    "expReturn": "組合期望 μ",
+    "vol": "組合波動 σ",
+    "caliberPlan": "規劃假設口徑",
+    "caliberHist": "歷史複算口徑",
+    "caliberTip":
+      "雙口徑並列：歷史均值受三個極端年支配嚴重偏樂觀，規劃預設為保守工程值；均非「預期收益」承諾。",
+    "apply": "應用到模擬葉",
+    "applyBootstrapBlock": "自助模式要求黃金與通脹掛鉤權重為 0（無庫內序列）",
+    // F5（P12 雙驗收第 1 輪）：歷史複算門控口徑句——原複用 applyBootstrapBlock 繫錯
+    // 狀態歸屬（使用者不在自助模式）；與 applyBootstrapBlock 同為長文折行檔（豁免登記）
+    "histCaliberBlock": "歷史複算口徑對黃金與通脹掛鉤不適用（無庫內序列）",
+    "stressTitle": "歷史壓力情景",
+    "stress2008": "2008 型（全球金融危機）",
+    "stress2020": "2020 型（疫情 V 型）",
+    "stress2022": "2022 型（股債同跌）",
+    "stressShock": "衝擊年 {{v}}",
+    "stressRecover": "約 {{years}} 年收復",
+    "stressUnrecovered": "至今未收復（距峰約 {{gap}}）",
+    "stressPeakValley": "年內峰谷 {{v}}",
+    "stressRecoverMonths": "約 {{months}} 個月收復",
+    "stressAnnualCmp": "年度口徑對照 {{a}} / {{b}}（該情景年度無回撤）",
+    "stressNote": "純收益口徑（不含支取與通脹）；回撤按年末值計，年內更大回撤見模擬葉壓力錨",
+    "doneAria": "組合期望 {{mu}}、波動 {{sigma}}",
+
   },
   "accumulation": {
     "currentAssets": "當前資產",

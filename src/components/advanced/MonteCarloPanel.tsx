@@ -45,7 +45,7 @@ import { effectiveMonteCarlo } from "../../store/effectiveInputs";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField, PathsField, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
 import { EmptyRulerArt } from "../EmptyRuler";
-import { compactXInterval, useAnimatedNumber, useChartMetrics, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport } from "../hooks";
+import { compactXInterval, useAnimatedNumber, useChartMetrics, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "../hooks";
 
 const { Text } = Typography;
 const { Col } = Grid;
@@ -164,9 +164,15 @@ export default function MonteCarloPanel() {
   const { chartHeight, yAxisWidth, isCompact } = useChartMetrics();
   /** 第 1 轮验收复测补档（375×667 槽 235）：紧档 ∧ 深矮档图表 150（运行后图表页 =
    *  图 + 注 + 分页器 44，180 档实测 254>235 静默裁切——D5 档位再降档登记，运行态
-   *  用户可达；紧档非矮（H≥850）保 180；≥768 三档不变） */
+   *  用户可达；紧档非矮（H≥850）保 180；≥768 三档不变）
+   *  F1（P12 双验收第 1 轮）非紧档深矮补档：<660 高档 240→150（与紧档深矮同值）——
+   *  运行后图表页 = 读数表（fixed 30/20 折行 ≤2）+ 图 + 注 + 分页器，1366×650 /
+   *  1366×620 实测 240 档槽溢出（449>417、391>387——原版 nowrap 裁切态 620 槽溢出
+   *  更重 ≈453），200/180/160 档 620 仍溢 2-4px（30/20 标签折行较 32/18 多一行），
+   *  150 档全收口（终验探针逐页零溢出）；768 档不触发、渲染零变化。 */
   const isShortMc = useShortViewport();
-  const mcChartH = isCompact ? (isShortMc ? 150 : 180) : 240;
+  const isVeryShortMc = useVeryShortViewport();
+  const mcChartH = isCompact ? (isShortMc ? 150 : 180) : isVeryShortMc ? 150 : 240;
 
   const [result, setResult] = useState<FinanceResult<MonteCarloOutput> | null>(null);
   const [running, setRunning] = useState(false);
@@ -335,6 +341,9 @@ export default function MonteCarloPanel() {
     // 收益模式分支：自助抽样仅改变收益样本来源（序列有放回重抽）；正态参数与现状一致。
     // P10 §4：提交帧解析用 effectiveInputs——锁态两均值取 baseline 现值同帧覆盖
     // （与 AccumulationPanel run() 的 effectiveTarget 同帧提交先例完全同构）；
+    // P12 §1.2：drawdownTolerancePct 直随 effectiveInputs 提交——字段 onChange 已把
+    // 0 归一为 undefined（0 = 未启用口径），undefined 随 JSON.stringify 丢弃，引擎
+    // (0,100] 域校验不触；阈值在位时引擎追加输出 drawdownBreachProb（严格大于口径）。
     // （service 内部已捕获全部异常，此处仅兜底）
     const call =
       returnMode === "bootstrap"
@@ -810,6 +819,21 @@ export default function MonteCarloPanel() {
           onChange={(v) => setInputs({ seed: v })}
           suffix="#"
         />
+        {/* P12 §3.1：回撤容忍阈值（0–100；0 = 未启用——置 0 归一为 undefined 不进引擎，
+            引擎 (0,100] 域校验拒 0）；阈值在位时结果槽 MDD 页出现超限概率读数。
+            F8（P12 双验收第 1 轮）：清空输入经 onEmpty 落 undefined（「空 = 未启用」与
+            「0 = 未启用」同态收敛）——A-3「清空时超限概率行消失」的可执行承载：字段层
+            缺省行为是清空保留旧值回显（fields.ts 既有约定），仅本字段 opt-in 改道 */}
+        <IntField
+          md={12}
+          label={t("mc.drawdownTolerance")}
+          value={inputs.drawdownTolerancePct ?? 0}
+          onChange={(v) => setInputs({ drawdownTolerancePct: v > 0 ? v : undefined })}
+          onEmpty={() => setInputs({ drawdownTolerancePct: undefined })}
+          min={0}
+          max={100}
+          suffix="%"
+        />
           </>
         ) : (
           <>
@@ -1038,6 +1062,7 @@ export default function MonteCarloPanel() {
             {safeSeqPage === seqPageTables ? (
             <Descriptions
               {...tbl}
+              className="wf-mc-desc wf-desc-md3"
               column={{ xs: 1, md: 3 }}
               style={{ marginTop: 8 }}
               data={[
@@ -1065,6 +1090,7 @@ export default function MonteCarloPanel() {
             {safeSeqPage === seqPageTables ? (
             <Descriptions
               {...tbl}
+              className="wf-mc-desc wf-desc-md3"
               column={{ xs: 1, md: 3 }}
               style={{ marginTop: 8 }}
               data={[
@@ -1100,6 +1126,7 @@ export default function MonteCarloPanel() {
           ) : null}
           <Descriptions
             {...tbl}
+            className="wf-mc-desc"
             layout="horizontal"
             style={{ marginTop: 8 }}
             data={outPage === 0 ? [
@@ -1216,6 +1243,28 @@ export default function MonteCarloPanel() {
               </Text>
             </div>
           ) : null}
+          {/* P12 §3.1 MDD 读数页（结果槽 3→4 页 = 有意变更登记）：逐路径最大回撤
+              P50/P75/P95 三读数（P50/P75/P95 为统计记号、locale 中性——μ/σ 同类，
+              超限概率仅容忍阈值在位时出现；口径句强制随 MDD 行渲染——调研 §2.3-2） */}
+          {outPage === 3 ? (
+            <>
+              <Text bold className="wf-pf-corr-head">{t("mc.drawdownTitle")}</Text>
+              <Descriptions
+                {...tbl}
+                className="wf-mc-desc"
+                layout="horizontal"
+                data={[
+                  { label: "P50", value: `${formatNumber(data.maxDrawdownP50 * 100, 2)}%` },
+                  { label: "P75", value: `${formatNumber(data.maxDrawdownP75 * 100, 2)}%` },
+                  { label: "P95", value: `${formatNumber(data.maxDrawdownP95 * 100, 2)}%` },
+                  ...(data.drawdownBreachProb !== undefined
+                    ? [{ label: t("mc.drawdownBreach"), value: `${formatNumber(data.drawdownBreachProb * 100, 2)}%` }]
+                    : []),
+                ]}
+              />
+              <Text type="secondary" className="wf-panel-note">{t("mc.drawdownNote")}</Text>
+            </>
+          ) : null}
         </>
       ) : (
         /* C6 空态组件化：未运行空态从 Alert 改为 Empty（错误仍用 Alert type="error"）；
@@ -1228,8 +1277,9 @@ export default function MonteCarloPanel() {
           }
         />
       )}
-      {/* 结果槽分页（3 页） */}
-      <SlotPager label={t("advanced.mcTitle")} total={3} page={outPage} onPage={setOutPage} />
+      {/* 结果槽分页（P12 起 4 页：耗尽概率+统计前 4 行 / 统计后 6 行+策略口径 / 主图 /
+          MDD 读数——3→4 页有意变更登记，docs/p12-spec.md §3.1） */}
+      <SlotPager label={t("advanced.mcTitle")} total={4} page={outPage} onPage={setOutPage} />
           </div>
         )}
       </SlotBox>

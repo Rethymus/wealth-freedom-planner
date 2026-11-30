@@ -661,6 +661,60 @@ const en = {
     meanSyncLockAria: "Follows core parameters; click to unlock",
     meanSyncHint: "Tracks the basic-mode core parameters; while locked, display and run values follow them",
     meanSyncRestore: "Restore core-parameter sync",
+    // P12 §3.1 MC panel keys (MDD readout row + tolerance; reuses mc namespace)
+    drawdownTitle: "Max drawdown distribution",
+    drawdownTolerance: "Drawdown tolerance %",
+    drawdownBreach: "Breach probability",
+    drawdownNote:
+      "Measured on year-end values; larger intra-year drawdowns see the stress anchors",
+
+  },
+  pf: {
+    // P12 §3.3 new keys (mirror of zh-CN; stressAnnualCmp intentional extension registered)
+    title: "Portfolio",
+    weightStock: "Stocks",
+    weightBond: "Bonds",
+    weightGold: "Gold",
+    weightLinked: "Inflation-linked",
+    weightSumOk: "Sum 100%",
+    weightSumErr: "Sum {{sum}}% ≠ 100%",
+    corrTitle: "Correlation (annual returns)",
+    corrStockBond: "Stock × Bond",
+    corrStockGold: "Stock × Gold",
+    corrStockLinked: "Stock × Linked",
+    corrBondGold: "Bond × Gold",
+    corrBondLinked: "Bond × Linked",
+    corrGoldLinked: "Gold × Linked",
+    corrReset: "Reset correlation",
+    corrTip:
+      "n=21 annual observations (Fisher 95% CI [−0.72, +0.01]) — the point estimate is unstable; gold correlations use USD proxies; inflation-linked is a modeling construct (no investable domestic instrument). Defaults use point estimates and can be adjusted toward 0 (conservative diversification).",
+    expReturn: "Portfolio μ",
+    vol: "Portfolio σ",
+    caliberPlan: "Planning assumptions",
+    caliberHist: "Recalculated history",
+    caliberTip:
+      "Two calibers side by side: historical means are dominated by three extreme years and badly optimistic; planning defaults are conservative engineering values. Neither is an expected-return promise.",
+    apply: "Apply to simulation",
+    applyBootstrapBlock:
+      "Bootstrap mode requires gold and inflation-linked weights to be 0 (no in-library series)",
+    // F5 (P12 dual-acceptance round 1): gating note for the recalculated-history caliber —
+    // reusing applyBootstrapBlock attributed the wrong state; same long-text wrapping tier
+    // (exempt from the single-line budget, mirrors applyBootstrapBlock)
+    histCaliberBlock:
+      "Recalculated history does not apply to gold and inflation-linked (no in-library series)",
+    stressTitle: "Historical stress scenarios",
+    stress2008: "2008 (global financial crisis)",
+    stress2020: "2020 (V-shaped shock)",
+    stress2022: "2022 (stock-bond decline)",
+    stressShock: "Shock year {{v}}",
+    stressRecover: "≈{{years}} years to recover",
+    stressUnrecovered: "Not recovered (≈{{gap}} from peak)",
+    stressPeakValley: "Peak-to-trough {{v}}",
+    stressRecoverMonths: "≈{{months}} months to recover",
+    stressAnnualCmp: "Annual: {{a}} / {{b}} (no drawdown)",
+    stressNote:
+      "Returns only (no withdrawals/inflation); year-end drawdown — larger intra-year drawdowns: simulation leaf",
+    doneAria: "Portfolio expectation {{mu}}, volatility {{sigma}}",
   },
   accumulation: {
     currentAssets: "Current assets",

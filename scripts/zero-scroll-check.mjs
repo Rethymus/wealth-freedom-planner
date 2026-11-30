@@ -3,12 +3,19 @@
  * 零滚动自检脚本（docs/p10-spec.md §9-A1 程序化断言的机读承载；P10fix §10.1 扩维：
  * 语言维入矩阵 + 在册十视口 + ④判定 + 低于下限档单独登记）
  * ============================================================================
- * 判定（A1 三重 + P10 槽裁切探测 + P10fix ④/⑤）：
- *   ① 页根（.atlas-page:not([hidden])）scrollHeight ≤ clientHeight；
+ * 判定（A1 三重 + P10 槽裁切探测 + P10fix ④/⑤ + P12 双验收 F-12 hidden 横向补册）：
+ *   ① 页根（.atlas-page:not([hidden])）scrollHeight ≤ clientHeight 且
+ *      scrollWidth ≤ clientWidth（F-12 补横向轴——页根横向溢出被自身 overflow:hidden
+ *      静默裁切原不在册）；
  *   ② 页根全部后代可滚动元素枚举——任一后代 scrollHeight > clientHeight 且
- *      computed overflowY ∈ {auto, scroll} 即挂（禁内滚兜底）；
+ *      computed overflowY ∈ {auto, scroll} 即挂（禁内滚兜底）；横向轴 overflowX ∈
+ *      {auto, scroll} 同拦（F-05）。F-12 增补：overflowX = hidden 且 scrollWidth 超限
+ *      时改测「结构内容裁切」——存在元素子级矩形超出自身客户区右缘 +2px 才挂
+ *      （豁免纯文本溢出：单行省略＋aria 全文为在册展示机制，ellipsis 载体自身与
+ *      其文字不在判定面）；
  *   ②′ 槽裁切探测（P10 扩围，比 A1 更严）：.wf-slot / .wf-reverse-card /
- *      .wf-risk-leaf（overflow:hidden 载体）任一 scrollHeight > clientHeight 即挂
+ *      .wf-risk-leaf（overflow:hidden 载体）任一 scrollHeight > clientHeight 或
+ *      scrollWidth > clientWidth + 2（F-12 补横向轴）即挂
  *      ——overflow:hidden 不触发 ②，静默裁切必须由本判定显式拦截；
  *   ③ Content（#wf-main）computed overflowY ∈ {visible, hidden}（禁内滚兜底）；
  *   ④ pro 活动面板根在视口内（P10fix §5-4，E5 回归闸）：每个
@@ -66,13 +73,33 @@ export const TASKS = ["freedom", "life", "risk", "principles", "pro"];
 export const THEMES = ["light", "dark"];
 
 /** 页内单步状态机（每步一个控制动作 + 断言；供 GUI 通道 ≤3s 预算的 evaluate 逐步驱动）。
- *  游标驻留 window.__zs（页面上下文跨 evaluate 持续）；返回 {done, state, issues, states}。
+ *  游标驻留 window.__zs（页面上下文跨 evaluate 持续）；返回 {done, state, issues, states,
+ *  phantomWhitelisted?}（P12 §6.1 增列——白名单命中计数，返回契约向后兼容增列）。
  *  低于下限档收窄口径由 runSweep 在 gotoTask 后置 window.__zsBelow = true 承载
  *  （本函数经 .toString() 注入页面、闭包不随行——配置只能走 window；页面重载后
  *  默认 undefined = 常规口径）：①放行 wf-fallback-scroll 页根 + 收尾补横幅在位
- *  断言，不产 P1 溢出失败项。 */
+ *  断言，不产 P1 溢出失败项。
+ *
+ * P12 §6.1 幻影盒判定（测量口径升级 F-09）：判定② 命中溢出元素为 input[type=radio|
+ * checkbox] 且不可见（getBoundingClientRect 宽高 0 或 offsetParent null）时进入
+ * 幻影盒路径，判定序固定三步：
+ *  ① 选择器匹配对象 = 不可见 input 自身（非命中盒）——PHANTOM_WHITELIST 任一条目
+ *    命中才适用命中盒补救；非白名单不可见 input 不补救、照常记 P2 违例（保守默认：
+ *    白名单外新增幻影源须先补条目 + 证据注释，防测量口径漂移静默放行）；
+ *  ② 白名单 input 改测其组件命中盒（el.closest("label") ?? el.parentElement）几何——
+ *    通过 → 计数 +1 不判挂；仍溢出 → 照常记 P2 违例（白名单只豁免「隐藏 input 自身盒」，
+ *    不豁免命中盒溢出，更不豁免任何可见元素）；
+ *  ③ 计数管道：window.__zs.phantomWhitelisted 跨 evaluate 持续累计，done 分支随 out
+ *    返回并清理（runSweep 逐组写 record 后汇总）。
+ */
 export function pageStepFn() {
   return async function inPageStep() {
+    // P12 §6.1 幻影盒白名单（本函数字符串化注入页面、闭包常量不随行——白名单以
+    // 字面量内置函数体）。首条目证据：Arco Radio.Group（type="button" 分段控件）渲染
+    // 隐藏 input[type=radio]，其自身几何较组件命中盒（label）Δ3–6px（F-09 实测登记
+    // p10fix-spec.md:420）——溢出系「隐藏 input 自身盒」假阳性，非真实可滚容器；
+    // 白名单条目须附证据注释，新增幻影源先补条目再施工。
+    const PHANTOM_WHITELIST = [".wf-segbar input", ".wf-adv-seg input"];
     const belowFloor = window.__zsBelow === true;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const rectsIntersect = (a, b) =>
@@ -81,7 +108,8 @@ export function pageStepFn() {
       const issues = [];
       const page = document.querySelector(".atlas-page:not([hidden])");
       if (!page) return ["NO_VISIBLE_PAGE"];
-      // ①（belowFloor 收窄：页根溢出须伴随显式回退类——放行滚动，无静默裁切）
+      // ①（belowFloor 收窄：页根溢出须伴随显式回退类——放行滚动，无静默裁切；
+      //    F-12：横向轴同口径入册——页根 overflow:hidden 下横向溢出即静默裁切）
       if (page.scrollHeight > page.clientHeight) {
         if (belowFloor) {
           if (!page.classList.contains("wf-fallback-scroll")) {
@@ -91,23 +119,71 @@ export function pageStepFn() {
           issues.push(`P1页面溢出 ${page.scrollHeight}>${page.clientHeight}`);
         }
       }
+      if (page.scrollWidth > page.clientWidth) {
+        if (belowFloor) {
+          if (!page.classList.contains("wf-fallback-scroll")) {
+            issues.push(`P1横向静默裁切 ${page.scrollWidth}>${page.clientWidth}（无 wf-fallback-scroll）`);
+          }
+        } else {
+          issues.push(`P1页面横向溢出 ${page.scrollWidth}>${page.clientWidth}`);
+        }
+      }
       // ② 后代内滚枚举（第 2 轮验收 F-05：横向 auto/scroll 同族违例一并拦截——
-      //    Arco Table 的 .arco-table-content-inner 横向滚动兜底由此显式可见）
+      //    Arco Table 的 .arco-table-content-inner 横向滚动兜底由此显式可见；
+      //    P12 §6.1：不可见 radio/checkbox 幻影盒按三步判定序先行分流）
       for (const el of page.querySelectorAll("*")) {
         const cs = getComputedStyle(el);
         if (el.scrollHeight > el.clientHeight) {
           if (cs.overflowY === "auto" || cs.overflowY === "scroll") {
+            // P12 §6.1 幻影盒路径：input[type=radio|checkbox] 且不可见时三步判定
+            if (el.tagName === "INPUT" && (el.type === "radio" || el.type === "checkbox")) {
+              const rect = el.getBoundingClientRect();
+              const invisible = (rect.width === 0 && rect.height === 0) || el.offsetParent === null;
+              if (invisible) {
+                // ① 选择器匹配对象 = 不可见 input 自身；白名单未命中 → 不补救、照常记违例
+                if (PHANTOM_WHITELIST.some((sel) => el.matches(sel))) {
+                  // ② 白名单改测组件命中盒几何：通过 → 计数 +1 不判挂
+                  const hit = el.closest("label") ?? el.parentElement;
+                  if (hit && hit.scrollHeight <= hit.clientHeight) {
+                    window.__zs.phantomWhitelisted = (window.__zs.phantomWhitelisted || 0) + 1;
+                    continue;
+                  }
+                  // 命中盒仍溢出 → 落到下方照常记 P2 违例（白名单不豁免命中盒溢出）
+                }
+              }
+            }
             issues.push(`P2内滚 <${el.tagName.toLowerCase()} class=${(el.className || "").toString().slice(0, 40)}> ${el.scrollHeight}>${el.clientHeight}`);
           }
         }
         if (el.scrollWidth > el.clientWidth + 2 && (cs.overflowX === "auto" || cs.overflowX === "scroll")) {
           issues.push(`P2横向内滚 <${el.tagName.toLowerCase()} class=${(el.className || "").toString().slice(0, 40)}> ${el.scrollWidth}>${el.clientWidth}`);
+        } else if (el.scrollWidth > el.clientWidth + 2 && cs.overflowX === "hidden") {
+          // F-12（P12 双验收第 1 轮）：hidden 静默裁切入册。判定面 = 结构内容裁切——
+          // 存在元素子级矩形超出自身客户区右缘 +2px 才挂（如 .arco-descriptions-body
+          // 内超宽表格被静默裁掉数值列）。豁免 = 文字省略载体（computed
+          // text-overflow:ellipsis，两层结构 carrier>span 同判）：单行省略＋全文可达
+          // （title 属性 / aria 语义）为在册展示机制，其 scrollWidth 溢出即省略本体，
+          // 不拦（防文字省略机制假阳性）。
+          if (cs.textOverflow !== "ellipsis") {
+            const er = el.getBoundingClientRect();
+            const clippedChild = [...el.children].some((c) => {
+              const cr = c.getBoundingClientRect();
+              return cr.width > 0 && cr.right > er.right + 2;
+            });
+            if (clippedChild) {
+              issues.push(`P2横向静默裁切 <${el.tagName.toLowerCase()} class=${(el.className || "").toString().slice(0, 40)}> ${el.scrollWidth}>${el.clientWidth}`);
+            }
+          }
         }
       }
-      // ②′ 槽裁切显式拦截（belowFloor 档横幅占流后整页可滚，槽仍禁静默裁切）
+      // ②′ 槽裁切显式拦截（belowFloor 档横幅占流后整页可滚，槽仍禁静默裁切；
+      //    F-12：横向轴同口径入册——载体 scrollWidth 超限即静默裁切）
       for (const el of page.querySelectorAll(".wf-slot, .wf-reverse-card, .wf-risk-leaf")) {
         if (el.scrollHeight > el.clientHeight) {
           issues.push(`P2槽裁切 <${el.className.split(" ")[0]}> ${el.scrollHeight}>${el.clientHeight}`);
+        }
+        if (el.scrollWidth > el.clientWidth + 2) {
+          issues.push(`P2槽横向裁切 <${el.className.split(" ")[0]}> ${el.scrollWidth}>${el.clientWidth}`);
         }
       }
       // ③ 主区禁内滚兜底
@@ -160,14 +236,14 @@ export function pageStepFn() {
       await sleep(240);
     };
     if (!window.__zs) {
-      window.__zs = { radios: new Set(), nexts: new Set(), tabs: new Set(), states: 1, failed: [] };
+      window.__zs = { radios: new Set(), nexts: new Set(), tabs: new Set(), states: 1, failed: [], phantomWhitelisted: 0 };
       const issues0 = assertNow();
       if (issues0.length) window.__zs.failed.push({ state: "initial", issues: issues0 });
     }
 
     const pageEl = document.querySelector(".atlas-page:not([hidden])");
     if (!pageEl) {
-      const out = { done: true, state: "no-page", states: window.__zs.states, failed: window.__zs.failed };
+      const out = { done: true, state: "no-page", states: window.__zs.states, failed: window.__zs.failed, phantomWhitelisted: window.__zs.phantomWhitelisted || 0 };
       window.__zs = undefined;
       return out;
     }
@@ -222,7 +298,8 @@ export function pageStepFn() {
           failed.push({ state: "final", issues: ["P6 回退横幅未渲染（红线 9：须明示不静默）"] });
         }
       }
-      const out = { done: true, state: "done", states: window.__zs.states, failed };
+      // P12 §6.1 ③：白名单计数随 out 增列返回（向后兼容增列），随后随 __zs 清理
+      const out = { done: true, state: "done", states: window.__zs.states, failed, phantomWhitelisted: window.__zs.phantomWhitelisted || 0 };
       window.__zs = undefined;
       return out;
     }
@@ -248,18 +325,24 @@ export function pageStepFn() {
  * 低于下限档单独登记组）。语言注入逐组回读 document.documentElement.lang，失效组
  * 作废重跑一次，再失效按 langInjectFailed 单独登记（不计零滚动判定）。
  */
-export async function runSweep(driver) {
+export async function runSweep(driver, matrix = {}) {
   const all = [];
   const belowFloorResults = [];
   const belowFloor = new Set(BELOW_FLOOR_VIEWPORTS.map((v) => `${v.width}x${v.height}`));
-  const viewports = [...VIEWPORTS, ...BELOW_FLOOR_VIEWPORTS];
+  // P12 §6.2：可选矩阵参数（逐维缺省 = 在册常量全矩阵；①–⑤判定、低于下限档收窄
+  // 口径与组记录结构零变化）。--quick 档传 viewports 两视口子集 → 汇总 belowFloor
+  // .groups = 0（子集不含 320×568），照常输出不参与判定。
+  const viewports = [...(matrix.viewports ?? VIEWPORTS), ...BELOW_FLOOR_VIEWPORTS];
+  const langs = matrix.langs ?? LANGS;
+  const themes = matrix.themes ?? THEMES;
+  const tasks = matrix.tasks ?? TASKS;
   for (const vp of viewports) {
-    for (const lang of LANGS) {
-      for (const theme of THEMES) {
+    for (const lang of langs) {
+      for (const theme of themes) {
         await driver.setViewport(vp.width, vp.height);
         await driver.setTheme(theme);
         await driver.setLang(lang);
-        for (const task of TASKS) {
+        for (const task of tasks) {
           await driver.gotoTask(task);
           // 语言注入回读确认（R-4 教训：失效组作废重跑；重载一次后仍失效即登记）
           let gotLang = await driver.evaluate("document.documentElement.lang");
@@ -275,16 +358,19 @@ export async function runSweep(driver) {
           const step = await driver.evaluate(`(${pageStepFn()})`);
           const failed = [];
           let states = 0;
+          let phantomWhitelisted = 0;
           for (let i = 0; i < 60; i += 1) {
             const r = await driver.evaluateStep(step);
             states = r.states;
             if (r.issues?.length) failed.push(...r.issues.map((s) => ({ state: r.state, issue: s })));
             if (r.done) {
               if (r.failed?.length) failed.push(...r.failed.map((f) => ({ state: f.state, issue: f.issues.join("；") })));
+              // P12 §6.1 ③：done 帧 out 白名单计数逐组入 record（缺省 0 向后兼容）
+              phantomWhitelisted = r.phantomWhitelisted || 0;
               break;
             }
           }
-          const record = { task, viewport: vp, lang, theme, states, langInjectFailed, failed, ok: !langInjectFailed && failed.length === 0 };
+          const record = { task, viewport: vp, lang, theme, states, langInjectFailed, phantomWhitelisted, failed, ok: !langInjectFailed && failed.length === 0 };
           if (isBelow) belowFloorResults.push(record);
           else all.push(record);
         }
@@ -293,12 +379,14 @@ export async function runSweep(driver) {
   }
   const failed = all.filter((r) => !r.ok);
   return {
-    viewports: VIEWPORTS,
-    langs: LANGS,
-    tasks: TASKS,
-    themes: THEMES,
+    viewports: matrix.viewports ?? VIEWPORTS,
+    langs,
+    tasks,
+    themes,
     groups: all.length,
     passed: failed.length === 0,
+    // P12 §6.2：白名单计数经 record 逐组聚合汇总（window.__zs → done 帧 out → record）
+    phantomWhitelisted: all.reduce((acc, r) => acc + (r.phantomWhitelisted || 0), 0),
     results: all,
     belowFloor: {
       viewports: BELOW_FLOOR_VIEWPORTS,
@@ -313,9 +401,9 @@ export async function runSweep(driver) {
 const isMain = process.argv[1] && import.meta.url === (await import("node:url")).pathToFileURL(process.argv[1]).href;
 if (isMain) {
   console.log(
-    "[zero-scroll-check] 本模块为零滚动 A1 断言承载（在册 10 视口×3 语言×2 主题×5 任务页 = 300 组 + 320×568 低于下限档单独登记）。" +
-      "须由 GUI 自动化通道注入 driver 执行（红线 6：零新依赖、不引入测试框架），" +
-      "例：browser-use 通道 import { runSweep } 后传入 { setViewport, gotoTask, setTheme, setLang, evaluate, evaluateStep }。" +
+    "[zero-scroll-check] 本模块为零滚动 A1 断言承载（在册 10 视口×3 语言×2 主题×5 任务页 = 300 组 + 320×568 低于下限档单独登记；P12 §6.1 幻影盒白名单计数随组聚合）。" +
+      "正式 runner = scripts/check-zero-scroll.mjs（--quick 60 组 / --full 330 组，缺驱动 SKIPPED 退出 0）；" +
+      "亦可由 GUI 自动化通道 import { runSweep } 后传入 { setViewport, gotoTask, setTheme, setLang, evaluate, evaluateStep }。" +
       "裸 node 直跑不产生任何断言结果。",
   );
 }

@@ -112,6 +112,10 @@ export default function LoanPanel() {
                 <Descriptions
                   border
                   size="small"
+                  /* F7-e（P12 双验收 --full 新暴露）：md:3 统计表挂专类（global.css ≥768
+                     档 fixed 17.5/16 + 内边距 4px——6 格行值列金额文本域 ≥104px；裸表
+                     auto 布局在 en 768 档 728 > 700 值文本出格被 body 裁切） */
+                  className="wf-desc-md3"
                   layout="horizontal"
                   column={isWorkbench ? 1 : { xs: 1, md: 3 }}
                   data={[

@@ -139,6 +139,11 @@ const BASE_STATE = {
   mcSpendSynced: true,
   accExpenseSynced: true,
   accMeansSynced: true,
+  // P12 v8：组合四键（第 18–21 键；权重 60/40/0/0 默认、相关小数域、阈值 0 = 未启用）
+  portfolioEnabled: true,
+  portfolioWeightsPct: [60, 40, 0, 0],
+  portfolioCorrPct: [-0.42, 0.14, 0.1, 0.3, 0.5, 0.1],
+  drawdownTolerancePct: 0,
 };
 
 function base64urlDecode(payload) {
@@ -147,9 +152,9 @@ function base64urlDecode(payload) {
 }
 
 try {
-  // ---- 断言 0：版本闸常量（P10fix §3.4 v7：6 → 7，版本 bump 的机械承载——ShareState
-  //      形状变更即递增；§8 红线 4 唯一登记例外；既有断言 1–8 语义零改动）----
-  assert.equal(SHARE_LINK_VERSION, 7, "断言 0 失败：SHARE_LINK_VERSION 应为 7");
+  // ---- 断言 0：版本闸常量（P12 §4 v8：7 → 8，版本 bump 的机械承载——ShareState
+  //      形状变更即递增；§8 红线 4 唯一登记例外；既有断言 1–9 语义零改动）----
+  assert.equal(SHARE_LINK_VERSION, 8, "断言 0 失败：SHARE_LINK_VERSION 应为 8");
 
   // ---- 断言 1：三 UI 枚举值往返（合法枚举 + 数值深相等）----
   for (const strategy of ["fixed", "threshold", "percent"]) {
@@ -436,9 +441,82 @@ try {
     const v6payload = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     assert.equal(decodeShareState(v6payload), null, "断言 9d 失败：v6 载荷应被版本闸拒绝（一次性失效）");
   }
+  // ---- 断言 10：v8 组合键组（P12 §4 新增，不改动既有九组语义）----
+  // 10a. 合法夹具 encode→decode 四键逐值恒等（portfolioEnabled true/false 两态；
+  //      portfolioEnabled=false 时权重/相关仍随载荷携带——形状恒定）
+  {
+    for (const flag of [true, false]) {
+      const state = structuredClone(BASE_STATE);
+      state.portfolioEnabled = flag;
+      const decoded = decodeShareState(encodeShareState(state));
+      assert.ok(decoded !== null, `断言 10a 失败：portfolioEnabled=${flag} 往返应成功`);
+      assert.equal(decoded.state.portfolioEnabled, flag, `断言 10a 失败：portfolioEnabled=${flag} 往返应恒等`);
+      assert.deepEqual(
+        decoded.state.portfolioWeightsPct,
+        state.portfolioWeightsPct,
+        "断言 10a 失败：portfolioWeightsPct 往返应逐元恒等",
+      );
+      assert.deepEqual(
+        decoded.state.portfolioCorrPct,
+        state.portfolioCorrPct,
+        "断言 10a 失败：portfolioCorrPct 往返应逐元恒等",
+      );
+      assert.equal(
+        decoded.state.drawdownTolerancePct,
+        state.drawdownTolerancePct,
+        "断言 10a 失败：drawdownTolerancePct 往返应恒等",
+      );
+    }
+  }
+  // 10b. v7 键集 + v:7 编码 → null（版本闸一次性失效——缺组合四键亦被版本闸先拒；
+  //      §8 红线：v8 上线后 v7 及更早链接/存档一次性失效，无迁移代码）
+  {
+    const json = JSON.parse(base64urlDecode(encodeShareState(BASE_STATE)));
+    json.v = 7;
+    const v7payload = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    assert.equal(decodeShareState(v7payload), null, "断言 10b 失败：v7 载荷应被版本闸拒绝（一次性失效）");
+  }
+  // 10c. 权重校验面：Σ≠100 / 负权重 / 非整数百分点 → null（整数域严格校验——
+  //      引擎 portfolio.rs 同整数域；任一不符 → 整体 null，禁止部分恢复）
+  {
+    const badSum = structuredClone(BASE_STATE);
+    badSum.portfolioWeightsPct = [60, 39, 0, 0]; // Σ = 99 ≠ 100
+    assert.equal(decodeShareState(encodeShareState(badSum)), null, "断言 10c 失败：Σ≠100 应整体 null");
+    const badNeg = structuredClone(BASE_STATE);
+    badNeg.portfolioWeightsPct = [61, 40, 0, 0];
+    badNeg.portfolioWeightsPct[0] = -1;
+    badNeg.portfolioWeightsPct[1] = 101; // −1 + 101 = 100，和成立但域越界
+    assert.equal(decodeShareState(encodeShareState(badNeg)), null, "断言 10c 失败：负权重应整体 null");
+    const badFrac = structuredClone(BASE_STATE);
+    badFrac.portfolioWeightsPct = [60, 39.9, 0, 0]; // Σ = 99.9 且非整数域
+    assert.equal(decodeShareState(encodeShareState(badFrac)), null, "断言 10c 失败：非整数百分点应整体 null");
+    // 缺任一组合键 → null（必填键，禁止部分恢复——9b 同款）
+    for (const field of ["portfolioEnabled", "portfolioWeightsPct", "portfolioCorrPct", "drawdownTolerancePct"]) {
+      const json = JSON.parse(base64urlDecode(encodeShareState(BASE_STATE)));
+      delete json[field];
+      const tampered = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      assert.equal(decodeShareState(tampered), null, `断言 10c 失败：缺 ${field} 应整体 null`);
+    }
+    // 阈值域（0–100）：100.5 / −1 → null
+    const badTolHi = structuredClone(BASE_STATE);
+    badTolHi.drawdownTolerancePct = 100.5;
+    assert.equal(decodeShareState(encodeShareState(badTolHi)), null, "断言 10c 失败：阈值 100.5 应整体 null");
+    const badTolLo = structuredClone(BASE_STATE);
+    badTolLo.drawdownTolerancePct = -1;
+    assert.equal(decodeShareState(encodeShareState(badTolLo)), null, "断言 10c 失败：阈值 −1 应整体 null");
+  }
+  // 10d. 相关域越界（|ρ| > 1）→ null（六格逐元小数域 [−1,1]）
+  {
+    const badHi = structuredClone(BASE_STATE);
+    badHi.portfolioCorrPct = [-0.42, 0.14, 0.1, 0.3, 0.5, 1.0001];
+    assert.equal(decodeShareState(encodeShareState(badHi)), null, "断言 10d 失败：ρ=1.0001 越域应整体 null");
+    const badLo = structuredClone(BASE_STATE);
+    badLo.portfolioCorrPct = [-1.0001, 0.14, 0.1, 0.3, 0.5, 0.1];
+    assert.equal(decodeShareState(encodeShareState(badLo)), null, "断言 10d 失败：ρ=−1.0001 越域应整体 null");
+  }
 
   rmSync(dirShare, { recursive: true, force: true });
-  console.log("[check-share] v7 往返（含事件数组 + mcMeansSynced + 单源化四口径布尔闸）+ v6/v5/v4/v3 失效 + inflation_uplift 规范化 + label 剥离 + 事件校验面 + 三语键集一致：九组断言全部通过。");
+  console.log("[check-share] v8 往返（含事件数组 + 单源化布尔闸 + 组合四键）+ v7/v6/v5/v4/v3 失效 + inflation_uplift 规范化 + label 剥离 + 事件校验面 + 三语键集一致：十组断言全部通过。");
 } catch (e) {
   rmSync(dirShare, { recursive: true, force: true });
   throw e;

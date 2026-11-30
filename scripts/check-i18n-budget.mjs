@@ -104,6 +104,50 @@ const BUDGET = [
   { key: "atlas.scrollFallback", limits: [19, 19, 51], hard: false, why: "行10 回退横幅（软，可换行）" },
   // §11.1 行 11：migrate notice 底部气泡 ≤2 行（软预算行，不判挂；≈264px×2）
   { key: "atlas.migrate.notice", limits: [50, 50, 120], hard: false, why: "行11 底部气泡 ≤2 行（软）2×⌊264/12⌋=50 / 2×⌊264/6⌋=120" },
+  // —— P12 新增行（docs/p12-spec.md §3.3/§7.2；组合叶 + MC MDD 行键族）——
+  // §11.1 行 12：K1 第三叶 chip（槽条段同款硬门禁；CJK ≤8 = ⌊120/14⌋、EN ≤16 = ⌊120/7⌋）
+  { key: "pf.title", limits: [8, 8, 16], hard: true, why: "行12 K1 chip 槽条段 ⌊120/14⌋=8 / ⌊120/7⌋=16" },
+  // §11.1 行 13：字段标签两列档（320 视口槽内 2×152 列：CJK ≤10 = ⌊152/14⌋、EN ≤21 = ⌊152/7⌋）
+  { key: "pf.weightStock", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列 ⌊152/14⌋=10 / ⌊152/7⌋=21" },
+  { key: "pf.weightBond", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.weightGold", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.weightLinked", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.corrStockBond", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.corrStockGold", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.corrStockLinked", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.corrBondGold", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.corrBondLinked", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.corrGoldLinked", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pf.expReturn", limits: [10, 10, 21], hard: true, why: "行13 读数标签两列档" },
+  { key: "pf.vol", limits: [10, 10, 21], hard: true, why: "行13 读数标签两列档" },
+  { key: "mc.drawdownTolerance", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  // §11.1 行 14：口径 Tag 内联档（读数行内联徽标 ≈152px：CJK ≤10 / EN ≤21，行13 同式）
+  { key: "pf.caliberPlan", limits: [10, 10, 21], hard: true, why: "行14 口径 Tag 内联档 ⌊152/14⌋=10 / ⌊152/7⌋=21" },
+  { key: "pf.caliberHist", limits: [10, 10, 21], hard: true, why: "行14 口径 Tag 内联档" },
+  // §11.1 行 15：整行短句档（槽内整行 320px，插值占位 W=21px 约定常量——行 6 F2 先例：
+  // CJK ≤21 = ⌊(320−21)/14⌋、EN ≤42 = ⌊(320−21)/7⌋）
+  { key: "pf.weightSumOk", limits: [21, 21, 42], hard: true, why: "行15 整行短句 ⌊(320−21)/14⌋=21 / ⌊(320−21)/7⌋=42（W=21px 占位常量）" },
+  { key: "pf.weightSumErr", limits: [21, 21, 42], hard: true, why: "行15 整行短句（Σ 校验行插值档）" },
+  { key: "pf.corrTitle", limits: [21, 21, 42], hard: true, why: "行15 整行短句（P2 页题）" },
+  { key: "pf.corrReset", limits: [21, 21, 42], hard: true, why: "行15 整行短句（槽内整行按钮）" },
+  { key: "pf.apply", limits: [21, 21, 42], hard: true, why: "行15 整行短句（应用钮行）" },
+  { key: "pf.stressTitle", limits: [21, 21, 42], hard: true, why: "行15 整行短句（P3 页题）" },
+  { key: "pf.stress2008", limits: [21, 21, 42], hard: true, why: "行15 整行短句（卡题）" },
+  { key: "pf.stress2020", limits: [21, 21, 42], hard: true, why: "行15 整行短句（卡题）" },
+  { key: "pf.stress2022", limits: [21, 21, 42], hard: true, why: "行15 整行短句（卡题）" },
+  { key: "pf.stressShock", limits: [21, 21, 42], hard: true, why: "行15 卡读数插值档（W=21px）" },
+  { key: "pf.stressRecover", limits: [21, 21, 42], hard: true, why: "行15 卡读数插值档" },
+  { key: "pf.stressUnrecovered", limits: [21, 21, 42], hard: true, why: "行15 卡读数插值档" },
+  { key: "pf.stressPeakValley", limits: [21, 21, 42], hard: true, why: "行15 卡读数插值档" },
+  { key: "pf.stressRecoverMonths", limits: [21, 21, 42], hard: true, why: "行15 卡读数插值档" },
+  { key: "pf.stressAnnualCmp", limits: [21, 21, 42], hard: false, why: "行15 卡披露行（软——双占位对照长句可折行，残余折行归 A1 实测终审）" },
+  { key: "mc.drawdownTitle", limits: [21, 21, 42], hard: true, why: "行15 整行短句（MDD 页题）" },
+  { key: "mc.drawdownBreach", limits: [21, 21, 42], hard: true, why: "行15 读数插值档（超限概率行）" },
+  // 豁免登记（不入本表、非单行关键文案）：pf.doneAria（aria-live 播报文本，不参与版面
+  // 单行约束）；pf.corrTip / pf.caliberTip / pf.applyBootstrapBlock / pf.stressNote /
+  // mc.drawdownNote（FieldTip / 口径句长文多行折行档，非单行关键文案——§7.2 同款豁免）；
+  // pf.histCaliberBlock（P12 双验收第 1 轮 F5 新键——历史复算门控口径句，读数区折行注，
+  // 与 pf.applyBootstrapBlock 同档同豁免）。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];

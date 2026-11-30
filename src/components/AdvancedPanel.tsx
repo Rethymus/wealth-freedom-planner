@@ -175,7 +175,11 @@ export default function AdvancedPanel({ initialPanelKey }: AdvancedPanelProps = 
           onKeyDown={g.id === groupId ? makeTabsKeyDown(g.id) : undefined}
         >
           <Tabs
-            className="wf-adv-tabs"
+            /* F7 连带（P12 双验收第 1 轮）：类名携带页签数（-2/-3/-4），≤480 档
+               header-title 按数均分封宽（global.css 对应块）——三/四页签组并排总宽
+               超容器曾致第 2+ 页签被静默裁出可点域（en 375 实测 scrollWidth
+               455/469 > 287）。 */
+            className={`wf-adv-tabs wf-adv-tabs-${g.panels.length}`}
             type="capsule"
             activeTab={activeByGroup[g.id] ?? g.panels[0].key}
             lazyload

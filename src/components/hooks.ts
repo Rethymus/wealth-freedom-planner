@@ -159,6 +159,26 @@ export function useShortViewport(): boolean {
   return isShort;
 }
 
+/** 深矮视口判定（视口高度 < 660px；P12 双验收第 1 轮 F1 补档）：与 useShortViewport
+ *  同构（matchMedia 惰性初始化）。用途 = MonteCarloPanel 非紧档主图 240→150：运行后
+ *  结果槽「读数表(fixed 30/20 折行 ≤2) + 主图 + 注 + 分页器」同页组合在 1366×650 /
+ *  1366×620 实测槽溢出（240 档 449>417、391>387；200/180/160 档 620 仍溢 2-4px
+ *  ——lab 探针逐页实测），150 档全收口；1366×768（槽 535）不触发、768 档渲染与
+ *  素材帧零变化。在册矩阵 10 视口中仅 1366×650 / 1366×620 落本档。 */
+const VERY_SHORT_HEIGHT_MEDIA_QUERY = "(max-height: 659.9px)";
+
+export function useVeryShortViewport(): boolean {
+  const [isVeryShort, setIsVeryShort] = useState(() => window.matchMedia(VERY_SHORT_HEIGHT_MEDIA_QUERY).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(VERY_SHORT_HEIGHT_MEDIA_QUERY);
+    const onChange = (e: MediaQueryListEvent) => setIsVeryShort(e.matches);
+    setIsVeryShort(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+  return isVeryShort;
+}
+
 /** 图表响应式三档（响应研究 D5）：高度 <640:240 / 640–767:280 / ≥768:320；
  *  YAxis 宽 <640:56（刻度字号 12 保持，跌破可读下限的不再缩）/ 其余 72 */
 export interface ChartMetrics {

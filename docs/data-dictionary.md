@@ -159,3 +159,17 @@
 | seriesFreshnessHint | freshness.ts:99-108 | 序列 L3 soft 判据（收宫未补录 / fetchedAt >6 个月）→ 键+插值提示，ok 返回 null 零追加 | J3（fetchedAt 机读同源） |
 
 > 状态裁定基准日 2026-11-25（零自动播种：全部为编译期静态登记的判据比对，运行时零外部请求）。
+
+## 十、组合参数台账（src/data/portfolio.ts；P12 首次登记；@data-meta 有意不放——时效元数据走 PORTFOLIO_META_NOTE/LINKED_CLASS_REF_ANCHOR 结构化字段，组 L 承载；压力锚自 indexSeries 具名序列派生单一真源，组 L3 跨表同源）
+
+| 键 / 常量 | 落点（file:常量） | 现值 | 口径与来源摘要 | 核证等级 | 复核节奏 | 复核 | check:data 组 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| PORTFOLIO_DEFAULT_WEIGHTS_PCT | portfolio.ts:PORTFOLIO_DEFAULT_WEIGHTS_PCT | 60/40/0/0 | 组合构建器默认权重（A-2 读数与截图唯一基准）；Σ=100 整数域（引擎 portfolio.rs / share v8 同域） | 工程参数 | — | 2026-11-29 | L1 |
+| PORTFOLIO_CLASS_PARAMS.plan 四类 μ/σ | portfolio.ts:PORTFOLIO_CLASS_PARAMS | 股 8.0/12.0、债 4.0/3.5、金 5.0/20.0、挂钩 1.5/4.0 | 规划假设口径（默认，保守工程值——股 σ=12.0 与 MC 默认 σ 同族 defaults.ts:131）；默认 60/40 聚合 μ_p=6.40、σ_p=6.73（推导式入组 L2 注释与 A-2 断言） | 工程参数 | — | 2026-11-29 | L2 |
+| PORTFOLIO_CLASS_PARAMS.history 股/债 | portfolio.ts:PORTFOLIO_CLASS_PARAMS | 股 19.56/53.26、债 4.21/3.39 | 历史复算口径（对照，仅股/债有值）：indexSeries 对齐窗 2005–2025 逐值复算（股=csi300tr 全收益、债=cba00101 财富口径，n=21；金/挂钩无库内序列 → null） | official（复算自 official 序列） | 年度序列补录后 | 2026-11-29 | L2 |
+| PORTFOLIO_CORR 六格 | portfolio.ts:PORTFOLIO_CORR | 股债 −0.42 [−0.6,0]、股金 +0.14 [−0.2,0.2]、股挂 +0.1 [0,0.3]、债金 +0.30 [−0.1,0.3]、债挂 +0.5 [0.3,0.7]、金挂 +0.1 [0,0.3] | 相关矩阵默认值与编辑区间（研究档案 §3.1）；股债系库内复算 corr=−0.4218 两位登记（Fisher 95% [−0.72,+0.01] 披露）；股金系 Damodaran 金列 × 标普 2005–2025 窗（+0.1418）；债金 +0.30 系 C-3 钳制上沿（点估计 +0.32 越建议区间，注释登记）；股挂/债挂/金挂系工程参数（挂钩为建模构念） | official（库内两格）+ 工程参数（四格） | 年度序列补录后 | 2026-11-29 | L1/L4 |
+| PORTFOLIO_META_NOTE | portfolio.ts:PORTFOLIO_META_NOTE | n=21（2005–2025）；Fisher 95% 区间 [−0.72, +0.01]；source 关键字四族 | 样本量与区间披露串（pf.corrTip 组成部分）；source 关键字 = 中证指数/中国债券/Damodaran/财政部；fetchedAt=2026-11-29 | official | 年度序列补录后 | 2026-11-29 | L4 |
+| LINKED_CLASS_REF_ANCHOR | portfolio.ts:LINKED_CLASS_REF_ANCHOR | 10Y TIPS 实际收益率 +2.79%（2026-11-27 行） | 通胀挂钩类参照锚（建模构念）：美国财政部官方「每日实际收益率曲线」直读（5Y 2.58/7Y 2.68/10Y 2.79/20Y 3.05/30Y 3.19）；规划默认 1.5% 显著低于锚（保守侧）；FRED DFII10 复核入口已登记未核证 | official | 半年（财政部曲线漂移复核） | 2026-11-29 | L4 |
+| PORTFOLIO_STRESS_CARDS 三卡 | portfolio.ts:PORTFOLIO_STRESS_CARDS | 2008 [−65.31, +10.45]、2022 [−21.63, +3.30]、2020 年度对照 [+27.21, +2.97] | 压力锚点表：冲击年收益自库内具名序列派生（2008 股=csi300tr 全收益、2022/2020 股=csi300 价格——股类双口径系调研 §3.2 照录的事实混用、逐锚登记）；恢复引擎输入 2008/2022 = 5.0% 年化 × 5 年上限；距峰披露 2008 −8.9% / 2022 −5.6%（恢复未完成两处）；2020 = 数据层披露卡（年内峰谷 −16.08% + 恢复约 3 个月，不走引擎）；美元口径对照（2008 US [−36.55, +20.10] 恢复约 4.1 年、2022 US [−18.04, −17.83]）为 Damodaran 2026-11-29 实读登记、不入引擎与 UI 键 | official（库内四锚）+ official（Damodaran 美元对照） | 年度序列补录后 | 2026-11-29 | L3/L4 |
+
+> 复核节奏：年度序列补录后同步压力锚派生值（seriesValueByYear 单一真源——indexSeries 更新即随动，本表仅登记派生关系不登记数值真值）；组合双口径警示句（历史复算口径 ≠ 预期收益）由 pf.caliberTip 承载、组 I 纪律延伸适用。
