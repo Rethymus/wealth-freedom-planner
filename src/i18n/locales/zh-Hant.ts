@@ -36,7 +36,7 @@ const zhHant = {
   "basic": {
     "outputTitle": "財富自由參考線（480 法則基線）",
     "liveUpdate": "隨輸入實時更新",
-    "invalidRealReturn": "實際回報率為 {{pct}}（≤ 0）：名義回報率需高於通脹率才能形成「收益跑贏通脹」的正循環，無法計算臨界值。請展開「核心參數」調整。",
+    "invalidRealReturn": "回報不高於通脹時無法算出參考線：請調高年回報率或調低通脹率。",
     "summaryPrefix": "按當前參數，財富自由參考線約為",
     "summaryPartChild": "含育兒預留",
     "summaryPartHealth": "含健康預留",
@@ -70,26 +70,26 @@ const zhHant = {
     "majorInvestment": "買房等重大投入",
     "majorInvestmentTooltip": "購房首付、大額教育等一次性支出；不影響「乘數 × 月開銷」部分，只做疊加。",
     "majorInvestmentHint": "計劃一直租房？可不填本項，將月租金計入每月開銷。",
-    "coreParams": "核心參數（回報率與通脹；默認 名義 4.5% / 通脹 2%）",
-    "nominalReturn": "名義回報率（年化）",
+    // P16 §5 去術語改寫（鍵級清單；zh-CN 基準同步；淨鍵數變化 = 0）
+    "coreParams": "回報與通脹假設（默認 4.5% / 2%）",
+    "nominalReturn": "年投資回報率（未扣物價上漲）",
     "nominalReturnTooltip": "投資在未剔除通貨膨脹時的年化收益率，即理財產品通常展示的數字。",
-    "inflation": "通脹率（年化）",
+    "inflation": "通脹率（每年）",
     "inflationTooltip": "物價每年上漲的速度；通脹越高，同樣的錢未來能買到的越少。",
-    "realReturn": "實際回報率（名義 − 通脹）：",
-    "multiplierLine": "480 乘數 = 12 ÷ 實際回報率：",
-    "ruleOrigin": "攢夠「月開銷 × 乘數」的本金後，僅靠投資收益（扣除通脹）即可覆蓋每月開銷。按默認參數（名義回報率 {{nominal}}、通脹率 {{inflation}}），實際回報率為 {{real}}、對應乘數 {{multiplier}}，「480 法則」由此得名。",
-    "multiplierExactLabel": "精確乘數（費雪口徑）",
-    "criticalExactLabel": "精確口徑參考線",
+    "realReturn": "扣除通脹後的回報率：",
+    "multiplierLine": "乘數（月開銷的倍數）：",
+    "ruleOrigin": "按默認假設（回報 {{nominal}}、通脹 {{inflation}}），每 480 元本金支撐 1 元月開銷——「480 法則」由此得名。",
+    "multiplierExactLabel": "更精確的乘數",
+    "criticalExactLabel": "按精確公式的參考線",
     // P10 §7 新鍵（F7 葉B 步驟條兩步標籤；docs/p10-spec.md §1.1）
     "stepDesire": "欲望",
     "stepAssumption": "假設與資產",
-    "fisherNote":
-      "實際回報率按精確費雪式 (1+r_nom)/(1+π)−1 計算；近似式 r≈r_nom−π 僅供教學對照，兩者差 ≈ π×實際回報率。",
-    "formulaRow": "480 法則公式解構"
+    // P16 §5：fisherNote 遷 principles 區（鍵隨遷，淨 0）
+    "formulaRow": "公式怎麼算"
   },
   "anatomy": {
     "varNote": "{{sym}}＝{{name}}：該項貢獻 {{term}}",
-    "escHint": "點擊或 Enter 鎖定變量，Esc 解除",
+    "escHint": "點擊詞條，看每一項怎麼影響結果",
     "lockedAria": "當前解構：{{name}}"
   },
   "presets": {
@@ -168,9 +168,7 @@ const zhHant = {
       "desc": "原九面板工具直達入口",
       "backLabel": "返回任務導航"
     },
-    "migrate": {
-      "notice": "默認視圖已換為四任務導航，原九面板收入專業模式"
-    },
+    // P16 §3-1：migrate.notice 鍵三語退役（遷移氣泡渲染點已刪；C2 頁籤副行已自解釋）
     // P10 §7 新鍵（L1 life 頁 5 組新分段標籤：規劃 = 積累+養老組、資產 = 負債+收租組）
     "lifeGroupPlan": "規劃",
     "lifeGroupAsset": "資產",
@@ -183,9 +181,14 @@ const zhHant = {
   "insights": {
     "formulaTitle": "公式推導",
     "formulaShort": "資產 = 月開銷 × 12 ÷ 實際回報率（默認參數下乘數為 480）；推導與出處見提示。",
+    // P16 三方验收 R2：原理档案页变体导语（全文展开态无提示钮）
+    "formulaLead": "資產 = 月開銷 × 12 ÷ 實際回報率（默認參數下乘數為 480）。推導如下：",
     "formulaBody1": "每年開銷 X 需要的本金 = X ÷ r（r 為實際年回報率）——靠這筆本金每年的實際收益恰好覆蓋開銷、本金不動。",
     "formulaBody2": "月開銷 X 換算成年開銷 12X 代入，即：資產 = 月開銷 × 12 ÷ r。當 r = 2.5%（默認名義回報 4.5% − 通脹 2%）時，12 ÷ 0.025 = 480：每 480 元本金支撐 1 元月開銷，「480 法則」由此得名。",
     "formulaBody3": "總臨界值再疊加三筆一次性預留：孩子數 × 單孩成本 + 健康預留 + 重大投入。",
+    // P16 §5：fisherNote 自 basic 區隨遷（渲染點出核心頁，本頁 E1 公式推導承載；鍵隨遷，淨 0）
+    "fisherNote":
+      "實際回報率按精確費雪式 (1+r_nom)/(1+π)−1 計算；近似式 r≈r_nom−π 僅供教學對照，兩者差 ≈ π×實際回報率。",
     "chainTitle": "假設鏈條：從存款利率到乘數 480",
     "chainIntro": "回報假設的推導路徑如下（數值自上而下逐步抬升）；每條附來源、年份、口徑與核證等級——「視頻口徑」條目不參與本工具計算，僅供理解假設來源。",
     "chainDeposit1y": "一年期定存掛牌利率",
@@ -478,6 +481,8 @@ const zhHant = {
     "pathsYears": "{{paths}} 條 × {{years}} 年",
     "chartNote": "橫軸為年份、縱軸單位為「萬」；圖中展示 {{count}} 條代表性抽樣路徑（淺色細線）與逐年中位數（粗線，基於抽樣路徑計算）。同一種子 + 相同輸入 → 結果完全可復現（契約保證）。",
     "placeholder": "還沒有模擬結果——點擊「運行模擬」，即可得到耗盡概率與期末財富分佈。",
+    "emptySummary": "將模擬 {{paths}} 條路徑 × {{years}} 年 · 均值 {{mean}}% · 波動 {{std}}%",
+    "emptySummaryBootstrap": "將模擬 {{paths}} 條路徑 × {{years}} 年 · {{series}}",
     "returnMode": "收益模式",
     "returnModeTooltip": "正態參數：按「均值 ± 標準差」的正態分佈抽樣（經典口徑）。歷史自助抽樣：從所選指數的真實年度收益序列中有放回隨機重抽（i.i.d.），保留真實歷史的肥尾與偏度，但忽略年份順序（不覆蓋波動聚集等序列相關性）。",
     "modeNormal": "正態參數",

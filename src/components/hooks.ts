@@ -110,20 +110,18 @@ export function useIsCompactViewport(): boolean {
 }
 
 /**
- * 双栏工作台判定（≥ 1200px 且视口高度 ≥ 880px；P10fix E1 高度驱动形态降级——
- * docs/p10fix-spec.md §1.1/§2.2）。宽度维与 global.css 工作台网格断点一一对应
- * （V1/V2 修复专用：工作台两栏是 400px 定宽左栏与被 1112px 容器封顶的右栏，容器
- * 实际宽度小于组件库 viewport 级 md 断点所假设的可用宽度，viewport 级多列
- * Descriptions 会在栏内溢出被 tabs 裁切层静默裁掉——两栏内的 Descriptions 以本判定
- * 切单列键值行）。高度维为 E1 修复新增：双栏页栈静态预算左列 742 / 右列 628
- * （p10fix-spec §1.1 在册），880 = max(742, 628) ＋ chrome 124 ＋ slack 14——
- * H < 880 时双栏不可达 580 下限零滚动预算域，整体降为叶树形态（E1 三个破功视口
- * 1366×768 / 1366×650 / 1280×720 的溢出源由此整体消除）；1440×900 / 1920×1080
- * 保持双栏。落点唯一：本 hook 是双栏形态的唯一激活路径（.wf-freedom-split 无 CSS
- * media query 副本，BasicCalculator isWorkbench 分支单点渲染）。
+ * 双栏工作台判定（≥ 1200px；P16 §1-1-1 有意变更——高度维退役）：
+ * docs/p16-spec.md §1.1 条 1-1。原 P10fix E1「(min-width:1200px) and (min-height:880px)」
+ * 的高度维随「<1200 互斥双叶」形态一并退役：880 门槛使 1536×758 / 1600×767 / 1366×635 /
+ * 1280×631 四个在册视口落入互斥双叶（落地 0 输入框、卡片 ~55% 空白，p16-audit §4a），
+ * P16 改为 <1200 上下堆叠（输出带恒挂顶部）+ 输入卡槽页化后，双栏在任何 ≥1200 宽度
+ * 均可达零滚动预算域，高度维不再有存在理由。宽度维与 global.css 工作台网格断点
+ * （.wf-freedom-split 1200px 容器档）保持一一对应；两栏内 Descriptions 单列键值行
+ * 既有裁定（V1/V2）语义不变。落点唯一：本 hook 是双栏形态的唯一激活路径
+ * （.wf-freedom-split 无 CSS media query 副本，BasicCalculator isWorkbench 分支单点渲染）。
  * 与 useIsNarrowViewport 同构：惰性初始化直读 matchMedia，首帧即得正确值。
  */
-const WORKBENCH_MEDIA_QUERY = "(min-width: 1200px) and (min-height: 880px)";
+const WORKBENCH_MEDIA_QUERY = "(min-width: 1200px)";
 
 export function useIsWorkbenchViewport(): boolean {
   const [isWorkbench, setIsWorkbench] = useState(() => window.matchMedia(WORKBENCH_MEDIA_QUERY).matches);
@@ -137,15 +135,21 @@ export function useIsWorkbenchViewport(): boolean {
   return isWorkbench;
 }
 
-/** 矮视口判定（视口高度 < 850px；P10 骨架修复轮新增）：高度维度的档位判定——
+/** 矮视口判定（视口高度 < 860px；P10 骨架修复轮新增）：高度维度的档位判定——
  *  与 useIsNarrowViewport 同构（matchMedia 惰性初始化，首帧即得正确值）。
  *  用途勘误（P10fix §1.1 连带登记）：注释原文「双栏 1200×800 档的档位压缩
  *  （反向卡 228→190、进度环 72→56）」中 190 为陈旧值——反向卡矮档代码常量为
- *  170（ReversePanel.tsx REVERSE_CARD_HEIGHT_SHORT 228/170，以代码为准）；
- *  且 WORKBENCH_MEDIA_QUERY 已增高度维（H≥880 才双栏），「双栏 ∧ 矮档」组合
- *  成为空集——本判定现服务于叶树/单列形态的档位压缩（进度环 48、龙卷风图 180、
- *  反向卡 170、反向卡编辑分页 3 页×2 字段）与 global.css 深矮档压缩块。 */
-const SHORT_HEIGHT_MEDIA_QUERY = "(max-height: 849.9px)";
+ *  170（ReversePanel.tsx REVERSE_CARD_HEIGHT_SHORT 228/170，以代码为准）。
+ *  P16 §1-1-1 再登记：WORKBENCH_MEDIA_QUERY 高度维退役后「双栏 ∧ 矮档」不再空集
+ *  （1536×758 / 1366×635 等在册双栏档均落本判定）——本判定现服务于双栏与堆叠两
+ *  形态的档位压缩（S1 环 48、龙卷风图 180、反向卡 170、hint 视觉隐藏紧凑档）与
+ *  global.css 矮档压缩块。
+ *  P16 三方验收 R2 勘误（有意变更，§2.2「按实测逐级收紧，非固定断点」口径）：
+ *  849.9→859.9——1536×854（在册视口，854 恰落旧界之上 4px）un-short 使敏感性图
+ *  恒 240px，页级槽内容 265>248 深矮档裁切实测（--full freedom radio:6 en dark/
+ *  light）——short 档（图 180 / 反向卡 170 / hint 收纳）只在收紧方向消费，扩界
+ *  对 850–859px 档只减不加；在册矩阵仅 1536×854 落本新增带。 */
+const SHORT_HEIGHT_MEDIA_QUERY = "(max-height: 859.9px)";
 
 export function useShortViewport(): boolean {
   const [isShort, setIsShort] = useState(() => window.matchMedia(SHORT_HEIGHT_MEDIA_QUERY).matches);
@@ -177,6 +181,22 @@ export function useVeryShortViewport(): boolean {
     return () => mql.removeEventListener("change", onChange);
   }, []);
   return isVeryShort;
+}
+
+/** 极矮视口判定（视口高度 < 600px：1093×508 / 320×568 专档，与 1366×635 / 360×640
+ *  区分；用于 principles 档案页按实际可用高求最小页数——§7-2 R1 分页律） */
+const ULTRA_SHORT_HEIGHT_MEDIA_QUERY = "(max-height: 599.9px)";
+
+export function useUltraShortViewport(): boolean {
+  const [isUltraShort, setIsUltraShort] = useState(() => window.matchMedia(ULTRA_SHORT_HEIGHT_MEDIA_QUERY).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(ULTRA_SHORT_HEIGHT_MEDIA_QUERY);
+    const onChange = (e: MediaQueryListEvent) => setIsUltraShort(e.matches);
+    setIsUltraShort(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+  return isUltraShort;
 }
 
 /** 图表响应式三档（响应研究 D5）：高度 <640:240 / 640–767:280 / ≥768:320；
@@ -245,13 +265,24 @@ const RAF_FALLBACK_GRACE_MS = 500;
  * - 墙钟兜底：个别环境 rAF 帧回调停摆（页面 visible 且聚焦仍可能发生），
  *   超过「动画时长 + 宽限」仍无完成帧时直接落值到目标，保证显示值最终一致
  *   （rAF 正常时循环早已完成，兜底不触发）；
- * - 可见性闸（P6 S18，p6-spec §6 红线 2 硬性要求）：hostRef 指向宿主元素时经
- *   IntersectionObserver 监听其可见性——宿主 display:none（方案 B 常驻+hidden
- *   面板）或视口外时 rAF 循环当帧暂停不再调度，恢复可见时从当前显示值续播
- *   （墙钟已过时长则恢复帧直接落定值）；hostRef 未提供时闸不生效（行为同前）。
+ * - 可见性闸语义反转（P16 §1.2 条 1-7 有意变更，裁决 §8-C2）：宿主不在位
+ *   （hostRef 未绑到元素 / 元素已 disconnect / IO 判 not intersecting）时
+ *   **立即落值**（display = target），不再挂起等待；恢复可见不重播。
+ *   原语义（不可见暂停 rAF，p6-spec §6 红线 2）在宿主重挂场景下会把 observer
+ *   留在已丢弃旧节点上、hostVisible 永久 false → 读数永久冻结为旧值——陈旧读数
+ *   属功能正确性问题（p16-spec §8 红线 5），动效省帧让位；p6-spec §6 红线 2
+ *   登记处随本反转补注记。宿主绑定改回调 ref + hostEpoch（条 1-6）：元素实例
+ *   变化即 disconnect 旧 observer、observe 新节点（≤1 帧）。
  *   observer 卸载 disconnect；rAF 中间帧只进显示值，永不进 store。
  */
-export function useAnimatedNumber(target: number, durationMs?: number, hostRef?: RefObject<HTMLElement>): number {
+export function useAnimatedNumber(
+  target: number,
+  durationMs?: number,
+  hostRef?: RefObject<HTMLElement>,
+  /** 宿主元素纪元（P16 条 1-6）：宿主元素实例变化（重挂/重绑）时递增，驱动
+   *  observer effect 重跑换绑新节点；hostRef 对象本身恒稳定故不入依赖 */
+  hostEpoch = 0,
+): number {
   const duration = durationMs ?? MOTION_DURATIONS.slow;
   const reducedMotion = usePrefersReducedMotion();
   const [display, setDisplay] = useState(target);
@@ -260,19 +291,27 @@ export function useAnimatedNumber(target: number, durationMs?: number, hostRef?:
   const frameRef = useRef<number | null>(null);
   /** 首值不滚动：挂载后接收到的首个目标值直接落值 */
   const firstValueRef = useRef(true);
-  /** S18 可见性闸：宿主可见性（初始按可见处理，IO 首报后以实测为准） */
+  /** 可见性闸（语义反转版）：宿主「在位且可见」才播动画；不在位/不可见 = 立即落值。
+   *  初始按可见处理（hostRef 未提供时闸整体不生效，行为同 P16 前口径）。 */
   const [hostVisible, setHostVisible] = useState(true);
   useEffect(() => {
-    const el = hostRef?.current;
-    if (!el || typeof IntersectionObserver !== "function") return;
+    if (!hostRef) return;
+    const el = hostRef.current;
+    // 不在位（无元素 / 已脱离文档 / 环境无 IO）= 视为不可见 → 落值口径（1-7 反转）
+    if (!el || !el.isConnected || typeof IntersectionObserver !== "function") {
+      setHostVisible(false);
+      return;
+    }
     const observer = new IntersectionObserver((entries) => {
       const entry = entries[entries.length - 1];
       if (entry) setHostVisible(entry.isIntersecting);
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hostRef]);
-  /** 动画回合计时起点（跨 effect 重跑保持：目标变更开启新回合，可见性恢复沿用原起点） */
+    // hostRef 为稳定 ref 对象；hostEpoch 是「元素实例已更换」的信号（1-6）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hostEpoch]);
+  /** 动画回合计时起点（跨 effect 重跑保持：目标变更开启新回合） */
   const startRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -280,9 +319,10 @@ export function useAnimatedNumber(target: number, durationMs?: number, hostRef?:
       cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     }
-    // 直接落值：减弱动效偏好 / 非有限数目标 / 首值 / 从空态占位 0 进入有值态
+    // 直接落值：减弱动效偏好 / 非有限数目标 / 首值 / 从空态占位 0 进入有值态 /
+    // 宿主不在位或不可见（P16 1-7 反转：陈旧读数让位于动效省帧，落值即一致）
     const snapDirectly =
-      reducedMotion || !Number.isFinite(target) || firstValueRef.current || displayRef.current === 0;
+      reducedMotion || !Number.isFinite(target) || firstValueRef.current || displayRef.current === 0 || !hostVisible;
     if (snapDirectly) {
       firstValueRef.current = false;
       startRef.current = null;
@@ -295,12 +335,13 @@ export function useAnimatedNumber(target: number, durationMs?: number, hostRef?:
       startRef.current = null;
       return;
     }
-    // 新回合（目标 / 时长 / 减动效偏好变化）从头计时；可见性恢复沿用原起点续播
+    // 新回合（目标 / 时长 / 减动效偏好变化）从头计时
     if (startRef.current === null) startRef.current = performance.now();
     const start = startRef.current;
     let completed = false;
     const finish = () => {
-      if (completed || !hostVisible) return; // 宿主不可见时不落值（恢复后按墙钟判定直接落定）
+      // P16 1-7：不再因宿主不可见挂起（原「completed || !hostVisible」闸随反转退役）
+      if (completed) return;
       completed = true;
       startRef.current = null;
       if (frameRef.current !== null) {
@@ -323,10 +364,9 @@ export function useAnimatedNumber(target: number, durationMs?: number, hostRef?:
       setDisplay(value);
       frameRef.current = requestAnimationFrame(step);
     };
-    // 宿主不可见：当帧暂停不再调度（effect 重跑已取消在飞帧），恢复可见时本 effect 重跑续播
-    frameRef.current = hostVisible ? requestAnimationFrame(step) : null;
-    // 墙钟兜底：rAF 停摆时不依赖帧回调，到点直接落值（正常时 completed 已为 true，此处空转；
-    // 暂停期间计时继续走，恢复后按已过时长决定续播或立即落定）
+    // rAF 无条件调度（原 hostVisible 条件调度随反转退役；不可见已在上方落值分支承接）
+    frameRef.current = requestAnimationFrame(step);
+    // 墙钟兜底：rAF 停摆时不依赖帧回调，到点直接落值（正常时 completed 已为 true，此处空转）
     const elapsed = performance.now() - start;
     const fallbackTimer = window.setTimeout(finish, Math.max(0, duration + RAF_FALLBACK_GRACE_MS - elapsed));
     return () => {

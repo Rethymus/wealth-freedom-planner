@@ -46,7 +46,7 @@ const en = {
     outputTitle: "Results",
     liveUpdate: "Updates in real time as inputs change",
     invalidRealReturn:
-      "The real return rate is {{pct}} (≤ 0): the nominal return rate must be higher than the inflation rate to form the positive loop of “returns beating inflation”, so the critical value cannot be computed. Please expand “Core Parameters” to adjust.",
+      "The return isn’t above inflation, so no reference line can be computed: raise the yearly return or lower the inflation rate.",
     // P10fix E6 键值变更⑦：F2 摘要行 en ≤34（= ⌊(264−21)/7⌋，插值数字占位 W=21px）
     summaryPrefix: "Freedom line at current inputs ≈",
     summaryPartChild: "incl. child-raising reserve",
@@ -90,30 +90,30 @@ const en = {
       "One-time spending such as a home down payment or large education costs; it does not affect the “multiplier × monthly expense” part and is simply added on top.",
     majorInvestmentHint:
       "Planning to rent for good? Leave this blank and count your monthly rent in the monthly expense instead.",
-    coreParams: "Core Parameters (Returns and Inflation; defaults: nominal 4.5% / inflation 2%)",
-    nominalReturn: "Nominal return (annual)",
+    // P16 §5 de-jargon rewrite (key-level list; zh-CN baseline mirrored; net key count unchanged)
+    coreParams: "Return & inflation assumptions (default 4.5% / 2%)",
+    nominalReturn: "Yearly investment return",
     nominalReturnTooltip:
       "The annualized return on investments before inflation is removed — the figure investment products usually advertise.",
-    inflation: "Inflation (annual)",
+    inflation: "Inflation (per year)",
     inflationTooltip:
       "How fast prices rise each year; the higher inflation is, the less the same money buys in the future.",
-    realReturn: "Real return rate (nominal − inflation): ",
-    multiplierLine: "480 multiplier = 12 ÷ real return rate: ",
+    realReturn: "Return after inflation: ",
+    multiplierLine: "Multiplier (× monthly expense): ",
     ruleOrigin:
-      "Defaults (nominal {{nominal}}, inflation {{inflation}}) give real return {{real}}, multiplier {{multiplier}} — hence “480 Rule”. Readings are net of inflation.",
-    multiplierExactLabel: "Exact (Fisher)",
-    criticalExactLabel: "Exact line",
+      "With the default assumptions (return {{nominal}}, inflation {{inflation}}), every 480 of savings funds 1 of monthly spending — hence “480 Rule”.",
+    multiplierExactLabel: "Exact multiplier",
+    criticalExactLabel: "By exact formula",
     // P10 §7 新键（F7 叶B 步骤条两步标签；docs/p10-spec.md §1.1）
     stepDesire: "Desires",
     // P10fix E6 键值变更⑥：F3/F7/K1/L4/R4 槽条段 en ≤16（§11.1 行 4）
     stepAssumption: "Assumptions",
-    fisherNote:
-      "The real return rate uses the exact Fisher relation (1+r_nom)/(1+π)−1; the approximation r≈r_nom−π is for teaching comparison only, and the gap between the two is ≈ π × the real return rate.",
-    formulaRow: "480 formula anatomy",
+    // P16 §5: fisherNote migrated to the insights block (render point out of the core page)
+    formulaRow: "How the formula works",
   },
   anatomy: {
     varNote: "{{sym}} = {{name}}: contributes {{term}} to the formula",
-    escHint: "Click or press Enter to lock a variable, Esc to release",
+    escHint: "Tap a term to see how it affects the result",
     lockedAria: "Now breaking down: {{name}}",
   },
   presets: {
@@ -197,11 +197,8 @@ const en = {
       desc: "Direct access to all nine panels",
       backLabel: "Back to task navigation",
     },
-    migrate: {
-      // P10-F 修复轮（375×667 en 溢出归因）：94 字符在 <480 折两行压公式解构行——
-      // 缩至单行事实陈述；zh/zh-Hant 原文 CJK ≤30 字单行不动。
-      notice: "Nine original panels moved to Pro mode.",
-    },
+    // P16 §3-1: atlas.migrate.notice retired in all three locales (migration bubble
+    // render point deleted; the tab subtitle already explains itself)
     // P10 §7 新键（L1 life 页 5 组新分段标签：规划 = 积累+养老组、资产 = 负债+收租组）
     lifeGroupPlan: "Planning",
     lifeGroupAsset: "Assets",
@@ -214,12 +211,18 @@ const en = {
   insights: {
     formulaTitle: "Formula derivation",
     formulaShort: "Assets = monthly expense × 12 ÷ real return rate (480 under the default parameters); see the tip for the full derivation.",
+    // P16 R2: principles-page lead (no tip button in the expanded variant)
+    formulaLead: "Assets = monthly expense × 12 ÷ real return rate (480 under the default parameters). The derivation:",
     formulaBody1:
       "The principal needed for an annual expense X is X ÷ r (r being the real annual return rate) — each year's actual returns on that principal exactly cover the expense while the principal stays untouched.",
     formulaBody2:
       "Substituting a monthly expense X as the annual expense 12X gives: assets = monthly expense × 12 ÷ r. When r = 2.5% (default nominal return 4.5% − inflation 2%), 12 ÷ 0.025 = 480: every 480 yuan of principal supports 1 yuan of monthly spending — hence the name “480 Rule”.",
     formulaBody3:
       "The total critical value then stacks three one-off reserves on top: number of children × cost per child + health reserve + major investment.",
+    // P16 §5: fisherNote moved from the basic block (render point out of the core page;
+    // hosted by the E1 formula derivation here; key migrated, net count unchanged)
+    fisherNote:
+      "The real return rate uses the exact Fisher relation (1+r_nom)/(1+π)−1; the approximation r≈r_nom−π is for teaching comparison only, and the gap between the two is ≈ π × the real return rate.",
     chainTitle: "The assumption chain: from deposit rates to the 480 multiplier",
     // 第 1 轮验收 F-03：en 概览句缩短——375 档 8 行×25.6px=205px 把页根顶出 docΔ=50/98；
     // <768 已回落 caption 12/18 档（global.css T-2 媒体收窄），缩短后 4 行承载。语义三
@@ -596,6 +599,8 @@ const en = {
     chartNote:
       "The horizontal axis is years and the vertical axis is in 10k CNY units; the chart shows {{count}} representative sampled paths (thin light lines) and the year-by-year median (thick line, computed from the sampled paths). Same seed + same inputs → fully reproducible results (guaranteed by contract).",
     placeholder: "No simulation results yet — click “Run simulation” to get the depletion probability and the end-of-period wealth distribution.",
+    emptySummary: "Will simulate {{paths}} paths × {{years}} yrs · mean {{mean}}% · vol {{std}}%",
+    emptySummaryBootstrap: "Will simulate {{paths}} paths × {{years}} yrs · {{series}}",
     returnMode: "Return mode",
     returnModeTooltip:
       "Normal parameters: sampling from a normal distribution of “mean ± standard deviation” (the classic approach). Historical bootstrap: random resampling with replacement (i.i.d.) from the real annual return series of the selected index, preserving the fat tails and skewness of real history while ignoring year order (serial correlation such as volatility clustering is not covered).",

@@ -447,7 +447,12 @@ export default function ScenarioPanel() {
           { value: "table", label: t("scenario.compareTitle") },
         ]}
       />
-      <SlotBox height={200}>
+      {/* P16 §2.2 紧矮档（320×568）槽下限降档：pro 页签槽可用高 143（en 段标签 44 档 +
+          保存行折行后余量）< 200 下限——下限强制使槽出 pane 被 content-item hidden 裁切
+          （Empty 底 57px 静默丢失，实测登记）。紧档下限 140 ≤ 143：下限不再绑定，槽吃
+          flex 真实剩余高；宽档（≥480）200 下限语义零变化（flex 1 1 0 下下限仅在空间
+          不足时生效，375/360 紧档槽 flex 份额 >200 不受影响） */}
+      <SlotBox height={isCompact ? 140 : 200}>
         {slot === "overlay" ? (
           <div className="wf-slot-body">
         {/* WF-04 T3 情景叠影（wf04-spec §1-T3）：开关置槽内行首（wf-touch-target
@@ -495,8 +500,12 @@ export default function ScenarioPanel() {
           <div className="wf-slot-body">
         {/* 并排对比表：行 = 指标、列 = 情景（≤12 列横向滚动；窄屏同口径滚动）。
             骨架修复轮：标题/导出/口径注合一行（槽内 flex 纵排使三行独立占行，320 档
-            335>312 的收口面） */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            335>312 的收口面）。
+            P16 §2.2 紧矮档（320×568）：en 标题长句折行使头部 103px，槽内容 191>143
+            静默裁切（Empty 出槽底）——≤479.9 档头部单行化：标题单行省略＋全文经
+            槽切换条选中项 aria 与本 Text DOM 全文承载（在册「单行省略＋全文可达」
+            机制同形，global.css .wf-scenario-head 块） */}
+        <div className="wf-scenario-head">
           <Text bold>{t("scenario.compareTitle")}</Text>
           {/* ③ 导出图片按钮：size="small" + wf-pressable（44px 触控档随既有全局规则命中）；
               valid 列数为 0 时禁用（p4-spec §8.1）。F1 口径注沉降 FieldTip（骨架修复轮：

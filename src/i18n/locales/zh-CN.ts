@@ -42,7 +42,7 @@ const zhCN = {
     outputTitle: "财富自由参考线（480 法则基线）",
     liveUpdate: "随输入实时更新",
     invalidRealReturn:
-      "实际回报率为 {{pct}}（≤ 0）：名义回报率需高于通胀率才能形成「收益跑赢通胀」的正循环，无法计算临界值。请展开「核心参数」调整。",
+      "回报不高于通胀时无法算出参考线：请调高年回报率或调低通胀率。",
     summaryPrefix: "按当前参数，财富自由参考线约为",
     summaryPartChild: "含育儿预留",
     summaryPartHealth: "含健康预留",
@@ -76,27 +76,29 @@ const zhCN = {
     majorInvestment: "买房等重大投入",
     majorInvestmentTooltip: "购房首付、大额教育等一次性支出；不影响「乘数 × 月开销」部分，只做叠加。",
     majorInvestmentHint: "计划一直租房？可不填本项，将月租金计入每月开销。",
-    coreParams: "核心参数（回报率与通胀；默认 名义 4.5% / 通胀 2%）",
-    nominalReturn: "名义回报率（年化）",
+    // P16 §5 去术语改写（键级清单 zh-CN 基准；en / zh-Hant 同步；净键数变化 = 0）：
+    // 核心页只说人话，术语（名义/实际/费雪/公式式）与完整口径归 principles 原理档案页
+    coreParams: "回报与通胀假设（默认 4.5% / 2%）",
+    nominalReturn: "年投资回报率（未扣物价上涨）",
     nominalReturnTooltip: "投资在未剔除通货膨胀时的年化收益率，即理财产品通常展示的数字。",
-    inflation: "通胀率（年化）",
+    inflation: "通胀率（每年）",
     inflationTooltip: "物价每年上涨的速度；通胀越高，同样的钱未来能买到的越少。",
-    realReturn: "实际回报率（名义 − 通胀）：",
-    multiplierLine: "480 乘数 = 12 ÷ 实际回报率：",
+    realReturn: "扣除通胀后的回报率：",
+    multiplierLine: "乘数（月开销的倍数）：",
     ruleOrigin:
-      "攒够「月开销 × 乘数」的本金后，仅靠投资收益（扣除通胀）即可覆盖每月开销。按默认参数（名义回报率 {{nominal}}、通胀率 {{inflation}}），实际回报率为 {{real}}、对应乘数 {{multiplier}}，「480 法则」由此得名。",
-    multiplierExactLabel: "精确乘数（费雪口径）",
-    criticalExactLabel: "精确口径参考线",
+      "按默认假设（回报 {{nominal}}、通胀 {{inflation}}），每 480 元本金支撑 1 元月开销——「480 法则」由此得名。",
+    multiplierExactLabel: "更精确的乘数",
+    criticalExactLabel: "按精确公式的参考线",
     // P10 §7 新键（F7 叶B 步骤条两步标签；docs/p10-spec.md §1.1）
     stepDesire: "欲望",
     stepAssumption: "假设与资产",
-    fisherNote:
-      "实际回报率按精确费雪式 (1+r_nom)/(1+π)−1 计算；近似式 r≈r_nom−π 仅供教学对照，两者差 ≈ π×实际回报率。",
-    formulaRow: "480 法则公式解构",
+    // P16 §5：fisherNote 随「渲染点出核心页」迁 principles 区（键随迁，净 0）；
+    // formulaRow 去术语改写
+    formulaRow: "公式怎么算",
   },
   anatomy: {
     varNote: "{{sym}}＝{{name}}：该项贡献 {{term}}",
-    escHint: "点击或 Enter 锁定变量，Esc 解除",
+    escHint: "点击词条，看每一项怎么影响结果",
     lockedAria: "当前解构：{{name}}",
   },
   presets: {
@@ -179,9 +181,8 @@ const zhCN = {
       desc: "原九面板工具直达入口",
       backLabel: "返回任务导航",
     },
-    migrate: {
-      notice: "默认视图已换为四任务导航，原九面板收入专业模式",
-    },
+    // P16 §3-1：migrate.notice 键三语退役（迁移气泡渲染点已删，App.tsx 原 :356-360；
+    // C2 页签副行已自解释——p16-audit §7-C）
     // P10 §7 新键（L1 life 页 5 组新分段标签：规划 = 积累+养老组、资产 = 负债+收租组）
     lifeGroupPlan: "规划",
     lifeGroupAsset: "资产",
@@ -194,11 +195,18 @@ const zhCN = {
   insights: {
     formulaTitle: "公式推导",
     formulaShort: "资产 = 月开销 × 12 ÷ 实际回报率（默认参数下乘数为 480）；推导与出处见提示。",
+    // P16 三方验收 R2：原理档案页变体导语（全文展开态无提示钮，formulaShort 的
+    // 「见提示」指向落空——R2 low finding；公式本体同值，仅去提示指向句）
+    formulaLead: "资产 = 月开销 × 12 ÷ 实际回报率（默认参数下乘数为 480）。推导如下：",
     formulaBody1:
       "每年开销 X 需要的本金 = X ÷ r（r 为实际年回报率）——靠这笔本金每年的实际收益恰好覆盖开销、本金不动。",
     formulaBody2:
       "月开销 X 换算成年开销 12X 代入，即：资产 = 月开销 × 12 ÷ r。当 r = 2.5%（默认名义回报 4.5% − 通胀 2%）时，12 ÷ 0.025 = 480：每 480 元本金支撑 1 元月开销，「480 法则」由此得名。",
     formulaBody3: "总临界值再叠加三笔一次性预留：孩子数 × 单孩成本 + 健康预留 + 重大投入。",
+    // P16 §5：fisherNote 自 basic 区随迁（渲染点出核心页，本页 E1 公式推导承载；
+    // 键随迁 principles 区，净 0）
+    fisherNote:
+      "实际回报率按精确费雪式 (1+r_nom)/(1+π)−1 计算；近似式 r≈r_nom−π 仅供教学对照，两者差 ≈ π×实际回报率。",
     chainTitle: "假设链条：从存款利率到乘数 480",
     chainIntro:
       "回报假设的推导路径如下（数值自上而下逐步抬升）；每条附来源、年份、口径与核证等级——「视频口径」条目不参与本工具计算，仅供理解假设来源。",
@@ -518,6 +526,8 @@ const zhCN = {
     chartNote:
       "横轴为年份、纵轴单位为「万」；图中展示 {{count}} 条代表性抽样路径（浅色细线）与逐年中位数（粗线，基于抽样路径计算）。同一种子 + 相同输入 → 结果完全可复现（契约保证）。",
     placeholder: "还没有模拟结果——点击「运行模拟」，即可得到耗尽概率与期末财富分布。",
+    emptySummary: "将模拟 {{paths}} 条路径 × {{years}} 年 · 均值 {{mean}}% · 波动 {{std}}%",
+    emptySummaryBootstrap: "将模拟 {{paths}} 条路径 × {{years}} 年 · {{series}}",
     returnMode: "收益模式",
     returnModeTooltip:
       "正态参数：按「均值 ± 标准差」的正态分布抽样（经典口径）。历史自助抽样：从所选指数的真实年度收益序列中有放回随机重抽（i.i.d.），保留真实历史的肥尾与偏度，但忽略年份顺序（不覆盖波动聚集等序列相关性）。",

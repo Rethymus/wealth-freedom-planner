@@ -13,9 +13,9 @@
  * 单位后缀原子块的同行严限 ⌊(264−4−91)/7⌋=24 不作门禁值，残余折行归 A1 实测终审）。
  *
  * 判级：FAIL 输出「键 / 语言 / 实测字符数 / 上限 / 超出量」，退出码非 0。
- * 软预算行（scrollFallback 回退例外路径可换行、migrate.notice 底部气泡 ≤2 行，
- * §11.1 行 3 F0 叶条与行 9 L1/R1 分段条沿用既有单行省略＋aria 全文机制）只输出
- * INFO 不判挂。en.ts 缩短 8 处后本脚本为逐键硬门禁（§1.5-③）。
+ * 软预算行（scrollFallback 回退例外路径可换行；§11.1 行 3 F0 叶条与行 9 L1/R1 分段条
+ * 沿用既有单行省略＋aria 全文机制）只输出 INFO 不判挂。en.ts 缩短 8 处后本脚本为
+ * 逐键硬门禁（§1.5-③）。P16 §3-1：原行 11 migrate.notice 随键退役删除。
  *
  * 用法：node scripts/check-i18n-budget.mjs（或 npm run check:i18n）
  */
@@ -102,8 +102,9 @@ const BUDGET = [
   { key: "advanced.groupAnalysis", limits: [3, 3, 6], hard: false, why: "行9 R1 分段（软）" },
   // §11.1 行 10：scrollFallback 横幅（软预算行——回退例外路径可换行，§1.2-② 文档流不遮挡）
   { key: "atlas.scrollFallback", limits: [19, 19, 51], hard: false, why: "行10 回退横幅（软，可换行）" },
-  // §11.1 行 11：migrate notice 底部气泡 ≤2 行（软预算行，不判挂；≈264px×2）
-  { key: "atlas.migrate.notice", limits: [50, 50, 120], hard: false, why: "行11 底部气泡 ≤2 行（软）2×⌊264/12⌋=50 / 2×⌊264/6⌋=120" },
+  // P16 §3-1：原行 11 atlas.migrate.notice 预算行随键退役删除——迁移气泡渲染点已删
+  // （App.tsx 原 :356-360 Message.info effect），键三语退役（locales 同步）；门禁表
+  // 变更随实现轮登记（deliberate）。
   // —— P12 新增行（docs/p12-spec.md §3.3/§7.2；组合叶 + MC MDD 行键族）——
   // §11.1 行 12：K1 第三叶 chip（槽条段同款硬门禁；CJK ≤8 = ⌊120/14⌋、EN ≤16 = ⌊120/7⌋）
   { key: "pf.title", limits: [8, 8, 16], hard: true, why: "行12 K1 chip 槽条段 ⌊120/14⌋=8 / ⌊120/7⌋=16" },

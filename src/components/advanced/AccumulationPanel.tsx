@@ -372,7 +372,10 @@ export default function AccumulationPanel() {
           { value: "params", label: t("atlas.slotParams") },
         ]}
       />
-      <SlotBox height={200}>
+      {/* P16 §2.2 紧矮档（320×568）槽下限降档：life 规划组槽 flex 份额实测 161（两段条
+          44 档 + 运行钮行占余）< 200 下限——下限强制使槽出 pane（P1 页溢出 485>455 实测
+          登记根源）。紧档下限 140 ≤ 161 不再绑定；宽档 200 下限语义零变化 */}
+      <SlotBox height={isCompact ? 140 : 200}>
         {slot === "params" ? (
           <div className="wf-slot-body">
       <FieldRow className="wf-slot-row">
@@ -837,8 +840,15 @@ export default function AccumulationPanel() {
         /* C6 空态组件化：未运行空态从 Alert 改为 Empty（复用现有键，改写句式）；
            T6 = S6 空态人格化：同族「未上弦的刻度尺」图形经 Empty icon 参数注入。
            第 1 轮验收复测补档：紧档插图 56→32（375×667 空态页 = 模式行 44 + Empty 108
-           + 分页器 44 = 208 > 槽 205，降档后 166 ≤ 205；视觉档位压缩非退役） */
-        <Empty style={{ marginTop: 8 }} icon={<EmptyRulerArt size={isCompact ? 32 : 56} />} description={t("accumulation.placeholder")} />
+           + 分页器 44 = 208 > 槽 205，降档后 166 ≤ 205；视觉档位压缩非退役）。
+           P16 §2.2-4 紧矮档（320×568）再降档：插图 32→24 + 上距 8→4（紧档槽 161 内容
+           实测 158 压线，降档后 ≈142 ≤ 161 留余；S6 视觉档位压缩非退役，描述句信息
+           路径零变化） */
+        <Empty
+          style={{ marginTop: isCompact ? 4 : 8 }}
+          icon={<EmptyRulerArt size={isCompact ? 24 : 56} />}
+          description={t("accumulation.placeholder")}
+        />
       ) : null}
       {/* 结果槽分页（正向 4 页 / 反推单页不渲染分页器） */}
       {mode === "forward" ? (

@@ -1,29 +1,30 @@
 /**
- * 基础模式（480 法则基线）＝ freedom 任务页零滚动切换树（docs/p10-spec.md §1.1 F0–F9）：
- * - <1200 双叶形态：F0 叶切换条复合行（计算结果 ⇄ 输入参数，复用 basic.outputTitle/
- *   inputTitle；P10fix §2.5-5 右端 share 图标位——C3 dock 退役一档，中栏叶B share 缺宿主
- *   同步补齐）→
- *   叶A（输出卡：F1 hero / F2 关键读数两行 / F3 槽条 明细⇄敏感性 / F4 等高槽 284——
- *   P10fix §2.5-4 进度说明行并入槽首行 caption）或
- *   叶B（输入卡：F6 预设画像行 / F7 槽条 欲望⇄假设⇄反向估算 / F8 等高槽 280 /
- *   F9 核心参数折叠头 + 公式解构行）；
- * - ≥1200 且 H≥880 双栏同屏（F0/F7 退役；P10fix E1 高度驱动降级——H<880 落叶树，
- *   hooks.ts WORKBENCH_MEDIA_QUERY 增高度维）：左列输入卡全量字段（两列紧凑栅格），
- *   右列输出卡 + 反向卡（ReverseCard 双态恒高 228，修订对照轮二⑧）；
- * - 槽等高互换契约（§2.3）：敏感性从加性折叠改 F3/F4 槽互换（展开不再产生滚动）；
- *   明细拆解 <768 加性 toggle 退役（信息并入 F4 槽「明细」态）；核心参数加性 Collapse
- *   退役（闭合态按 F9 行计预算，展开内容占 F8 槽——§2.3 机制前提）。
- * S1–S26 语义零回退（§6）：S1/S2/S6 宿主输出卡 F1 恒驻区；S9 徽标宿主卡头（<1200 卡头
- * 退役，反馈路径由 F1 hero Spin + 卡类 wf-computing 承载——登记注记）；S14/S16 触发链
- * 不变；S18 可见性闸宿主 = 叶A 卡容器（原根 ref 重挂，语义保留）；S19 hover 选择器已随
- * T12 简化；S25 敏感性触屏兜底行保留（F4 槽内分页第二页，卡内可达）。
+ * 基础模式（480 法则基线）＝ freedom 任务页零滚动结构（P16 §1 重构；docs/p16-spec.md §1）：
+ * - ≥1200 双栏同屏（P16 §1-1-1：WORKBENCH 判定撤高度维，hooks.ts 同源）：左列输入卡
+ *   （首屏参数 ≥3：每月开销 / 已有资产 / 名义回报率 + 育儿开关；P16 §1-1-5）+ F8 式等高
+ *   槽（通胀与实时区 ⇄ 预留组，F9 折叠头承载）+ 解构行 + 分享行；右列输出卡 + 反向卡
+ *   （:1375-1383 骨架保留；深矮档 H<660 反向卡让位入输出 F4 槽第三态——P16 冲突裁决：
+ *   右列 522px 装不下 402+170+12，零滚动红线 4 优先于「骨架不变」偏好，登记）；
+ * - <1200 上下堆叠（P16 §1-1-2 有意变更：互斥双叶 F0 叶条与 leaf state 退役）：
+ *   输出卡恒挂载置顶（hero 带 = hero + 关键读数两行 + 入口 SegBar），hero 宿主任何
+ *   形态/切换不卸载（§1-1-4 红线）；内容区经入口行三态：基础参数（输入页组：首屏参数 /
+ *   通胀与实时 + 开关 / 预留组 / 反向卡 / 解构与分享，SlotPager 分页承载）⇄ 构成明细
+ *   （页级槽，2 行/页）⇄ 月开销敏感性（页级槽，2 页）——槽页态与输入区互斥让位，
+ *   状态在 store 零丢失；
+ * - 槽等高互换契约延续（p10-spec §2.3）：敏感性页内两页（图 / S25 兜底行）；明细
+ *   分页条件从 <768 扩为「堆叠态 ∪ <768」（P16 §2.2-3，堆叠态驱动而非仅宽度驱动）。
+ * S1–S26 语义零回退（§6）：S1/S2/S6 宿主输出卡 hero 恒驻区（两形态一致）；S9 徽标
+ * 宿主卡头（<1200 卡头退役，反馈路径由 hero Spin + 卡类 wf-computing 承载——登记注记）；
+ * S14/S16 触发链不变；S18 可见性闸宿主 = 输出卡容器（P16 §1-1-4：恒挂载 + 回调 ref
+ * 重绑，hooks.ts hostEpoch 换绑——原「叶A 卡容器重挂语义保留」注记随本条勘误退役）；
+ * S25 敏感性触屏兜底行保留（槽内分页第二页，两形态可达）。
  * §3 联动矩阵：childCount=0 谓词折叠「子女预留未启用（预设/）」+「启用」显式按钮
  * （不清 costPerChild、不写死 disabled、不改 applyPreset/clearPreset 写入集）。
  * 输出区置顶恒可见（sticky 退役——「恒可见」由 flex 槽保证，T2 退役登记）；
- * 文案经 react-i18next 三语化。
+ * 文案经 react-i18next 三语化；fisherNote 渲染点随 §5 移出核心页（principles 承载）。
  */
-import { Alert, Button, Card, Descriptions, Grid, Message, Spin, Switch, Tag, Typography } from "@arco-design/web-react";
-import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Card, Divider, Grid, Message, Spin, Switch, Tag, Typography } from "@arco-design/web-react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -53,7 +54,7 @@ import type { AnatomyVar } from "./FormulaAnatomyRow";
 import { EmptyRulerArt } from "./EmptyRuler";
 import { SegBar, SlotBox, SlotPager } from "./slots";
 import { ReverseCard } from "./advanced/ReversePanel";
-import { useAnimatedNumber, useFinanceCall, useFlashOnChange, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, usePrefersReducedMotion, useShortViewport } from "./hooks";
+import { useAnimatedNumber, useFinanceCall, useFlashOnChange, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "./hooks";
 
 const { Text, Title } = Typography;
 const { Col } = Grid;
@@ -100,13 +101,13 @@ const GOAL_LATCH_RELEASE = 0.98;
 /** 月开销敏感性档位（百分比振幅，正 = 调高月开销；展示顺序 +30 → −30） */
 const SENS_STEPS = [30, 20, 10, -10, -20, -30] as const;
 
-/** P10 §1.1 F4 槽下限（明细 ⇄ 敏感性 等高互换；敏感性第二页承载 S25 触屏兜底行）。
+/** P10 §1.1 F4 槽下限（明细 ⇄ 敏感性（⇄ 深矮档反向卡）等高互换；敏感性第二页承载
+ *  S25 触屏兜底行）。
  *  骨架修复轮：语义从固定高改为 min-height 下限（槽本体 flex 填充页内剩余空间）。
- *  200 = §1.0a 图槽硬底线；320 档实测分配 212–267（≤240 预算档 ✓，A1 实测裁决） */
+ *  200 = §1.0a 图槽硬底线。P16 §6.1 预算表「输出槽 ≥200（F4 下限既有）」沿用本常量；
+ *  输入侧槽（双栏折叠槽 / 堆叠输入页组槽）不设下限（height={0}——内容随档编排，
+ *  槽随页高伸展，多余空间以负空间呈现，P14 定格语义）。 */
 const F4_SLOT_HEIGHT = 200;
-/** P10 §1.1 F8 槽下限（步骤内容 ⇄ 反向卡 ⇄ 核心参数展开 三态等高互换）。
- *  240 ≤ §1.1 预算档 280；320 档实测分配 ≥290（反向卡 228 ≤ 槽） */
-const F8_SLOT_HEIGHT = 240;
 
 interface SensitivityRow {
   pct: number;
@@ -135,6 +136,40 @@ interface BarLabelShape {
   index?: number;
 }
 
+/** C1 ⑧ 敏感性数值兜底行两列网格（S25 触屏通道）：六档 ±10/20/30% 临界值，正向前置 ▲ /
+ *  负向前置 ▼（T10 方向冗余编码，形状通道独立于颜色）。P16 三方验收 R2（高 §7-2）：
+ *  自 SensitivitySlotContent 提取为独立渲染块——堆叠态「构成明细」卡同时承载明细表 +
+ *  本网格（两者同为「头条的构成」：明细解释基准值、敏感性展示基准随月开销 ±档位的
+ *  变化），明细卡内容带由 52px 升至 ≈130px（1093×508 实测空白 75–78% 收口）；龙卷风
+ *  图页与数值行页的既有承载零变化。 */
+function SensitivityRowsGrid({ rows, money }: { rows: SensitivityRow[]; money: (v: number) => string }) {
+  const { t } = useTranslation();
+  const plusRows = rows.filter((r) => r.pct > 0);
+  const minusRows = rows.filter((r) => r.pct < 0);
+  return (
+    <div className="wf-sens-rows-grid">
+      {plusRows.map((row) => (
+        <div key={row.pct} className="wf-sens-row">
+          <Text type="secondary">{t("sensitivity.plusRow", { pct: Math.abs(row.pct) })}</Text>
+          <Text bold>
+            <span style={{ fontSize: "var(--wf-text-caption)" }}>▲</span>{" "}
+            {row.critical === null ? "—" : money(row.critical)}
+          </Text>
+        </div>
+      ))}
+      {minusRows.map((row) => (
+        <div key={row.pct} className="wf-sens-row">
+          <Text type="secondary">{t("sensitivity.minusRow", { pct: Math.abs(row.pct) })}</Text>
+          <Text bold>
+            <span style={{ fontSize: "var(--wf-text-caption)" }}>▼</span>{" "}
+            {row.critical === null ? "—" : money(row.critical)}
+          </Text>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * 输出卡敏感性槽内容（docs/p1-spec.md §5 + docs/p2-spec.md §6.1/§6.2；P10 槽化重构）：
  * 加性展开开关退役（F3 槽条承载切换），本组件只渲染槽内容两页——页 1 = 龙卷风图 +
@@ -149,6 +184,10 @@ function SensitivitySlotContent(props: {
   compact: boolean;
   /** 矮视口档（hooks useShortViewport）：图 180 档 */
   short: boolean;
+  /** 深矮档（P16 §2.2；hooks useVeryShortViewport）：图 150 档 + 说明行独立第 3 页
+   *  （第 1 轮门禁 en 320 实测：兜底行+说明行同页 385>192——说明句 en 折行主构成；
+   *  分页由宿主 total=3 承载，页映射 0 图 / 1 兜底行 / 2 说明行） */
+  deep: boolean;
   loading: boolean;
   rows: SensitivityRow[];
   unavailable: boolean;
@@ -163,9 +202,11 @@ function SensitivitySlotContent(props: {
   /** 主题解析值（resolveThemeTokens 输出） */
   tokens: ThemeTokens;
   reducedMotion: boolean;
+  /** 可选图高覆盖（主会话裁决 §8-C7：双栏明细默认内联龙卷风图复用同组件） */
+  chartHeight?: number;
 }) {
   const { t } = useTranslation();
-  const { page, compact, short, loading, rows, unavailable, delta, money, convert, baseline, tokens, reducedMotion } = props;
+  const { page, compact, short, deep, loading, rows, unavailable, delta, money, convert, baseline, tokens, reducedMotion, chartHeight } = props;
   const plusRows = rows.filter((r) => r.pct > 0);
   const minusRows = rows.filter((r) => r.pct < 0);
   // P6 S17 已按 §8 降档顺序裁撤（docs/p6-spec.md §8；dist 原始字节门禁实测回写）
@@ -262,7 +303,7 @@ function SensitivitySlotContent(props: {
         <>
           {tornadoRows.length > 0 && baseline !== null ? (
             <div className="wf-sens-chart" role="img" aria-label={t("sensitivity.chartAria")}>
-              <ResponsiveContainer width="100%" height={compact ? 200 : short ? 180 : 240}>
+              <ResponsiveContainer width="100%" height={chartHeight ?? (deep ? 150 : compact ? 200 : short ? 180 : 240)}>
 {/* C1 ①：layout="vertical" + 类目 Y 轴（档位标签）+ 数值 X 轴；高 240（≤480 紧档 200） */}
                 <BarChart data={tornadoRows} layout="vertical" margin={{ top: 16, right: 56, bottom: 0, left: 0 }} barSize={16}>
                   {/* §6 图表质感：1px 实线网格挂图表网格令牌；横向条形图保持 horizontal={false} */}
@@ -273,7 +314,11 @@ function SensitivitySlotContent(props: {
                     width={56}
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fontSize: 12, fill: tokens.chartTick }}
+                    /* P16 三方验收 R1：紧矮档图高 150/180 时组件库自动跳号隐藏正向档标签，
+                       红柱涨幅不可直读（1536/1093 实测仅剩 −30/−20/−10）——档位轴恒显
+                       全部 6 档（interval=0）+ 标签降 10px 保行距 */
+                    interval={0}
+                    tick={{ fontSize: deep || compact ? 10 : 12, fill: tokens.chartTick }}
                   />
                   <XAxis
                     type="number"
@@ -309,6 +354,11 @@ function SensitivitySlotContent(props: {
             </div>
           ) : null}
         </>
+      ) : deep && page >= 2 ? (
+        /* P16 §2.2 深矮档第 3 页：说明行独立承载（en 折行主构成行，385>192 收口） */
+        <Text type="secondary" className="wf-sens-note">
+          {t("sensitivity.note", { pct: 10, delta })}
+        </Text>
       ) : (
         <>
           {/* C1 ⑧ 方向图例（骨架修复轮：随数值兜底行移槽内第二页——紧档下与图同页
@@ -324,31 +374,15 @@ function SensitivitySlotContent(props: {
             </span>
           </div>
           {/* C1 ⑧：数值兜底行两列网格（S25 触屏通道，槽内可达）+ 分组标题并入行首 */}
-          <div className="wf-sens-rows-grid">
-            {plusRows.map((row) => (
-              <div key={row.pct} className="wf-sens-row">
-                <Text type="secondary">{t("sensitivity.plusRow", { pct: Math.abs(row.pct) })}</Text>
-                <Text bold>
-                  {/* T10 方向冗余编码：调高档数值行前置 ▲ 字形（形状通道独立于颜色） */}
-                  <span style={{ fontSize: "var(--wf-text-caption)" }}>▲</span>{" "}
-                  {row.critical === null ? "—" : money(row.critical)}
-                </Text>
-              </div>
-            ))}
-            {minusRows.map((row) => (
-              <div key={row.pct} className="wf-sens-row">
-                <Text type="secondary">{t("sensitivity.minusRow", { pct: Math.abs(row.pct) })}</Text>
-                <Text bold>
-                  {/* T10 方向冗余编码：调低档数值行前置 ▼ 字形 */}
-                  <span style={{ fontSize: "var(--wf-text-caption)" }}>▼</span>{" "}
-                  {row.critical === null ? "—" : money(row.critical)}
-                </Text>
-              </div>
-            ))}
-          </div>
-          <Text type="secondary" className="wf-sens-note">
-            {t("sensitivity.note", { pct: 10, delta })}
-          </Text>
+          <SensitivityRowsGrid rows={rows} money={money} />
+          {!deep ? (
+            /* P16 §2.2-1 紧矮档（≤640）：说明句可见文案转视觉隐藏（en 折行 194px 使
+               敏感槽兜底行页 340>193 静默裁切，375×667 en dark 实测登记；读屏可达零丢失，
+               判定⑧⑨ sr 载体豁免在册；本文件 isCompact wf-sr-only 先例同款） */
+            <Text type="secondary" className={compact ? "wf-sens-note wf-sr-only" : "wf-sens-note"}>
+              {t("sensitivity.note", { pct: 10, delta })}
+            </Text>
+          ) : null}
         </>
       )}
     </div>
@@ -501,11 +535,18 @@ function FreedomGauge({ ratio, pct, tokens, ariaLabel, size = 72, resetEpoch, re
 }
 
 /**
- * 输出卡构成明细（§4 结构化，p5-spec §4）：2 列键值表。
- * P10 槽化：<768 加性 toggle 退役（信息并入 F4 槽「明细」态）；≥1200 双栏左栏容器窄的
- * 单列键值行（V1 既有裁定）保留——workbench 形态（左列 400px）仍走单列 fixed 布局。
+ * 输出卡构成明细（§4 结构化，p5-spec §4）。
+ * P16 §4-1 重排（有意变更）：弃 Descriptions 多列表格，改自绘栅格——
+ * 行 = 标签（定宽 ≤9em、nowrap）+ 值（flex-1 右对齐、min-width:96px）；内容宽 ≥640
+ * （freedom 容器档）两参一行 repeat(2, minmax(0,1fr))，窄档单列。病灶（p16-audit §5
+ * 实测）：3 列挤 640px 卡时值单元格 70px、¥1,663,904 溢出 23px 被卡缘裁切。
+ * P16 §2.2-3：分页条件从 <768 扩为「堆叠态 ∪ <768」（堆叠态驱动而非仅宽度驱动）；
+ * 分页机制保留（SlotPager 等高互换）。P16 三方验收 R1：页密度 2→4 行（页数减半，
+ * 见函数内登记）。
  */
 function BreakdownTable(props: {
+  /** 堆叠态（P16 §2.2-3：堆叠态强制 2 行/页分页，与 <768 同口径） */
+  stacked: boolean;
   expense: string;
   multiplier: string;
   /** P7/E 精确乘数（费雪口径，两位小数——并行展示，无口径切换控件） */
@@ -519,13 +560,6 @@ function BreakdownTable(props: {
   total: string;
 }) {
   const { t } = useTranslation();
-  /** V1（第 1 轮视觉验收 P0）：双栏左栏容器仅 ~351px，viewport 级 md:2 双列内容宽
-   *  628px 会被裁切层静默裁掉数值列——workbench 双栏形态切单列键值行；
-   *  P10：左列输入卡为独立双栏形态，输出卡右列容器较宽（≥400px），明细表在右列
-   *  维持 md:2 双列；仅 <768 窄屏纵排（xs:1）。 */
-  const isWorkbench = useIsWorkbenchViewport();
-  /** 骨架修复轮（F1/F9 收口）：<768 单列纵排下 7 行明细高 ≈459 > 槽——行分页
-   *  3 行/页（320 档实测 459>240 的静默裁切收口）；≥768 md:2 双对列单页不变 */
   const isNarrow = useIsNarrowViewport();
   const [bdPage, setBdPage] = useState(0);
   const rows = [
@@ -541,17 +575,31 @@ function BreakdownTable(props: {
     { label: t("basic.rowTotal"), value: props.total },
     { label: t("basic.criticalExactLabel"), value: props.exactCritical },
   ];
-  const bdTotal = Math.ceil(rows.length / 2);
+  const paged = props.stacked || isNarrow;
+  /* P16 三方验收 R1（高）：2 行/页使 6-7 行明细强拆 3-4 页（1093×508 实测每页 1-2 行 +
+     卡内 78-81% 空白带，核对头条需多付 2-3 步翻页）——行体实高 22px（caption 18 +
+     baseline 行距），4 行/页 = 94px + 分页器 28 ≤ 最紧槽 143（320×568 实测）仍有余，
+     页数减半、单页密度翻倍；分页机制与等高互换语义零变化。
+     P16 三方验收 R2（高 §7-2 + 旅程 medium）：堆叠态 ≤6 行一页全显（默认态 6 行——
+     双列 3 行 ≈52px（1093）/单列 6 行 ≈132px（375）均可容纳，分页器退役；合计行与
+     首行同屏，核对头条零翻页）；>6 行（启用育儿 7 行）落 4 行/页分页（320×568 槽
+     143 容不下 7×22=154，R1 实测口径）。 */
+  const bdPerPage = 4;
+  const onePage = rows.length <= 6;
+  const bdTotal = paged && !onePage ? Math.ceil(rows.length / bdPerPage) : 1;
   const safeBdPage = Math.min(bdPage, bdTotal - 1);
+  const shown = paged && !onePage ? rows.slice(safeBdPage * bdPerPage, safeBdPage * bdPerPage + bdPerPage) : rows;
   return (
     <>
-      <Descriptions
-        border
-        size="small"
-        column={{ xs: 1, md: 2 }}
-        data={isNarrow ? rows.slice(safeBdPage * 2, safeBdPage * 2 + 2) : rows}
-      />
-      {isNarrow ? (
+      <div className="wf-breakdown-grid">
+        {shown.map((row) => (
+          <div key={row.label} className="wf-breakdown-row">
+            <span className="wf-breakdown-label">{row.label}</span>
+            <span className="wf-breakdown-value">{row.value}</span>
+          </div>
+        ))}
+      </div>
+      {paged && !onePage ? (
         <SlotPager label={t("basic.breakdownTitle")} total={bdTotal} page={safeBdPage} onPage={setBdPage} />
       ) : null}
     </>
@@ -575,28 +623,43 @@ export default function BasicCalculator() {
    *  以刷新 Arco InputNumber 在用户编辑后不跟随受控值的内部态（验收 Q3-2） */
   const resetKey = "r" + resetEpoch;
 
-  /** P10 §1.1 树形态：≥1200 双栏同屏（F0/F7 退役），<1200 双叶 + 槽 */
+  /** P16 §1 形态：≥1200 双栏同屏（WORKBENCH 判定撤高度维，hooks.ts 同源），
+   *  <1200 上下堆叠（输出带恒挂顶部——§1-1-4 hero 恒挂载） */
   const isWorkbench = useIsWorkbenchViewport();
-  /** F0 叶切换条（<1200；页级 2 段） */
-  const [leaf, setLeaf] = useState<"output" | "input">("output");
-  /** F3 槽切换条（叶A：明细 ⇄ 敏感性） */
+  /** P16 §1-1-2 槽页态（堆叠档）：input = 输入页组与输出带同页；breakdown / sens =
+   *  明细/敏感性页级槽（与输入区互斥让位——状态在 store 零丢失，输入卡让位卸载）。
+   *  原 F0 叶切换条与 leaf state 随互斥双叶形态一并退役（有意变更登记）。 */
+  const [pageSlot, setPageSlot] = useState<"input" | "breakdown" | "sens">("input");
+  /** F4 槽态（双栏输出卡）：明细 ⇄ 敏感性（⇄ 反向卡——仅深矮档双栏，见下）。
+   *  堆叠档同族内容由 pageSlot 页级承载，本态不参与。 */
   const [outSlot, setOutSlot] = useState<"breakdown" | "sens">("breakdown");
-  /** F4 敏感性态内分页（页 1 图 / 页 2 S25 兜底行——等高互换） */
+  /** F4/F8 敏感性态内分页（页 1 图 / 页 2 S25 兜底行——等高互换） */
   const [sensPage, setSensPage] = useState(0);
-  /** F7 槽切换条（叶B：①欲望 ②假设与资产 ③反向估算——反向卡为 F8 第三态，
-   *  复用 advanced.reverseTitle 既有键承载段标签，零新键） */
-  const [inSlot, setInSlot] = useState<"step1" | "step2" | "reverse">("step1");
-  /** F9 核心参数折叠头：闭合态按行计预算；激活时内容占 F8 槽（等高互换，§2.3） */
-  const [coreOpen, setCoreOpen] = useState(false);
+  /** P16 §1-1-2 输入页组分页（堆叠档 SlotPager 五页等高互换）：0 首屏参数 /
+   *  1 通胀与实时 / 2 预留组 / 3 反向卡 / 4 解构与分享。原 F7 槽切换条随堆叠化
+   *  退役（分页承载，段标签信息由分页器 nav aria-label 承载）。 */
+  const [inPage, setInPage] = useState(0);
+  /** F9 核心参数折叠头（双栏输入卡槽）：闭合态槽显预留组；激活时槽换通胀与实时区
+   *  （等高互换，p10-spec §2.3 契约延续）。
+   *  P16 主会话裁决 2026-12-02（§8-C7，覆盖 P10 §1.0 等高槽「内容切换等高互换」）：
+   *  双栏默认展开——折叠态下槽为展开态预留高度却空置（1920/1536/1366 左卡空白
+   *  41–55%，用户头号投诉 P0）；等高槽已为展开态预留且零溢出的双栏档，核心参数
+   *  （回报/通胀 + 实时区）默认可见。折叠头语义不变（用户仍可收起看预留组）；
+   *  堆叠态维持分页承载（输入页组第 2 页），默认值不变。 */
+  const [coreOpen, setCoreOpen] = useState(isWorkbench);
+  /** 深矮档（H<660，hooks useVeryShortViewport）：双栏右列反向卡让位入输出 F4 槽
+   *  第三态（P16 冲突裁决：右列 522/518px 装不下输出槽 402 + 反向卡 170 + gap 12，
+   *  零滚动红线 4 优先于 §1-1-3「右列骨架不变」偏好；1536×758 / 1600×767 及以上
+   *  反向卡仍在右列——骨架在这些档零改动）。 */
+  const isVeryShort = useVeryShortViewport();
 
   /** 响应式档位（docs/p3-spec.md §6.8 D9）：紧凑档 <640 进度环 56px（保留） */
   const isCompact = useIsCompactViewport();
   /** 矮视口档（高度 <850，hooks useShortViewport）。P10fix 勘误（§1.1 连带登记）：
-   *  注释原文「双栏 1200×800 档环 56」随「双栏 ∧ 矮档」空集化（WORKBENCH_MEDIA_QUERY
-   *  增高度维）退役——本判定现服务于叶树/单列形态：S1 环档阶梯 72/56/48（§7-S1
-   *  档位扩展登记；56=紧凑档、48=深矮档新档，D9 家族档位压缩延续），龙卷风图 180 档
-   *  与反向卡矮档 170 继续生效。hero 行单列 52 / 中栏 60 由环 48 与既有 display/num
-   *  字号档自然给出（p10fix-spec §2.3/§2.4 预算）。 */
+   *  注释原文「双栏 1200×800 档环 56」中 190/56 陈旧值勘误见 hooks.ts；
+   *  P16 §1-1-1 后「双栏 ∧ 矮档」不再空集（1536×758 / 1366×635 等在册双栏档落本
+   *  判定）——S1 环档阶梯 72/56/48、龙卷风图 180 档、反向卡矮档 170、消费构成注行
+   *  矮档收纳（P16 §1.4 输入列预算）继续生效。 */
   const isShort = useShortViewport();
   /** P10fix §2.5-3：S1 环档阶梯（72 默认 / 56 紧凑 / 48 深矮档）；图形宿主（空态刻度尺）同档 */
   const gaugeSize = isShort ? 48 : isCompact ? 56 : 72;
@@ -667,10 +730,22 @@ export default function BasicCalculator() {
   const semanticFall = themeTokens.fall;
 
   /** 临界值大数字：防抖结果经数值渐近滚动呈现（hook 内部处理首值落值与减弱动效降级）。
-   *  S18 可见性闸：宿主根元素经 IntersectionObserver 监听——hidden/视口外暂停 rAF（§6 红线 2）。
-   *  P10 §6-S18 迁移落点：宿主 ref 随叶A 卡容器重挂（原根 ref 同位保留） */
-  const rootRef = useRef<HTMLElement>(null);
-  const animatedCritical = useAnimatedNumber(data?.criticalValue ?? 0, undefined, rootRef);
+   *  P16 §1-1-4：hero 宿主 = 输出卡容器，在任何形态、任何切换下不卸载（堆叠档输出带
+   *  恒挂顶部、双栏右列恒驻）——S1/S2/S6/S16 宿主链随卡常驻。
+   *  P16 §1.2 条 1-6：宿主绑定改回调 ref——元素实例变化经 hostEpoch 驱动 observer
+   *  换绑（hooks.ts useAnimatedNumber）；条 1-7 可见性闸语义反转（不可见即落值，
+   *  裁决 p16-spec §8-C2——原 p6-spec §6 红线 2「不可见暂停 rAF」随本反转退役，
+   *  p6-spec 登记处补注记义务随实现轮登记）。原 P10「原根 ref 同位保留」注记
+   *  与文件头 S18「重挂，语义保留」措辞一并勘误退役：重挂链路已由恒挂载 + 换绑
+   *  双保险替代，注释声称的「重挂后语义保持」在旧实现下不成立（p16-audit §0 根因链）。 */
+  const rootRef = useRef<HTMLElement | null>(null);
+  const [hostEpoch, setHostEpoch] = useState(0);
+  const bindHost = useCallback((el: HTMLElement | null) => {
+    if (rootRef.current === el) return;
+    rootRef.current = el;
+    setHostEpoch((e) => e + 1);
+  }, []);
+  const animatedCritical = useAnimatedNumber(data?.criticalValue ?? 0, undefined, rootRef, hostEpoch);
   /** 系统「减弱动态效果」偏好：命中时龙卷风图入场动画停用（C1 ⑨，与既有折线图同口径） */
   const reducedMotion = usePrefersReducedMotion();
 
@@ -724,14 +799,18 @@ export default function BasicCalculator() {
   const gaugePctText = formatNumber(gaugePct, 1);
 
   /** ③ 欲望敏感性（docs/p1-spec.md §5）：槽化后防抖逐档复算随「敏感性」态激活；
-   *  槽内容未激活时零计算（保持既有折叠态零开销口径） */
+   *  槽内容未激活时零计算（保持既有折叠态零开销口径）。P16：激活判据随形态分叉——
+   *  双栏 = F4 槽态 outSlot；堆叠 = 页级槽页态 pageSlot。
+   *  P16 三方验收 R2：明细态同步激活——明细卡并带敏感性数值兜底行（§7-2 密度收口，
+   *  见 breakdown 槽页注记），六档复算与敏感性页同一防抖口径、同一结果缓存。 */
+  const sensActive = isWorkbench ? outSlot === "sens" || outSlot === "breakdown" : pageSlot === "sens" || pageSlot === "breakdown";
   const [sensState, setSensState] = useState<{ loading: boolean; rows: SensitivityRow[] }>({
     loading: false,
     rows: [],
   });
 
   useEffect(() => {
-    if (outSlot !== "sens" || localInvalid) return;
+    if (!sensActive || localInvalid) return;
     if (sensState.rows.length > 0) {
       // 已有行时仍需随 baseline 重算——走下方 timer；此处不短路
     }
@@ -753,7 +832,7 @@ export default function BasicCalculator() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [outSlot, baseline, localInvalid]);
+  }, [sensActive, baseline, localInvalid]);
 
   /** 敏感性说明行变动值：月开销 × 10% × 乘数（乘数取核心回显值，未就绪时退回本地预览） */
   const sensDelta = money(baseline.monthlyExpense * 0.1 * (data ? data.multiplier : multiplierPreview));
@@ -792,9 +871,11 @@ export default function BasicCalculator() {
   const sensUnavailable =
     localInvalid || (sensState.rows.length > 0 && sensState.rows.every((r) => r.critical === null));
 
-  /** ⑦ 欲望敏感性数据（槽内复算结果） */
+  /** ⑦ 欲望敏感性数据（槽内复算结果）。P16 §4-1：明细表改自绘栅格（stacked 驱动
+   *  堆叠态分页）；§5-移：fisherNote 渲染点随本轮出核心页（principles E1 承载） */
   const breakdownTable = data ? (
     <BreakdownTable
+      stacked={!isWorkbench}
       expense={money(baseline.monthlyExpense)}
       multiplier={formatMultiplier(data.multiplier)}
       exactMultiplier={formatMultiplier(data.multiplierExact)}
@@ -840,81 +921,151 @@ export default function BasicCalculator() {
   );
 
   /** —— 共用块：消费构成 Tag 行（预设生效时渲染；槽态紧凑 = 口径注下沉 FieldTip，
-   *  桌面全量 = 注文可见——P5 反冗长 caption 口径与信息路径两全） —— */
+   *  桌面全量 = 注文可见——P5 反冗长 caption 口径与信息路径两全）。
+   *  P16 §1.4：矮档（H<850）双栏/堆叠输入区预算收敛——注行随矮档收纳（isShort 门），
+   *  口径注 FieldTip 路径恒在，信息零丢失。 —— */
   const presetTagsRow = activeProfile ? (
     <div className="wf-preset-tags">
-      <Text>
-        {t("presets.tagTitle", {
-          total: money(activeProfile.baseline.monthlyExpense),
-        })}
-      </Text>
+      <div className="wf-field-label">
+        <Text>
+          {t("presets.tagTitle", {
+            total: money(activeProfile.baseline.monthlyExpense),
+          })}
+        </Text>
+        {/* P10 槽态：两条口径注（画像 note + presets.note）下沉 FieldTip（<1200）；桌面保留注行。
+            P16 §4-3：FieldTip 随标题行承载（不与构成 chip 同基线同行——chip 行分行纪律） */}
+        {isWorkbench ? null : <FieldTip text={`${activeProfile.note}；${t("presets.note")}`} />}
+      </div>
       <div>
         {PRESET_BREAKDOWN_ORDER.map(({ key, i18nKey }) => (
           <Tag key={key}>
             {t(i18nKey)} {money(activeProfile.breakdown[key])}
           </Tag>
         ))}
-        {/* P10 槽态：两条口径注（画像 note + presets.note）下沉 FieldTip（<1200）；桌面保留注行 */}
-        {isWorkbench ? null : <FieldTip text={`${activeProfile.note}；${t("presets.note")}`} />}
       </div>
       {isWorkbench ? (
-        <Text type="secondary" className="wf-preset-note">
+        /* P16 三方验收 R1（高）：工作台注行转视觉隐藏——activeProfile.note（数据层文案）
+           在左卡内折 ~10 行（216px 实测），预设应用态（判定⑩气泡载体）把核心参数槽
+           挤至 121 而内容 265 静默裁切（1920×947 en radio:3-6 全灭实测登记；首轮条件
+           !isShort 漏 1536×854——H≥850 不落矮档、注行 216px 同样挤槽，全矩阵复测
+           en dark/light 5 态在案）——读屏可达零丢失（<1200 宿主既有 FieldTip 下沉
+           同语义），判定⑧⑨ sr 载体豁免在册 */
+        <Text type="secondary" className="wf-preset-note wf-sr-only">
           {activeProfile.note}；{t("presets.note")}
         </Text>
       ) : null}
     </div>
   ) : null;
 
-  /** —— 共用块：核心参数（回报率与通胀）+ 实时区（桌面内联展开 / 叶B 经 F9 折叠头占 F8 槽） —— */
-  const coreParamsBlock = (
-    <>
-      <div className="wf-slot-fields">
-        <PercentField
-          xs={12}
-          md={12}
-          label={t("basic.nominalReturn")}
-          tooltip={t("basic.nominalReturnTooltip")}
-          value={baseline.nominalReturnPct}
-          onChange={(v) => setBaseline({ nominalReturnPct: v })}
-          suffix="%"
-        />
-        <PercentField
-          xs={12}
-          md={12}
-          label={t("basic.inflation")}
-          tooltip={t("basic.inflationTooltip")}
-          value={baseline.inflationPct}
-          onChange={(v) => setBaseline({ inflationPct: v })}
-          suffix="%"
-        />
+  /** —— 共用块：首屏三参数字段（P16 §1-1-5：每月开销 / 已有资产 / 名义回报率，
+   *  两列栅格 + 名义回报率独占一行——标签 §5 去术语改写后较长，独占行防两列挤压） —— */
+  const expenseField = (
+    <AmountField
+      xs={12}
+      md={12}
+      key={"me-" + resetKey}
+      label={t("basic.monthlyExpense")}
+      tooltip={t("basic.monthlyExpenseTooltip")}
+      highlighted={anatomyActive === "X"}
+      value={baseline.monthlyExpense}
+      onChange={(v) => setBaseline({ monthlyExpense: v })}
+      prefix={symbol}
+      suffix={displayCode === "CNY" ? t("units.yuanPerMonth") : undefined}
+      convertRate={rate}
+    />
+  );
+  const assetsField = (
+    <AmountField
+      xs={12}
+      md={12}
+      label={t("progress.assetsLabel")}
+      tooltip={t("progress.assetsTooltip")}
+      value={progressInputs.currentAssets}
+      onChange={(v) => setProgressInputs({ currentAssets: v })}
+      prefix={symbol}
+      suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
+      convertRate={rate}
+    />
+  );
+  const nominalField = (
+    <PercentField
+      xs={24}
+      md={24}
+      /* P16 §2.2 紧矮档与双栏左列 400px 整行跨度（防 en 标签折行）；非紧堆叠（1093×508
+         每列 510px）放回两列与 inflationField 同行，收口首屏空白（§7-2 R1） */
+      className={isCompact || isWorkbench ? "wf-col-full" : undefined}
+      label={t("basic.nominalReturn")}
+      tooltip={t("basic.nominalReturnTooltip")}
+      value={baseline.nominalReturnPct}
+      onChange={(v) => setBaseline({ nominalReturnPct: v })}
+      suffix="%"
+    />
+  );
+  /** P16 §8-C7：高视口双栏（H≥860，槽 462/423）默认态同时展示核心参数 + 预留组；
+   *  预设展开（含 tagsRow）或育儿开启（新增两输入行）超 380/341 槽高时自动切回互斥。 */
+  const leftShowBoth = isWorkbench && !isShort && !planChildren && !activeProfile;
+  /** 育儿开关列（span 全行；折叠态归因行随 childFields 同栅格承载） */
+  const childrenSwitchCol = (
+    <Col className="wf-field" xs={24} md={24}>
+      <div className="wf-field-label">
+        <Text>{t("basic.planChildren")}</Text>
+        {/* 提示文案下沉 FieldTip（槽态紧凑；键盘可达，A5 先例） */}
+        <FieldTip text={t("basic.planChildrenHint")} />
       </div>
-      <div className="wf-realtime">
-        <Text>
-          {t("basic.realReturn")}
-          {/* T10 = S10 方向冗余编码：▲/▼ 字形独立于颜色通道（WCAG 1.4.1），
-              字形走 caption 档字号，语义色仍由涨跌令牌承载 */}
-          <Text bold style={{ color: realReturnPct > 0 ? semanticRise : semanticFall }}>
-            <span style={{ fontSize: "var(--wf-text-caption)" }}>{realReturnPct > 0 ? "▲" : "▼"}</span>{" "}
-            {formatPercent(realReturnPct)}
-          </Text>
+      {/* 点击区扩展包装：本体视觉尺寸不变，命中区扩至触控目标档；
+          A3：开关补可访问名称（复用标签文案） */}
+      <span className="wf-touch-target">
+        <Switch
+          className="wf-pressable"
+          checked={planChildren}
+          aria-label={t("basic.planChildren")}
+          onChange={(checked) => {
+            setBaseline({ childCount: checked ? 1 : 0 });
+            if (checked && leftShowBoth) setCoreOpen(false);
+          }}
+        />
+      </span>
+    </Col>
+  );
+
+  /** —— 共用块：通胀与实时区（P16：名义回报率出组入首屏，通胀率 + 实时区 = 折叠组
+   *  内容——双栏占 F9 折叠头对应槽、堆叠占输入页组第 1 页） —— */
+  const inflationField = (
+    <PercentField
+      xs={24}
+      md={24}
+      label={t("basic.inflation")}
+      tooltip={t("basic.inflationTooltip")}
+      value={baseline.inflationPct}
+      onChange={(v) => setBaseline({ inflationPct: v })}
+      suffix="%"
+    />
+  );
+  const realtimeBlock = (
+    <div className="wf-realtime">
+      <Text>
+        {t("basic.realReturn")}
+        {/* T10 = S10 方向冗余编码：▲/▼ 字形独立于颜色通道（WCAG 1.4.1），
+            字形走 caption 档字号，语义色仍由涨跌令牌承载 */}
+        <Text bold style={{ color: realReturnPct > 0 ? semanticRise : semanticFall }}>
+          <span style={{ fontSize: "var(--wf-text-caption)" }}>{realReturnPct > 0 ? "▲" : "▼"}</span>{" "}
+          {formatPercent(realReturnPct)}
         </Text>
-        <Text>
-          {t("basic.multiplierLine")}
-          <Text bold className="wf-num">{realReturnPct > 0 ? formatMultiplier(multiplierPreview) : "—"}</Text>
-        </Text>
-        {/* 第 2 轮验收 F-03（freedom F9 展开态 375×667 dy=33）：口径来源注紧档转 sr-only
-            （读屏可达、零布局高度——ReverseCard 口径注同款先例；L3 前置行已有同源简化
-            公式行，视觉路径零丢失。桌面 ≥768 原样） */}
-        <Text type="secondary" className={isCompact ? "wf-panel-note wf-sr-only" : undefined}>
-          {t("basic.ruleOrigin", {
-            nominal: formatPercent(BASELINE_DEFAULTS.nominalReturnPct, 1),
-            inflation: formatPercent(BASELINE_DEFAULTS.inflationPct, 1),
-            real: formatPercent(RULE_REAL_PCT, 1),
-            multiplier: formatMultiplier(RULE_MULTIPLIER),
-          })}
-        </Text>
-      </div>
-    </>
+      </Text>
+      <Text>
+        {t("basic.multiplierLine")}
+        <Text bold className="wf-num">{realReturnPct > 0 ? formatMultiplier(multiplierPreview) : "—"}</Text>
+      </Text>
+      {/* 第 2 轮验收 F-03（freedom F9 展开态 375×667 dy=33）：口径来源注紧档转 sr-only
+          （读屏可达、零布局高度——ReverseCard 口径注同款先例；L3 前置行已有同源简化
+          公式行，视觉路径零丢失。桌面 ≥768 原样） */}
+      <Text type="secondary" className={isCompact || isVeryShort ? "wf-panel-note wf-sr-only" : undefined}>
+        {t("basic.ruleOrigin", {
+          nominal: formatPercent(BASELINE_DEFAULTS.nominalReturnPct, 1),
+          inflation: formatPercent(BASELINE_DEFAULTS.inflationPct, 1),
+        })}
+      </Text>
+    </div>
   );
 
   /** —— 共用块：子女预留字段组（§3.4：childCount=0 谓词折叠态，预设归因 + 显式启用） —— */
@@ -957,112 +1108,64 @@ export default function BasicCalculator() {
       <Button
         type="text"
         size="mini"
-        className="wf-pressable"
+        /* P16 三方验收 R1（低）：深色主题文字钮提亮（global.css .wf-dark-text-btn
+           块——深灰卡底 5.2:1，F3 深色 SegBar 选中档 #a6c0e4 同族令牌） */
+        className="wf-pressable wf-dark-text-btn"
         aria-label={
           activePresetId !== "custom" ? t("presets.childFoldedPreset") : t("presets.childFolded")
         }
-        onClick={() => setBaseline({ childCount: 1 })}
+        onClick={() => {
+          setBaseline({ childCount: 1 });
+          if (leftShowBoth) setCoreOpen(false);
+        }}
       >
         {t("presets.childEnable")}
       </Button>
     </div>
   );
 
-  /** —— 共用块：欲望三字段 + 育儿开关（F7 步骤①；桌面同栅格） —— */
-  const desireFields = (
-    <>
-      <AmountField
-        xs={12}
-        md={12}
-        key={"me-" + resetKey}
-        label={t("basic.monthlyExpense")}
-        tooltip={t("basic.monthlyExpenseTooltip")}
-        highlighted={anatomyActive === "X"}
-        value={baseline.monthlyExpense}
-        onChange={(v) => setBaseline({ monthlyExpense: v })}
-        prefix={symbol}
-        suffix={displayCode === "CNY" ? t("units.yuanPerMonth") : undefined}
-        convertRate={rate}
-      />
-      <Col className="wf-field" xs={12} md={12}>
-        <div className="wf-field-label">
-          <Text>{t("basic.planChildren")}</Text>
-          {/* 提示文案下沉 FieldTip（槽态紧凑；键盘可达，A5 先例） */}
-          <FieldTip text={t("basic.planChildrenHint")} />
-        </div>
-        {/* 点击区扩展包装：本体视觉尺寸不变，命中区扩至触控目标档；
-            A3：开关补可访问名称（复用标签文案） */}
-        <span className="wf-touch-target">
-          <Switch
-            className="wf-pressable"
-            checked={planChildren}
-            aria-label={t("basic.planChildren")}
-            onChange={(checked) => setBaseline({ childCount: checked ? 1 : 0 })}
-          />
-        </span>
-      </Col>
-      {childFields}
-    </>
+  /** —— 共用块：预留组字段（P16：健康 / 重大投入两列；原 F7 步骤①②栅格拆解为
+   *  首屏三参数 + 预留组两处。≤480 紧档 hint 下沉 FieldTip 既有口径保留） —— */
+  const healthField = (
+    <AmountField
+      xs={12}
+      md={12}
+      key={"hr-" + resetKey}
+      label={t("basic.healthReserve")}
+      tooltip={t("basic.healthReserveTooltip")}
+      highlighted={anatomyActive === "H"}
+      value={baseline.healthReserve}
+      onChange={(v) => setBaseline({ healthReserve: v })}
+      prefix={symbol}
+      suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
+      convertRate={rate}
+    />
   );
-
-  /** —— 共用块：假设与资产字段（F7 步骤②）。≤480 紧档：两行 hint 下沉 FieldTip
-   *  （槽 260 内字段行高 74；信息路径零丢失——P5 出处/提示 tooltip 判据） —— */
-  const assumptionFields = (
-    <>
-      <AmountField
-        xs={12}
-        md={12}
-        key={"hr-" + resetKey}
-        label={t("basic.healthReserve")}
-        tooltip={t("basic.healthReserveTooltip")}
-        highlighted={anatomyActive === "H"}
-        value={baseline.healthReserve}
-        onChange={(v) => setBaseline({ healthReserve: v })}
-        prefix={symbol}
-        suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
-        convertRate={rate}
-      />
-      <AmountField
-        xs={12}
-        md={12}
-        key={"mi-" + resetKey}
-        label={
-          isCompact ? (
-            <span>
-              {t("basic.majorInvestment")}
-              <FieldTip text={t("basic.majorInvestmentHint")} />
-            </span>
-          ) : (
-            t("basic.majorInvestment")
-          )
-        }
-        tooltip={t("basic.majorInvestmentTooltip")}
-        highlighted={anatomyActive === "M"}
-        value={baseline.majorInvestment}
-        onChange={(v) => setBaseline({ majorInvestment: v })}
-        prefix={symbol}
-        suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
-        hint={isCompact ? undefined : t("basic.majorInvestmentHint")}
-        convertRate={rate}
-      />
-      {/* ② 自由刻度：选填已有资产（默认 0 = 未填写 → 进度环隐藏，docs/p0-spec.md §3.2） */}
-      <AmountField
-        xs={12}
-        md={12}
-        label={t("progress.assetsLabel")}
-        tooltip={t("progress.assetsTooltip")}
-        value={progressInputs.currentAssets}
-        onChange={(v) => setProgressInputs({ currentAssets: v })}
-        prefix={symbol}
-        suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
-        convertRate={rate}
-      />
-    </>
+  const majorHintInTip = isCompact || (isWorkbench && !isShort);
+  const majorField = (
+    <AmountField
+      xs={12}
+      md={12}
+      key={"mi-" + resetKey}
+      label={t("basic.majorInvestment")}
+      tooltip={
+        majorHintInTip
+          ? `${t("basic.majorInvestmentTooltip")} ${t("basic.majorInvestmentHint")}`
+          : t("basic.majorInvestmentTooltip")
+      }
+      highlighted={anatomyActive === "M"}
+      value={baseline.majorInvestment}
+      onChange={(v) => setBaseline({ majorInvestment: v })}
+      prefix={symbol}
+      suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
+      hint={majorHintInTip ? undefined : t("basic.majorInvestmentHint")}
+      convertRate={rate}
+    />
   );
 
   /** —— 叶A：输出卡（F1 hero / F2 关键读数两行 / F3 槽条 / F4 等高槽） —— */
   const outputCard = (
-    <section ref={rootRef} aria-label={t("basic.outputTitle")}>
+    <section ref={bindHost} aria-label={t("basic.outputTitle")}>
       <div>
         <Card
           className={
@@ -1183,62 +1286,122 @@ export default function BasicCalculator() {
                   </Text>
                 </div>
               </div>
-              {/* F3 槽切换条：明细 ⇄ 敏感性（复用既有键，零新键；Radio 语义 = §10 红线 4） */}
-              <SegBar
-                name="wf-f3-outslot"
-                ariaLabel={t("basic.breakdownTitle")}
-                value={outSlot}
-                onChange={(v: string) => setOutSlot(v as "breakdown" | "sens")}
-                options={[
-                  { value: "breakdown", label: t("basic.breakdownTitle") },
-                  { value: "sens", label: t("sensitivity.title") },
-                ]}
-              />
-              {/* F4 等高槽（284）：明细 ⇄ 敏感性 等高互换；敏感性态内两页（图 / S25 兜底行）。
-                  P10fix §2.5-4：进度说明行并入槽内首行 caption（原独立行退役，省 22px） */}
-              <SlotBox height={F4_SLOT_HEIGHT}>
-                {gaugeVisible ? null : (
-                  <div className="wf-progress-caption">
-                    <Text type="secondary">
-                      {progressInputs.currentAssets === 0 && data !== null ? t("progress.emptyHint") : ""}
-                      {!isWorkbench ? ` · ${t("basic.liveUpdate")}` : ""}
-                    </Text>
-                  </div>
-                )}
-                {outSlot === "breakdown" ? (
-                  <div className={breakdownFlashOn ? "wf-output-breakdown wf-flash-single" : "wf-output-breakdown"}>
-                    {breakdownTable}
-                    {/* 骨架修复轮：紧凑档口径注沉降 FieldTip（P5 反冗长口径，全文零丢失） */}
-                    {isCompact ? (
-                      <span className="wf-panel-note" style={{ display: "inline-flex", alignItems: "center" }}>
-                        <FieldTip text={t("basic.fisherNote")} />
-                      </span>
-                    ) : (
-                      <Text type="secondary" className="wf-panel-note">
-                        {t("basic.fisherNote")}
-                      </Text>
+              {/* P16 §1-1-2 槽条/槽分叉：双栏 = F3 槽条（明细 ⇄ 敏感性 ⇄ 反向卡·仅深矮档）
+                  + F4 等高槽；堆叠 = hero 带入口行（基础参数 ⇄ 构成明细 ⇄ 敏感性），
+                  槽内容经 pageSlot 渲染于输出带之下的页级槽（输入区互斥让位）。
+                  进度说明行：双栏保持槽内首行 caption；堆叠并入 hero 带（读数两行与
+                  入口行之间——§1.4 hero 带预算行）。 */}
+              {isWorkbench ? (
+                <>
+                  <SegBar
+                    name="wf-f3-outslot"
+                    ariaLabel={t("basic.breakdownTitle")}
+                    value={outSlot}
+                    onChange={(v: string) => setOutSlot(v as "breakdown" | "sens")}
+                    options={[
+                      { value: "breakdown", label: t("basic.breakdownTitle") },
+                      { value: "sens", label: t("sensitivity.title") },
+                      // P16 深矮档双栏：反向卡让位入 F4 槽第三态（右列装不下，见 isVeryShort 注）
+                      ...(isVeryShort
+                        ? [{ value: "reverse", label: t("advanced.reverseTitle") }]
+                        : []),
+                    ]}
+                  />
+                  <SlotBox height={F4_SLOT_HEIGHT}>
+                    {gaugeVisible ? null : (
+                      <div className="wf-progress-caption">
+                        <Text type="secondary">
+                          {progressInputs.currentAssets === 0 && data !== null ? t("progress.emptyHint") : ""}
+                        </Text>
+                      </div>
                     )}
-                  </div>
-                ) : (
-                  <>
-                    <SensitivitySlotContent
-                      page={sensPage}
-                      compact={isCompact}
-                      short={isShort}
-                      loading={sensState.loading}
-                      rows={sensState.rows}
-                      unavailable={sensUnavailable}
-                      delta={sensDelta}
-                      money={money}
-                      convert={convert}
-                      baseline={data ? data.criticalValue : null}
-                      tokens={themeTokens}
-                      reducedMotion={reducedMotion}
-                    />
-                    <SlotPager label={t("sensitivity.title")} total={2} page={sensPage} onPage={setSensPage} />
-                  </>
-                )}
-              </SlotBox>
+                    {outSlot === "breakdown" ? (
+                      <>
+                        <div className={breakdownFlashOn ? "wf-output-breakdown wf-flash-single" : "wf-output-breakdown"}>
+                          {breakdownTable}
+                        </div>
+                        {/* P16 主会话裁决 2026-12-02（§8-C7）：双栏明细态凡槽高实测可容龙卷风图
+                            （!isShort 槽 355–454 / isVeryShort 反向卡让位后槽 324–328）默认直显
+                            龙卷风图，不再被 F3 入口行遮蔽；中矮档（1536×758 槽 255 / 1600×767
+                            槽 264）装不下明细+图，保持明细 + 敏感性数值兜底行（右卡空白 38.3%） */}
+                        {sensState.rows.length > 0 ? (
+                          <div className="wf-breakdown-sens">
+                            <Divider className="wf-group-line" orientation="left">
+                              {t("sensitivity.title")}
+                            </Divider>
+                            {!isShort || isVeryShort ? (
+                              <SensitivitySlotContent
+                                page={0}
+                                compact={isCompact}
+                                short={isShort}
+                                deep={isVeryShort}
+                                chartHeight={isVeryShort ? 150 : 185}
+                                loading={sensState.loading}
+                                rows={sensState.rows}
+                                unavailable={sensUnavailable}
+                                delta={sensDelta}
+                                money={money}
+                                convert={convert}
+                                baseline={data ? data.criticalValue : null}
+                                tokens={themeTokens}
+                                reducedMotion={reducedMotion}
+                              />
+                            ) : (
+                              <SensitivityRowsGrid rows={sensState.rows} money={money} />
+                            )}
+                          </div>
+                        ) : null}
+                      </>
+                    ) : outSlot === "sens" ? (
+                      <>
+                        <SensitivitySlotContent
+                          page={sensPage}
+                          compact={isCompact}
+                          short={isShort}
+                          deep={isVeryShort}
+                          loading={sensState.loading}
+                          rows={sensState.rows}
+                          unavailable={sensUnavailable}
+                          delta={sensDelta}
+                          money={money}
+                          convert={convert}
+                          baseline={data ? data.criticalValue : null}
+                          tokens={themeTokens}
+                          reducedMotion={reducedMotion}
+                        />
+                        <SlotPager label={t("sensitivity.title")} total={isVeryShort ? 3 : 2} page={sensPage} onPage={setSensPage} />
+                      </>
+                    ) : (
+                      <ReverseCard />
+                    )}
+                  </SlotBox>
+                </>
+              ) : (
+                <>
+                  {gaugeVisible ? null : (
+                    <div className="wf-progress-caption">
+                      <Text type="secondary">
+                        {progressInputs.currentAssets === 0 && data !== null ? t("progress.emptyHint") : ""}
+                        {` · ${t("basic.liveUpdate")}`}
+                      </Text>
+                    </div>
+                  )}
+                  {/* P16 堆叠入口行（复用既有键零新键；Radio 语义 = §10 红线 4）：
+                      基础参数（默认）/ 构成明细 / 月开销敏感性——后两者进入页级槽态，
+                      输入区让位卸载；再点「基础参数」回默认态（状态 store 零丢失） */}
+                  <SegBar
+                    name="wf-f3-outslot"
+                    ariaLabel={t("basic.inputTitle")}
+                    value={pageSlot}
+                    onChange={(v: string) => setPageSlot(v as "input" | "breakdown" | "sens")}
+                    options={[
+                      { value: "input", label: t("basic.inputTitle") },
+                      { value: "breakdown", label: t("basic.breakdownTitle") },
+                      { value: "sens", label: t("sensitivity.title") },
+                    ]}
+                  />
+                </>
+              )}
             </>
           )}
           {!localInvalid && serviceError ? (
@@ -1262,48 +1425,202 @@ export default function BasicCalculator() {
   /** —— 共用块：场景分享行（④；dock 单实例另行承载） —— */
   const copyLabel = copied ? `${t("share.copiedShort")} ✓` : t("share.copy");
 
-  /** —— 叶B：输入卡（F6 预设行入 F8 槽首行——≤480 紧档登记：独立 F6 行使叶B 超页框
-   *  23px（实测 750>565），移入槽内信息路径零丢失 / F7 槽条 / F8 等高槽 / F9 折叠头 +
-   *  公式解构行 / C3 dock） —— */
-  const inputCardTree = (
-    <Card
-      className="wf-input-card"
-      aria-label={t("basic.inputTitle")}
-    >
-      {/* F7 槽切换条：欲望 / 假设与资产 / 反向估算（复用 basic.stepDesire / stepAssumption /
-          advanced.reverseTitle，零新键） */}
-      <SegBar
-        name="wf-f7-inslot"
-        ariaLabel={t("basic.inputTitle")}
-        value={coreOpen ? "" : inSlot}
-        onChange={(v: string) => {
-          setInSlot(v as "step1" | "step2" | "reverse");
-          setCoreOpen(false);
-        }}
-        options={[
-          { value: "step1", label: t("basic.stepDesire") },
-          { value: "step2", label: t("basic.stepAssumption") },
-          { value: "reverse", label: t("advanced.reverseTitle") },
-        ]}
-      />
-      {/* F8 等高槽（≤480 紧档 260）：步骤内容（首行 F6 预设画像）⇄ 反向卡（双态）⇄ 核心参数展开 */}
-      <SlotBox height={F8_SLOT_HEIGHT}>
-        {coreOpen ? (
-          coreParamsBlock
-        ) : inSlot === "step1" ? (
-          <FieldRow className="wf-slot-row">{presetBar}{desireFields}{presetTagsRow ? <Col xs={24} md={24}>{presetTagsRow}</Col> : null}</FieldRow>
-        ) : inSlot === "step2" ? (
-          <FieldRow className="wf-slot-row">{assumptionFields}</FieldRow>
-        ) : (
+  /** —— P16 §1-1-2 输入页组（堆叠档 SlotPager 五页等高互换；每页内容按最紧档
+   *  320×568 槽 245−分页器 44 ≈ 200 预算编排）：
+   *  页 0 首屏参数（§1-1-5 三参数）；
+   *  页 1 通胀与实时区（F9 折叠组内容同源）；
+   *  页 2 预留组（育儿开关 + 子女字段/折叠归因 + 健康 + 重大投入）；
+   *  页 3 反向卡（F8 第三态等高互换既有机制）；
+   *  页 4（深矮档 5-6 页）：解构行 / 分享行 / 预设行——预设行与注行统一收末页
+   *  （第 1 轮门禁实测回写：375×667 槽 215 装不下预设 44 + 注行 78 + 字段 174，
+   *  230/316>215；判定⑩触发载体仍全档可达——zero-scroll-check ⑩ 步经输入分页器
+   *  翻页取载）。
+   *  原 F7 槽切换条/F8 槽/F9 折叠头随堆叠化退役（F9 语义由双栏保留，见下）。 —— */
+  const stackedShareAndPresets = (
+    <>
+      {presetBar}
+      {presetTagsRow}
+      {/* ④ 场景分享：把全部业务输入编码进 URL hash（界面偏好不携带，docs/p1-spec.md §6）。
+          说明长句沉降 FieldTip（P5 口径）；copyLabel 已复制轻确认（T5）随钮承载。
+          堆叠档分享入口由本行承载（原 F0 复合行随双叶退役，P16 §1-1-2）。 */}
+      <div className="wf-share-row">
+        <Button size="small" className="wf-pressable" onClick={handleCopyShare}>
+          {copyLabel}
+        </Button>
+        <FieldTip text={t("share.copyTooltip")} />
+      </div>
+    </>
+  );
+  const stackedInputPages: ReactElement[] = !isCompact
+    ? [
+        /* P16 主会话裁决 2026-12-02（§7-2 R1 分页律）：宽堆叠档（1093×508，槽 203）
+           合并 p0+p1（四核心参数两行 + 实时预览 ≈165px ≤ 203）与 p4+p5（解构+预设+
+           分享 ≈104px ≤ 203）——6→4 最小页数，首屏空白 45.6% 收口，无不足 1/3 小尾页 */
+        <Fragment key="p0">
+          <FieldRow className="wf-slot-row">
+            {expenseField}
+            {assetsField}
+            {nominalField}
+            {inflationField}
+          </FieldRow>
+          {realtimeBlock}
+        </Fragment>,
+        <Fragment key="p1">
+          <FieldRow className="wf-slot-row">
+            {childrenSwitchCol}
+            {childFields}
+            {healthField}
+            {majorField}
+          </FieldRow>
+        </Fragment>,
+        <Fragment key="p2">
           <ReverseCard />
+        </Fragment>,
+        <Fragment key="p3">
+          {anatomyRow}
+          {stackedShareAndPresets}
+        </Fragment>,
+      ]
+    : [
+        <Fragment key="p0">
+          <FieldRow className="wf-slot-row">
+            {expenseField}
+            {assetsField}
+            {nominalField}
+          </FieldRow>
+        </Fragment>,
+        <Fragment key="p1">
+          {/* P16 三方验收 R1（高）：Col-24 直挂 .wf-slot-body（flex column）时 arco 栅格
+              flex:0 0 100% 被主轴解析为整槽高——realtimeBlock 被百分之百挤出槽外遭
+              overflow:hidden 静默硬切（全 5 档实测登记）——包 FieldRow 使 Col-24 回归
+              行内 100% 宽、自然高 */}
+          <FieldRow>{inflationField}</FieldRow>
+          {realtimeBlock}
+        </Fragment>,
+        <Fragment key="p2">
+          <FieldRow className="wf-slot-row">
+            {childrenSwitchCol}
+            {childFields}
+            {healthField}
+            {majorField}
+          </FieldRow>
+        </Fragment>,
+        <Fragment key="p3">
+          <ReverseCard />
+        </Fragment>,
+        ...(isVeryShort || i18n.language.startsWith("en")
+          ? [
+              // P16 §2.2-3 紧档拆页（320 档及 375 en 槽 169 装不下解构+预设+分享 204px）
+              <Fragment key="p4">{anatomyRow}</Fragment>,
+              <Fragment key="p5">{stackedShareAndPresets}</Fragment>,
+            ]
+          : [
+              <Fragment key="p4">
+                {anatomyRow}
+                {stackedShareAndPresets}
+              </Fragment>,
+            ]),
+      ];
+
+  /** 堆叠档内容区：输入页组 ⇄ 明细页级槽 ⇄ 敏感性页级槽（pageSlot 互斥让位） */
+  const stackedBody =
+    pageSlot === "input" ? (
+      <Card className="wf-input-card" aria-label={t("basic.inputTitle")}>
+        <SlotBox height={0}>
+          {stackedInputPages[Math.min(inPage, stackedInputPages.length - 1)]}
+        </SlotBox>
+        <SlotPager label={t("basic.inputTitle")} total={stackedInputPages.length} page={Math.min(inPage, stackedInputPages.length - 1)} onPage={setInPage} />
+      </Card>
+    ) : pageSlot === "breakdown" ? (
+      /* P16 三方验收 R2（高 §7-2）：堆叠态明细卡 = 明细表（≤6 行一页全显）+ 敏感性数值
+         兜底行（S25 六档两列）——两者同为「头条的构成」，并页使明细卡内容带由 52px 升至
+         ≈130px；龙卷风图仍由「月开销敏感性」页承载，敏感性行只读（无重复交互） */
+      <Card className="wf-input-card" aria-label={t("basic.breakdownTitle")}>
+        <SlotBox height={0}>
+          <div className={breakdownFlashOn ? "wf-output-breakdown wf-flash-single" : "wf-output-breakdown"}>
+            {breakdownTable}
+          </div>
+          {!isWorkbench && sensState.rows.length > 0 ? (
+            <div className="wf-breakdown-sens">
+              <Divider className="wf-group-line" orientation="left">
+                {t("sensitivity.title")}
+              </Divider>
+              <SensitivityRowsGrid rows={sensState.rows} money={money} />
+            </div>
+          ) : null}
+        </SlotBox>
+      </Card>
+    ) : (
+      <Card className="wf-input-card" aria-label={t("sensitivity.title")}>
+        <SlotBox height={0}>
+          <SensitivitySlotContent
+            page={sensPage}
+            compact={isCompact}
+            short={isShort}
+            deep={isVeryShort}
+            loading={sensState.loading}
+            rows={sensState.rows}
+            unavailable={sensUnavailable}
+            delta={sensDelta}
+            money={money}
+            convert={convert}
+            baseline={data ? data.criticalValue : null}
+            tokens={themeTokens}
+            reducedMotion={reducedMotion}
+          />
+          <SlotPager label={t("sensitivity.title")} total={3} page={sensPage} onPage={setSensPage} />
+        </SlotBox>
+      </Card>
+    );
+
+  /** —— 双栏左列输入卡（P16 §1-1-3/§1-1-5 重构）：预设行 +（非矮档）注行 + 首屏
+   *  三参数栅格 + 等高槽（F9 折叠头承载：预留组 ⇄ 通胀与实时区）+ 解构行 + 分享行。
+   *  原「全量字段内联展开」随高度维退役退役改为槽互换——834 页高档全量内容可达
+   *  （槽随页高伸展），522/518 深档零溢出（内容按最紧档编排）。 —— */
+  const inputCardFull = (
+    <Card className="wf-input-card" aria-label={t("basic.inputTitle")}>
+      {presetBar}
+      {!isShort ? presetTagsRow : null}
+      <FieldRow className="wf-slot-row">
+        {expenseField}
+        {assetsField}
+        {nominalField}
+      </FieldRow>
+      <SlotBox height={0}>
+        {coreOpen ? (
+          <>
+            {/* P16 三方验收 R1（高）：同堆叠 p1——Col-24 直挂槽（flex column）时
+                flex:0 0 100% 被解析为整槽高，包 FieldRow 回归行内布局 */}
+            <FieldRow>{inflationField}</FieldRow>
+            {realtimeBlock}
+            {/* P16 主会话裁决 2026-12-02（§7-2 R2 隐藏律 + §8-C7）：高视口（H≥860，槽 462）
+                展开态下预留组（子女/健康/重大投入 174px）放得进剩余空白（462 − 128
+                = 334 ≥ 174）——同屏显示，预留组不再被折叠头遮蔽；矮档（H<860）槽
+                293/208 剩余 165/80 放不进 → 维持互斥（折叠头收起后可见），属有意负空间 */}
+            {leftShowBoth ? (
+              <FieldRow className="wf-slot-row wf-core-reserve-row">
+                {childrenSwitchCol}
+                {childFields}
+                {healthField}
+                {majorField}
+              </FieldRow>
+            ) : null}
+          </>
+        ) : (
+          <FieldRow className="wf-slot-row">
+            {childrenSwitchCol}
+            {childFields}
+            {healthField}
+            {majorField}
+          </FieldRow>
         )}
       </SlotBox>
-      {/* F9 假设折叠头（闭合态 44）+ 公式解构行（44）：展开走 F8 槽（§2.3 槽契约） */}
+      {/* F9 折叠头（双栏保留；闭合态 44）：展开/收起切换槽内容（等高互换，§2.3） */}
       <div className="wf-core-row">
         <Button
           type="text"
           size="small"
-          className="wf-core-toggle wf-pressable"
+          className="wf-core-toggle wf-pressable wf-dark-text-btn"
           aria-expanded={coreOpen}
           onClick={() => setCoreOpen((v) => !v)}
         >
@@ -1311,23 +1628,6 @@ export default function BasicCalculator() {
         </Button>
       </div>
       {anatomyRow}
-    </Card>
-  );
-
-  /** —— 桌面左列：输入卡全量（F0/F7 退役；核心参数内联展开；消费构成注行保留） —— */
-  const inputCardFull = (
-    <Card className="wf-input-card" aria-label={t("basic.inputTitle")}>
-      {presetBar}
-      {presetTagsRow}
-      <FieldRow className="wf-slot-row">
-        {desireFields}
-        {assumptionFields}
-      </FieldRow>
-      {coreParamsBlock}
-      {anatomyRow}
-      {/* ④ 场景分享：把全部业务输入编码进 URL hash（界面偏好不携带，docs/p1-spec.md §6）。
-          骨架修复轮：说明长句沉降 FieldTip（双栏左列恒 400px 宽，长句折行实测 132px
-          ——1200×800/1440×900 页栈超预算的共同构成行；说明全文零丢失，P5 口径） */}
       <div className="wf-share-row">
         <Button size="small" className="wf-pressable" onClick={handleCopyShare}>
           {copyLabel}
@@ -1337,47 +1637,27 @@ export default function BasicCalculator() {
     </Card>
   );
 
-  /** —— 树形态渲染（<1200）：F0 叶切换条复合行（P10fix §2.5-5：叶条＋右端 share 图标位）
-   *  + 单叶。原 C3 dock 行退役一档：<768 分享入口上收 F0 复合行（44 命中不变、更靠上）；
-   *  ≥768 中栏叶B 原 share 缺宿主（dock 仅 <768 放行、wf-share-row 仅双栏左列渲染）由
-   *  本复合行补齐（§2.3 叶B 预算行）；copyLabel 已复制轻确认（T5）保留于图标 aria。 —— */
+  /** —— 堆叠形态渲染（<1200，P16 §1-1-2）：输出卡恒挂载置顶（hero 带不卸载——
+   *  §1-1-4 红线对象）+ 内容区（pageSlot 互斥让位）。原 F0 叶切换条复合行随互斥
+   *  双叶退役；叶切换即改值后 hero 永分歧的根因链（p16-audit §0）由「输出卡恒
+   *  挂载 + 回调 ref 换绑 + 不可见即落值」三重修复替代。 —— */
   if (!isWorkbench) {
     return (
       <div className="wf-freedom-tree">
-        {/* F0 叶切换条（页级 2 段；复用 basic.outputTitle / basic.inputTitle，卡头 <1200
-            退役后两卡标题信息路径由本条承载——§1.1 卡壳规则）＋ share 钮位（P10fix
-            §2.5-5 复合行：栅格两列「叶条 minmax(0,1fr)｜钮 auto」，叶条吃满余宽、
-            行高/页距复用叶条自身 margin 档 8/深矮档 2——零新 CSS 档）。
-            P10fix 尺寸门禁降档登记（§9.2 降档序③同类）：图标位降为紧凑文本钮——
-            复用 T5 copyLabel（已复制 ✓ 轻确认随钮承载，aria 由可见文本自带），
-            新图标组件不进包；44 命中随触屏档全局 min-height 规则不变 */}
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: 8 }}>
-          <SegBar
-            name="wf-f0-leaf"
-            ariaLabel={t("atlas.nav.freedom")}
-            value={leaf}
-            onChange={(v: string) => setLeaf(v as "output" | "input")}
-            options={[
-              { value: "output", label: t("basic.outputTitle") },
-              { value: "input", label: t("basic.inputTitle") },
-            ]}
-          />
-          <Button size="mini" className="wf-pressable" onClick={handleCopyShare}>
-            {copyLabel}
-          </Button>
-        </div>
-        {leaf === "output" ? outputCard : inputCardTree}
+        {outputCard}
+        {stackedBody}
       </div>
     );
   }
 
-  /** —— 双栏形态渲染（≥1200）：左列输入全量 / 右列输出 + 反向卡（右列恒驻） —— */
+  /** —— 双栏形态渲染（≥1200）：左列输入重构卡 / 右列输出 + 反向卡（:1375-1383
+   *  骨架保留；反向卡仅深矮档让位入 F4 槽第三态——见 isVeryShort 注记登记） —— */
   return (
     <div className="wf-freedom-split">
       <div className="wf-freedom-col wf-freedom-left">{inputCardFull}</div>
       <div className="wf-freedom-col wf-freedom-right">
         {outputCard}
-        <ReverseCard />
+        {isVeryShort ? null : <ReverseCard />}
       </div>
     </div>
   );

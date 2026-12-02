@@ -235,7 +235,10 @@ try {
     "pension.bridgeYearsLabel", "pension.bridgeFundingLabel", "pension.bridgeNote",
     "accumulation.sustainYears", "accumulation.sustainYearsTooltip",
     "accumulation.sustainedLabel", "accumulation.sustainedHint",
-    "basic.multiplierExactLabel", "basic.criticalExactLabel", "basic.fisherNote",
+    "basic.multiplierExactLabel", "basic.criticalExactLabel",
+    // P16 §5：fisherNote 键随渲染点迁 principles 区（basic→insights 前缀，净 0）——
+    // 本断言清单键名随迁（check-share 口径同步，登记 deliberate）
+    "insights.fisherNote",
     "reverse.perpetuityWarning", "share.strategyLegacyNotice",
     // P9（docs/p9-spec.md §10；22 新键）
     "life.eventsTitle", "life.eventsEmpty", "life.eventAdd", "life.eventCount",

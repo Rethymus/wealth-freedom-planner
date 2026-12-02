@@ -221,6 +221,9 @@ export default function TaxPanel() {
               <AmountField
                 xs={12}
                 md={12}
+                /* P16 §4-4-2：en 长单位后缀字段选入折行（global.css .wf-suffix-wrap
+                   ≤479.9 块——仅本字段后缀放行折行，全站其余后缀恒单行） */
+                className="wf-suffix-wrap"
                 label={t("tax.grossIncome")}
                 tooltip={t("tax.grossIncomeTooltip")}
                 value={taxInputs.grossAnnualIncome}

@@ -7,10 +7,10 @@
  * 缓存可执行；静态服务复用驱动目录 serve-dist.mjs。
  * ============================================================================
  *
- * 两档：
- *   --quick（缺省）= 2 视口（1366×768、375×667）× 3 语 × 2 主题 × 5 任务 = 60 组；
- *   --full         = 在册 10 视口全矩阵 300 组 + 320×568 低于下限档 30 组 = 330 组
- *                    （约 17.5 分钟量级）。
+ * 两档（P16 §6.1-6-6）：
+ *   --quick（缺省）= 3 视口（1536×758 双栏 / 375×667 堆叠 / 320×568 紧凑堆叠——三形态
+ *                    覆盖）× 3 语 × 2 主题 × 5 任务 = 90 组；
+ *   --full         = 在册 11 真实有效视口全矩阵 330 组（约 25 分钟量级）。
  *
  * SKIPPED 语义（§6.2）：驱动目录 / playwright-core / chromium 可执行任一缺失 →
  *   打印 SKIPPED（环境缺驱动：<缺失项>）并 exit 0——门禁链不因环境缺驱动而挂；
@@ -132,8 +132,12 @@ async function main() {
 
   // ---- 浏览器与 driver ----
   const { chromium } = playwrightCore;
-  const browser = await chromium.launch({ executablePath: chromiumExe, headless: true });
-  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 });
+  // P16 三方验收 R1 协议对齐（check-functional.mjs:205/:209 同口径）：--no-proxy-server
+  // 显式声明（127.0.0.1 本地测量不受环境代理影响）；serviceWorkers: block 杜绝 PWA
+  // 首次激活 controllerchange 触发 location.reload 的 mid-round 重载源（0 条语言注入
+  // 失效记录在案，本项为结构性加固非行为变更）
+  const browser = await chromium.launch({ executablePath: chromiumExe, headless: true, args: ["--no-proxy-server"] });
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, serviceWorkers: "block" });
   const page = await context.newPage();
 
   const driver = {
@@ -180,10 +184,10 @@ async function main() {
     },
   };
 
-  // ---- 矩阵参数（§6.2 两档）----
+  // ---- 矩阵参数（P16 §6.1-6-6 两档）----
   const matrix = FULL
-    ? undefined // 全矩阵（runSweep 缺省 = 在册常量全矩阵 300 + 30 组）
-    : { viewports: [{ width: 1366, height: 768 }, { width: 375, height: 667 }] };
+    ? undefined // 全矩阵（runSweep 缺省 = 在册常量全矩阵 11 视口 330 组）
+    : { viewports: [{ width: 1536, height: 758 }, { width: 375, height: 667 }, { width: 320, height: 568 }] };
 
   const { runSweep } = await import("./zero-scroll-check.mjs");
   const t0 = Date.now();
@@ -197,12 +201,10 @@ async function main() {
   const elapsed = Math.round((Date.now() - t0) / 1000);
 
   const failedGroups = summary.results.filter((r) => !r.ok);
-  // F19（P12 双验收第 1 轮）措辞消歧：低于下限档组数是 300 组之外的独立登记桶
-  // （zero-scroll-check.mjs runSweep belowFloor 分桶；不进 PASS 计数，exit code 仅
-  // 由在册组判定）——原「组数 300（含低于下限档 30 组）」易误读为 300 的子集。
   console.log(
-    `[check-zero-scroll] ${QUICK && !FULL ? "--quick" : "--full"} 汇总：在册组数 ${summary.groups}（另：低于下限档 ${summary.belowFloor.groups} 组独立登记，不进 PASS 计数）、` +
-      `失败组 ${failedGroups.length}、幻影盒白名单计数 ${summary.phantomWhitelisted}、横向裁切白名单计数 ${summary.hclipWhitelisted}、耗时 ${elapsed}s。`,
+    `[check-zero-scroll] ${QUICK && !FULL ? "--quick" : "--full"} 汇总：在册组数 ${summary.groups}、` +
+      `失败组 ${failedGroups.length}、幻影盒白名单计数 ${summary.phantomWhitelisted}、横向裁切白名单计数 ${summary.hclipWhitelisted}、` +
+      `视觉隐藏载体豁免计数 ${summary.srOnlyCarrierExempt}、气泡几何相交观测计数 ${summary.bubbleIntersections}、耗时 ${elapsed}s。`,
   );
   for (const r of failedGroups) {
     for (const f of r.failed) {
@@ -219,7 +221,8 @@ async function main() {
       failedGroups: failedGroups.length,
       phantomWhitelisted: summary.phantomWhitelisted,
       hclipWhitelisted: summary.hclipWhitelisted,
-      belowFloorGroups: summary.belowFloor.groups,
+      srOnlyCarrierExempt: summary.srOnlyCarrierExempt,
+      bubbleIntersections: summary.bubbleIntersections,
       elapsedSec: elapsed,
     })}`,
   );

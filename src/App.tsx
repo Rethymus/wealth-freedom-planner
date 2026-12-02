@@ -101,43 +101,49 @@ interface AppProps {
 }
 
 /**
- * A1 显式回退守卫（p10-spec §1.0a / 红线 9；骨架修复轮新增；第 1 轮验收 F-06 扩面）：
- * 轮询活动页根（.atlas-page:not([hidden])）——检出任一即挂 .wf-fallback-scroll
- * （页根放行 overflow-y:auto，样式层承载）并置位横幅态：
- * ① 页根 scrollHeight > clientHeight（横幅占流修正：横幅插入会压缩页框，其高度不计
- *   入「内容超框」——否则回退态自持：横幅插入 → 页框变小 → 仍判溢出 → 横幅永不撤，
- *   375×667 en life 规划 3px 级差实测踩中）；
- * ② 槽级静默裁切（F-06：守卫原仅页根溢出触发，overflow:hidden 载体的裁切静默漏检）
- *   —— .wf-slot / .wf-reverse-card / .wf-risk-leaf / pro 活动面板根任一
- *   scrollHeight > clientHeight 同责检出。检出后样式层（global.css 回退态块）解除
- *   裁切载体 overflow、槽随内容自然加高，由页根滚动承载——低于下限档例外契约
- *   「放行滚动 + 明示横幅，禁静默裁切」由此兑现（槽放宽后页根溢出接棒维持回退态，
- *   无需独立回退闩）。
- * 「不支持零滚动」的高度（IME 深收缩、env>0 机型、清单外极矮视口）由此回退为
- * 可滚动视图 + 明示横幅，替代 overflow:hidden 静默裁切；六验收视口内容收口后
- * 不触发。轮询口径：定时器 + resize + 任务切换重排（页内状态切换 600ms 内收敛，
- * 单次检查为一次 querySelector + 两整数比较，开销可忽略）。返回横幅挂载态。
+ * A1 显式回退守卫（p10-spec §1.0a / 红线 9；骨架修复轮新增；第 1 轮验收 F-06 扩面；
+ * P16 §2.1 双模语义改写——「<580 例外档」撤销，裁决 p16-spec §8-C4）：
+ * 双模口径（阈值 580→508，条 2-1——580 阈值偏高正是 320×568（H=568）被误划入例外档
+ * 的根源；508 阈值下在册矩阵最低档 1093×508 数学不可能触发回退态）：
+ * - **≥508（在册矩阵全域）= 泄漏哨兵**：检出任一溢出（页根、槽、documentElement
+ *   维度条 2-5）→ console.error 上报（泄漏哨兵命中即 finding，门禁判定挂起）；
+ *   **回退横幅 + .wf-fallback-scroll 放行通道对在册矩阵恒不触发**——矩阵内命中即
+ *   finding，矩阵内不存在「放行 + 明示」合法形态；
+ * - **H<508 清单外档**（IME 深收缩、env>0 机型，App.tsx 既有登记用途）= 通道承接
+ *   「放行滚动 + 明示横幅、禁静默裁切」原语义（样式层回退态块保留为 H<508 专用，
+ *   global.css:634-693 作用域收窄登记）。
+ * 检出维度：
+ * ① 页根 scrollHeight > clientHeight（横幅占流修正：仅 H<508 档启用——防横幅插入
+ *   自持；哨兵档按裸溢出判）；
+ * ② 槽级静默裁切——.wf-slot / .wf-reverse-card / .wf-risk-leaf / pro 活动面板根任一
+ *   scrollHeight > clientHeight（回退态样式放宽链路随通道保留）；
+ * ③ documentElement 维度（P16 条 2-5）：documentElement.scrollHeight > clientHeight + 1
+ *   ∨ documentElement.scrollWidth > innerWidth + 2（与门禁判定⑥ doc 级口径对齐；
+ *   根锁 overflow:hidden 后 scrollHeight 仍上报溢出内容尺寸，判定不受影响，条 2-4）。
+ * 轮询口径：定时器 + resize + 任务切换重排（单次检查开销可忽略）。返回横幅挂载态
+ * （仅 H<508 通道可能为 true）。哨兵上报带 600ms 上升沿锁存（持续溢出只报首帧，
+ * 不刷屏；退溢出即复位）。
  */
 function useZeroScrollFallback(activeTask: string, wasmReady: boolean): boolean {
-  /** 首帧即回退（F-06② 收口）：innerHeight < 580 = 硬性下限物理极限档——横幅 + 放行
-   *  是该档登记预期形态，自首帧直置（wasm 内容爆出时刻不定，任何「溢出后再追认」
-   *  链路都存在采样竞态）；后续由检查链路按溢出实况维持/撤销。 */
-  const [fallback, setFallback] = useState(() => window.innerHeight < 580);
+  /** 首帧即回退（F-06② 收口；P16 条 2-1 阈值收窄）：innerHeight < 508 = 清单外物理
+   *  极限档——横幅 + 放行是该档登记预期形态，自首帧直置；≥508 在册矩阵恒 false。 */
+  const [fallback, setFallback] = useState(() => window.innerHeight < 508);
   /** wasm 就绪门槛（第 3 轮验收 F-06）：ref 供 check 同步读取（effect 重跑不重置） */
   const wasmReadyRef = useRef(wasmReady);
   wasmReadyRef.current = wasmReady;
   useEffect(() => {
     /** 物理极限档即检即回退（不进为挂载稳态设计的双确认）；effect 期取值一次，
      *  变高视口由 resize 链路重评 */
-    const belowFloorViewport = window.innerHeight < 580;
+    const belowFloorViewport = window.innerHeight < 508;
     let timer2 = 0;
     /** 双确认防抖（第 2 轮验收 F-06）：挂载瞬态（wasm 引导/首帧布局未定）可能短暂
      *  超框——首检只置候选并 320ms 后复检，复检仍溢出才挂类/渲染横幅（确认期内不挂，
      *  截图冻结环境复检不得时零溢出不卡横幅）；退避即时：一测非溢出立即撤。物理极限
-     *  档例外：随 initializer 首帧即挂且不因「暂未见溢出」撤防（撤防窗口即静默采样
-     *  窗口）。 */
+     *  档例外：随 initializer 首帧即挂且不因「暂未见溢出」撤防。 */
     let awaitingConfirm = false;
     let engaged = belowFloorViewport;
+    /** 泄漏哨兵上升沿锁存（P16 条 2-2）：持续溢出只 console.error 首帧，不刷屏 */
+    let leakReported = false;
     const check = () => {
       const page = document.querySelector<HTMLElement>(".atlas-page:not([hidden])");
       if (!page) {
@@ -146,48 +152,52 @@ function useZeroScrollFallback(activeTask: string, wasmReady: boolean): boolean 
         setFallback(false);
         return;
       }
-      // wasm 就绪门槛（第 3 轮验收 F-06）：≥580 档在计算核心就绪前不判定——核心完成
-      // 引发结果填充重排，布局未定帧的溢出判定会挂出「闪现横幅→自愈→撤」链路；物理
-      // 极限档不受门槛（横幅+放行自首帧在位，class 维持不中断）。
+      // wasm 就绪门槛（第 3 轮验收 F-06）：≥508 档在计算核心就绪前不判定——核心完成
+      // 引发结果填充重排，布局未定帧的溢出判定会挂出假阳性；物理极限档不受门槛
+      // （横幅+放行自首帧在位，class 维持不中断）。
       if (!belowFloorViewport && !wasmReadyRef.current) return;
-      // 物理极限档按「当前」视口重评（第 3 轮验收复现修复）：effect 挂载期快照
-      // （下方 belowFloorViewport）跨档后失效——320×568 挂载 → resize/复用至 ≥580
-      // 时旧快照使解除分支（!belowFloorViewport 门控）永不可达 = 回退态卡死
-      // （横幅/class 失配或横幅常驻），且违反档位契约（例外档只按挂载时点登记）。
-      const belowFloorNow = window.innerHeight < 580;
+      // 物理极限档按「当前」视口重评（第 3 轮验收复现修复）：挂载期快照跨档后失效
+      const belowFloorNow = window.innerHeight < 508;
       const banner = document.querySelector<HTMLElement>(".wf-fallback-banner");
       const bannerH = banner?.getBoundingClientRect().height ?? 0;
       const slotOver = Array.from(
         page.querySelectorAll(".wf-slot, .wf-reverse-card, .wf-risk-leaf, .arco-tabs-content-item-active"),
         (el) => el.scrollHeight > el.clientHeight + 1,
       ).some(Boolean);
-      // 槽级检出经回退态放宽后槽随内容加高 → 页根溢出接棒自持。
-      // bannerH 占流修正仅 ≥580 档启用（防横幅插入自持）；物理极限档按裸溢出判——
-      // 例外档溢出小于横幅高时（373>347 vs 横幅 44）修正会错杀登记预期的常驻回退
-      const over =
-        slotOver ||
-        page.scrollHeight > page.clientHeight + (belowFloorNow ? 1 : bannerH + 1);
-      /** 320ms 确认期：首检只置候选并定时复检（复检前不挂类/不渲染横幅——截图冻结
-       *  环境冻结复检时零溢出不卡横幅）；复检仍溢出才挂。物理极限档跳过确认期。 */
-      if (over && !engaged) {
-        if (belowFloorNow) engaged = true; // 物理极限档即检即回退（首帧已在位）
-        else if (awaitingConfirm) engaged = true;
-        else {
-          awaitingConfirm = true;
-          timer2 = window.setTimeout(check, 320);
-          return;
+      const docEl = document.documentElement;
+      // P16 条 2-5：documentElement 维度入检出集（与门禁判定⑥ doc 级口径对齐；
+      // 条 2-4 根锁 overflow:hidden 不影响 scrollHeight 上报溢出内容尺寸）
+      const docOver =
+        docEl.scrollHeight > docEl.clientHeight + 1 || docEl.scrollWidth > window.innerWidth + 2;
+      // 槽级检出经回退态放宽后槽随内容加高 → 页根溢出接棒自持（H<508 通道）。
+      // bannerH 占流修正仅 H<508 档启用（防横幅插入自持）；哨兵档按裸溢出判。
+      const pageOver = page.scrollHeight > page.clientHeight + (belowFloorNow ? 1 : bannerH + 1);
+      const over = slotOver || pageOver || docOver;
+      if (belowFloorNow) {
+        // H<508 清单外通道：即检即回退（横幅 + 放行滚动，禁静默裁切原语义）
+        engaged = true;
+      } else if (over) {
+        // ≥508 在册矩阵 = 泄漏哨兵（P16 条 2-2）：不挂回退态（矩阵内不存在「放行 +
+        // 明示」合法形态），console.error 上报即 finding；上升沿锁存防刷屏
+        if (!leakReported) {
+          leakReported = true;
+          console.error(
+            `[zero-scroll-leak] 在册矩阵内检出溢出（≥508 视口零滚动红线）：page ${page.scrollHeight}>${page.clientHeight} / doc ${docEl.scrollHeight}>${docEl.clientHeight} — 命中即 finding，禁止以回退态放行`,
+          );
         }
-      } else if (!over && !belowFloorNow) {
+        engaged = false;
+        awaitingConfirm = false;
+      } else {
         awaitingConfirm = false;
         engaged = false;
+        leakReported = false;
       }
       page.classList.toggle("wf-fallback-scroll", engaged);
       setFallback(engaged);
     };
     const onResize = () => check(); // resize = 新布局重评（check 开销 = 一次 querySelectorAll，可同步直跑）
     // 提交帧同步首检（物理极限档：engaged 随 initializer 已 true——类必须随横幅同帧在位，
-    // 否则「横幅已渲染但释列类未挂」窗口内采样 = 静默裁切（457>353 复现）；
-    // ≥580 档瞬态经 awaitingConfirm 门控在确认期不挂类，不复活 F-06 闪现）
+    // 否则「横幅已渲染但释列类未挂」窗口内采样 = 静默裁切（457>353 复现））
     check();
     window.addEventListener("resize", onResize);
     const periodic = window.setInterval(check, 600);
@@ -345,19 +355,11 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
     }
   };
 
-  /** 一次性迁移说明（§8.5 ②；P10 §2.1 迁移登记；P10fix E2 层叠修复）：Alert 布局横幅
-   *  → Message 气泡（覆盖层，零布局高度——内容与键值不变）。E2 修复：组件库默认
-   *  position:'top'（es/Message/index.js:45 实读）的顶部气泡压在 C2 任务切换条上，
-   *  改配置对象 position:'bottom'（interface.d.ts position?: 'top'|'bottom' 既有 API）
-   *  ——底部气泡与顶部 chrome（C1+C2）空间正交，任何视口不遮挡切换条（§4 判据）；
-   *  duration 以毫秒计（interface.d.ts @zh「单位为 ms」@defaultValue 3000 实读——
-   *  p10fix-spec §1.2 字面「4.5」按秒义勘误为 4500ms，登记偏差）。会话级瞬态不入盘
-   *  （wf-route §2.3 同口径），仅挂载时提示一次。 */
-  useEffect(() => {
-    Message.info({ content: t("atlas.migrate.notice"), position: "bottom", duration: 4500 });
-    // 仅首挂载提示一次（键随语言切换不入依赖——瞬态提示与既有语义一致）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  /** P16 §3-1 有意变更：一次性迁移说明气泡整块删除（App.tsx 原 :356-360
+   *  Message.info effect 退役）——C2 页签副行已自解释（p16-audit §7-C），
+   *  atlas.migrate.notice 键三语退役（locales 同步删除）；P10 §2.1 迁移登记注记
+   *  随修勘误。全站瞬态气泡治理见 global.css pointer-events 块（§3-2）与
+   *  zero-scroll-check 判定⑩穿透采样（§6.1）。 */
 
   /** 动态层令牌注入 + 主题属性联动：取色统一经 resolveThemeTokens（按主题选组 + 涨跌语义色
    * 随「色盲友好」开关替换，全应用唯一主题取色入口）；写入 documentElement（组件库弹层挂在
@@ -690,7 +692,9 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
           >
             {visitedTasks.has("principles") ? (
               <section className="atlas-principles-body">
-                <InsightsPanel />
+                {/* P16 三方验收 R1（高 §7-2）：原理档案页宿主传 page 变体——默认条目页
+                    公式叙述全文显式排版（pro 页签宿主维持 tooltip 紧凑承载） */}
+                <InsightsPanel page />
               </section>
             ) : null}
           </div>

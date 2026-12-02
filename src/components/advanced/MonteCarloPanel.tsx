@@ -173,6 +173,12 @@ export default function MonteCarloPanel() {
   const isShortMc = useShortViewport();
   const isVeryShortMc = useVeryShortViewport();
   const mcChartH = isCompact ? (isShortMc ? 150 : 180) : isVeryShortMc ? 150 : 240;
+  /** P16 §2.2 深矮档读数页细分（320×568 实测：p0 254>238 / p1 289>238——统计行组与
+   *  策略口径说明在窄视口逐行折行爆高）：4 页 → 6 页，映射 p0a/p0b/p1a/p1b/chart/mdd；
+   *  非深矮档 4 页既有语义零变化（映射同页折叠）。 */
+  const roPage = isVeryShortMc
+    ? { p0a: 0, p0b: 1, p1a: 2, p1b: 3, chart: 4, mdd: 5, total: 6 }
+    : { p0a: 0, p0b: 0, p1a: 1, p1b: 1, chart: 2, mdd: 3, total: 4 };
 
   const [result, setResult] = useState<FinanceResult<MonteCarloOutput> | null>(null);
   const [running, setRunning] = useState(false);
@@ -1113,7 +1119,7 @@ export default function MonteCarloPanel() {
       {data ? (
         <>
           {/* 结果态：p0 = 耗尽概率 + 统计前 4 行；p1 = 统计后 6 行 + 策略口径；p2 = 主图 240 */}
-          {outPage === 0 ? (
+          {outPage === roPage.p0a ? (
           <div className="wf-mc-progress">
             <Text>{t("mc.depletionLabel")}</Text>
             <Progress
@@ -1129,17 +1135,18 @@ export default function MonteCarloPanel() {
             className="wf-mc-desc"
             layout="horizontal"
             style={{ marginTop: 8 }}
-            data={outPage === 0 ? [
+            data={outPage === roPage.p0b ? [
               { label: t("mc.medianTerminal"), value: <Text bold className="wf-nowrap">{money(animatedMedianTerminal)}</Text> },
               { label: t("mc.p5"), value: money(data.p5) },
               { label: t("mc.p25"), value: money(data.p25) },
               { label: t("mc.p75"), value: money(data.p75) },
-                ] : [
+                ] : outPage === roPage.p1a ? [
               { label: t("mc.p95"), value: money(data.p95) },
               {
                 label: `${t("mc.paths")} / ${t("mc.years")}`,
                 value: t("mc.pathsYears", { paths: formatNumber(inputs.paths, 0), years: inputs.years }),
               },
+            ] : outPage === roPage.p1a ? [
               /* P2-F1 §2.4 ④：初始支取率（输入侧实时；策略任意模式均显示；0 资产除零防护） */
               {
                 label: (
@@ -1150,6 +1157,7 @@ export default function MonteCarloPanel() {
                 ),
                 value: initialRateText,
               },
+            ] : [
               /* P2-F1 §2.4 ④：末年支取额三分位（键清单逐键成行） */
               { label: t("mc.withdrawalP5"), value: money(data.withdrawalP5) },
               { label: t("mc.withdrawalMedian"), value: money(data.withdrawalMedian) },
@@ -1158,7 +1166,7 @@ export default function MonteCarloPanel() {
           />
           {/* P2-F1 §2.4 ⑤ / P5 §5 冗长治理：策略口径压 ≤1 行短句内联，全文（2 段拼接键）
               进 FieldTip（阈值带 / 余额比例 / 算术锚三段声明全文保留）——结果态页 1 */}
-          {outPage === 1 ? (
+          {outPage === roPage.p1b ? (
           <Text type="secondary" className="wf-panel-note">
             {t("mc.strategyNoteShort")}
             <FieldTip text={`${t("mc.strategyNote1")} ${t("mc.strategyNote2")}`} />
@@ -1166,7 +1174,7 @@ export default function MonteCarloPanel() {
           ) : null}
           {/* P7/P0-3（修订轮二 R4）：解码端把历史/外来载荷的 inflation_uplift 并入
               fixed 后的一次性提示——仅规范化标志在位时出现，关闭按钮或切换策略即清除 */}
-          {outPage === 1 && strategyLegacyNotice ? (
+          {outPage === roPage.p1b && strategyLegacyNotice ? (
             <Text type="secondary" className="wf-panel-note">
               {t("share.strategyLegacyNotice")}{" "}
               <Button
@@ -1180,7 +1188,7 @@ export default function MonteCarloPanel() {
               </Button>
             </Text>
           ) : null}
-          {outPage === 2 && chartData.length > 0 ? (
+          {outPage === roPage.chart && chartData.length > 0 ? (
             <div
               className="wf-mc-chart"
               role="img"
@@ -1246,7 +1254,7 @@ export default function MonteCarloPanel() {
           {/* P12 §3.1 MDD 读数页（结果槽 3→4 页 = 有意变更登记）：逐路径最大回撤
               P50/P75/P95 三读数（P50/P75/P95 为统计记号、locale 中性——μ/σ 同类，
               超限概率仅容忍阈值在位时出现；口径句强制随 MDD 行渲染——调研 §2.3-2） */}
-          {outPage === 3 ? (
+          {outPage === roPage.mdd ? (
             <>
               <Text bold className="wf-pf-corr-head">{t("mc.drawdownTitle")}</Text>
               <Descriptions
@@ -1279,14 +1287,31 @@ export default function MonteCarloPanel() {
           <Text type="secondary" className="wf-empty-stage-desc">
             {returnMode === "bootstrap" ? t("mc.placeholderBootstrap") : t("mc.placeholder")}
           </Text>
+          {/* P16 主会话裁决 2026-12-02（§8-C5）：空态列内加一行只读参数摘要（取自当前
+              inputs，不改三点共轴架构/EmptyRulerArt 56/464 宽），让空白承载信息 */}
+          <Text type="secondary" className="wf-empty-stage-summary">
+            {returnMode === "bootstrap"
+              ? t("mc.emptySummaryBootstrap", {
+                  paths: formatNumber(inputs.paths, 0),
+                  years: inputs.years,
+                  series: t(INDEX_SERIES[seriesId].nameKey),
+                })
+              : t("mc.emptySummary", {
+                  paths: formatNumber(inputs.paths, 0),
+                  years: inputs.years,
+                  mean: formatNumber(effectiveInputs.nominalReturnMeanPct, 1),
+                  std: formatNumber(inputs.nominalReturnStdPct, 1),
+                })}
+          </Text>
           <Button type="primary" loading={running} onClick={run} disabled={running} className="wf-pressable">
             {t("mc.run")}
           </Button>
         </div>
       )}
-      {/* 结果槽分页（P12 起 4 页：耗尽概率+统计前 4 行 / 统计后 6 行+策略口径 / 主图 /
-          MDD 读数——3→4 页有意变更登记，docs/p12-spec.md §3.1） */}
-      <SlotPager label={t("advanced.mcTitle")} total={4} page={outPage} onPage={setOutPage} />
+      {/* 结果槽分页（仅结果就绪态渲染——空态无分页内容，与 seqTotal 同口径收敛） */}
+      {data ? (
+        <SlotPager label={t("advanced.mcTitle")} total={roPage.total} page={outPage} onPage={setOutPage} />
+      ) : null}
           </div>
         )}
       </SlotBox>

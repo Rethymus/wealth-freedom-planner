@@ -301,6 +301,10 @@ export default function PortfolioPanel(props: { onApplyDone?: () => void }) {
               {PORTFOLIO_STRESS_CARDS.map((card) => (
                 <StressCardView key={card.id} card={card} weights={inputs.weightsPct} />
               ))}
+              {/* P16 §2.2-1 紧矮档（320×568）：口径句可见文案在 ≤479.9 档转视觉隐藏
+                  （global.css .wf-pf-note 紧矮档块——读屏可达零丢失，判定⑧⑨视觉隐藏
+                  载体豁免在册；≥480 宽档可见不变，AccumulationPanel wf-sr-only 先例
+                  同机制） */}
               <Text type="secondary" className="wf-pf-note">{t("pf.stressNote")}</Text>
             </>
           )}

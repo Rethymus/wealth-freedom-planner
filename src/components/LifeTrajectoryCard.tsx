@@ -20,7 +20,7 @@ import { effectiveMonthsDivisor } from "../data/pensionParams";
 import { useCalculatorStore } from "../store/useCalculatorStore";
 import LifeLensTrack from "./lens/LifeLensTrack";
 import { SlotBox, SlotPager } from "./slots";
-import { useFinanceCall, useIsNarrowViewport, useMoney } from "./hooks";
+import { useFinanceCall, useIsNarrowViewport, useIsWorkbenchViewport, useMoney } from "./hooks";
 
 const { Text } = Typography;
 
@@ -67,6 +67,13 @@ export default function LifeTrajectoryCard() {
   /** F1/F9 修复轮：L5 槽内两页（透镜 ⇄ 事件轴+续读两列+口径注）——槽改 flex 填充后
    *  内容高于槽的静默裁切（②′）由分页消化；页码等高互换（SlotPager 既有原语） */
   const [lensPage, setLensPage] = useState(0);
+  /** P16 主会话裁决 2026-12-02（§7-2 R1 分页律）：逐档实测全 ≥1200 工作台档两页同屏均可容——
+   *  1920 槽 566 vs 339、1536×758 槽 383 vs 335、1366×635 槽 297 vs 269、1280×631 槽 293 vs
+   *  277（含 en/zh-Hant 全测，余量 16–227px）；1093×508（槽 170<252）与 375×667（槽 299<404）
+   *  确实装不下，维持两页等高互换。分页器在同屏档退役（最小页数 N=1）。 */
+  const lensOnePage = useIsWorkbenchViewport();
+  const showLens = lensOnePage || lensPage === 0;
+  const showExtra = lensOnePage || lensPage === 1;
   /** L3 读数区窄档分页（骨架修复轮：320 档 5 行纵排实测 331px > 页预算——2 行/页 × 3 页；
    *  ≥768 横排单页不变。读数零丢失，翻页可达） */
   const [readPage, setReadPage] = useState(0);
@@ -193,7 +200,7 @@ export default function LifeTrajectoryCard() {
           （LifeLensTrack 内钳制）；未就绪整块不渲染不占位 */}
       {summary && data && data.timeline.length > 0 ? (
         <SlotBox height={200}>
-          {lensPage === 0 ? (
+          {showLens ? (
             <div style={{ opacity: loading ? 0.45 : 1 }}>
               <LifeLensTrack
                 timeline={data.timeline}
@@ -203,7 +210,7 @@ export default function LifeTrajectoryCard() {
               />
             </div>
           ) : null}
-          {lensPage === 1 && summary ? (
+          {showExtra && summary ? (
             <div className="wf-lens-extra-grid">
               <div className="wf-lens-extra-cell">
                 <div className="wf-lens-cap">
@@ -242,7 +249,7 @@ export default function LifeTrajectoryCard() {
           {/* 读数 7：事件标记轴（P9 起 events[] 非空；骨架修复轮随续读移槽内页 2——
               320 档透镜页超槽收口）。非视觉替代文本：容器 role="img" +
               aria-label 汇总标记（§5 红线 3）；P9 事件轴 aria 汇总行（金额不进 aria） */}
-          {lensPage === 1 && startRow ? (
+          {showExtra && startRow ? (
             <div
               style={{ marginTop: 4 }}
               role="img"
@@ -258,14 +265,17 @@ export default function LifeTrajectoryCard() {
             </div>
           ) : null}
           {/* 口径注全文 tooltip（§4.3）：caliberNote 唯一可见承载（P8.1 V-F1；槽内页 2） */}
-          {lensPage === 1 ? (
+          {showExtra ? (
             <Tooltip content={<div style={{ maxWidth: 420 }}>{t("life.caliberTooltip")}</div>}>
               <Text type="secondary" className="wf-panel-note" style={{ display: "inline-block", marginTop: 4 }}>
                 {t("life.caliberNote")}
               </Text>
             </Tooltip>
           ) : null}
-          <SlotPager label={t("life.trajectoryTitle")} total={2} page={lensPage} onPage={setLensPage} />
+          {/* 高视口两页同屏时分页器退役（lensOnePage 注记） */}
+          {lensOnePage ? null : (
+            <SlotPager label={t("life.trajectoryTitle")} total={2} page={lensPage} onPage={setLensPage} />
+          )}
         </SlotBox>
       ) : null}
     </div>

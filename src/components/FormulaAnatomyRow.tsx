@@ -80,13 +80,17 @@ export default function FormulaAnatomyRow({ locked, planChildren, onLock, onPrev
           }}
           className={locked === sym ? "wf-anatomy-token wf-pressable wf-anatomy-on" : "wf-anatomy-token wf-pressable"}
           aria-disabled={off || undefined}
+          /* P16 §5-旋（anatomy.varNote 处置）：词条主文本用中文字段名（def.nameKey，
+             核心页只说人话——「X/K/N/M/H」字母代号退役出可见文本）；字母代号与贡献段
+             留 tooltip（varNote 模板）与 aria-label 全文，语义零丢失。 */
+          aria-label={t("anatomy.varNote", { sym, name: t(def.nameKey), term: def.term })}
           onMouseEnter={off ? undefined : () => hover(sym)}
           onMouseLeave={off ? undefined : leave}
           onClick={() => {
             if (!off) onLock(locked === sym ? null : sym);
           }}
         >
-          {sym}
+          {t(def.nameKey)}
         </button>
       </Tooltip>
     );

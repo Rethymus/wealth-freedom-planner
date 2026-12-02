@@ -7,7 +7,7 @@
  * 键盘漫游沿用组件库 Radio 原生方向键语义（TaskSwitcher / AdvancedPanel 先例同族）。
  */
 import { Button, Radio } from "@arco-design/web-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export interface SegOption {
   value: string;
@@ -40,12 +40,22 @@ export function SegBar(props: {
  * （§1.0 槽定义）。`height` 语义从「固定高度」改为「下限（min-height）」：内容低于
  * 下限时保底、空间不足时不强撑——页栈超限不再被静默裁切，而是上抛到页级
  * （A1 判定①挂起 + 显式回退横幅，红线 9）；槽内容超限由槽内分页消化（A1 判定②′）。
+ * P16 三方验收 R1（高）：下限不再写死内联 min-height——内联值压过样式层深矮档
+ * （max-height ≤659.9）`min-height:100px` 收紧，使 life 轨迹槽（1093×508 面板仅余
+ * 148）与 pro 分析槽（client 钳 200）在深矮档被下限强撑出页根遭根锁静默裁切（--full
+ * 32 失败组主构成）——改经 CSS 变量 `--wf-slot-min-h` 下传，样式层深矮档以
+ * `min(100px, var(--wf-slot-min-h, 200px))` 取小，调用方声明的下限在深矮档让位真实
+ * 剩余空间；宽档 `var` 直读 = 原内联语义逐值等价。
  */
 export function SlotBox(props: { height?: number | string; children: ReactNode }) {
   return (
     <div
       className="wf-slot"
-      style={props.height !== undefined ? { minHeight: props.height } : undefined}
+      style={
+        props.height !== undefined
+          ? ({ "--wf-slot-min-h": props.height } as CSSProperties)
+          : undefined
+      }
     >
       {props.children}
     </div>

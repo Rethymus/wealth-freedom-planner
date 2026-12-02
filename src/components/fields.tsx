@@ -60,6 +60,11 @@ export interface NumberFieldProps {
    *  实现注记：字段宿主 Col 由本组件自渲染，外包 div 会破坏 FieldRow 栅格——以本可选
    *  prop 承载高亮，登记为 wf04-spec §1-T2 落点文件的在册扩展） */
   highlighted?: boolean;
+  /** 字段宿主 Col 追加类（P16 §2.2 紧矮档登记：wf-slot-row 缺省把全部 Col 钳 50%
+   *  （global.css .wf-slot-row > .arco-col），作者声明 xs={24} 的整行字段被钳半宽使
+   *  长 en 标签折行加高（freedom 首屏名义回报率槽 200>169 实测）——宿主经本 prop 挂
+   *  wf-col-full，样式层在紧档恢复整行跨度；缺省不传 = 既有行为零变化） */
+  className?: string;
 }
 
 export function NumberField({
@@ -76,6 +81,7 @@ export function NumberField({
   disabled,
   convertRate,
   highlighted,
+  className,
   onEmpty,
 }: NumberFieldProps) {
   const { t } = useTranslation();
@@ -138,7 +144,7 @@ export function NumberField({
   };
 
   return (
-    <Col xs={xs} md={md}>
+    <Col xs={xs} md={md} className={className}>
       <div className={highlighted ? "wf-field wf-anatomy-target" : "wf-field"}>
         <div className="wf-field-label">
           <Text id={labelId} bold={highlighted || undefined}>

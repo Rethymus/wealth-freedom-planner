@@ -1,0 +1,675 @@
+#!/usr/bin/env node
+/**
+ * ============================================================================
+ * 功能正确性门禁（docs/p16-spec.md §6.2；审计 F 承载）。零新依赖——组装同款
+ * check-zero-scroll.mjs：playwright-core 经仓库外驱动目录 createRequire 引入、
+ * ms-playwright 缓存探测 chrome.exe、spawn serve-dist.mjs <cwd>/dist <port> 自起
+ * 静态服务（退出即关：finally kill；零外部进程依赖）。驱动缺失 → SKIPPED exit 0
+ * （不虚报 PASS）；有 driver 而有断言失败 → exit 1。
+ * ----------------------------------------------------------------------------
+ * 视口三形态（§6.2）：1536×758（双栏）/ 1093×508（堆叠）/ 320×568（紧凑堆叠）。
+ * 流程：逐视口打开 freedom → 逐核心参数改值并 Enter（月开销 2990→5000、名义回报率
+ * 4.5→6、通胀率 2→3、计划要孩子开启 + 单孩成本改值、健康预留 200000→300000、重大
+ * 投入 0→100000）→ 每次改值后 1.5s 窗内断言三读数一致：
+ *   1. hero（.wf-big-number）== 独立推导值；
+ *   2. 说明句（.wf-output-line 容器全文）数值 == 独立推导值；
+ *   3. 明细「合计（参考线）」== 独立推导值；「按精确公式的参考线」行 == 费雪推导值。
+ * 窗语义 = 窗内达到一致即通过（DEBOUNCE_MS=300 + 动效 slow=360ms → 改值后 ~900ms
+ * 内三读数稳定；改值窗轮询 ≥5 次，出现读数 == 推导值即通过）。
+ * 独立推导（从表单实读值算，不硬编码默认值；两组实测对账见 p16-spec §6.2）：
+ *   realPct = nomPct − infPct；mult = 1200 / realPct；
+ *   critical = expense × mult + (childCount > 0 ? childCount × childCost : 0) + health + major；
+ *   fisherPct = ((1 + nom/100) / (1 + inf/100) − 1) × 100；
+ *   exact = expense × 1200 / fisherPct + 同上预留。
+ * 已有资产轮为回归步骤（评审注记）：资产 0→50000 改写 progressInputs.currentAssets，
+ * 不进 calcBaseline(baseline) 输入——hero / 明细合计 / 说明句预期读数不变；断言口径
+ * = 三读数与改值前一致（防未来误把资产接进基线推导的回归步骤，非恒真空转）。
+ * 叶切换复测：双栏档全轮完成后缩放视口跨 1200 边界（1536→1093）再复测改值一致性
+ * （覆盖 P16 §1 重绑链路），再跨回（1093→1536）复测一步，最后 320×568 紧凑堆叠档
+ * 复测一轮。明细读数在堆叠档经入口行切「构成明细」槽页读取（明细分页逐页收集），
+ * 读毕切回「基础参数」；窗内轮询对象为 hero + 说明句（明细数据与 hero 同源
+ * data.criticalValue/criticalValueExact 同帧更新，读数窗语义登记于实施报告）。
+ *
+ * 用法：node scripts/check-functional.mjs（不新增 npm scripts 条目，§8-C1）
+ */
+import { existsSync, readdirSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import net from "node:net";
+
+/** 驱动目录（env 可覆盖；缺省仓库外 scratch） */
+const DRV_DIR = process.env.WF_SWEEP_DRV || "F:/ZCodeData/tmp-sweepdrv";
+
+/** ms-playwright 缓存根（Windows %LOCALAPPDATA%；其余平台 ~/.cache） */
+function msPlaywrightRoot() {
+  const local = process.env.LOCALAPPDATA;
+  if (local && existsSync(join(local, "ms-playwright"))) return join(local, "ms-playwright");
+  const home = process.env.HOME || process.env.USERPROFILE;
+  const p = home ? join(home, ".cache", "ms-playwright") : "";
+  return p && existsSync(p) ? p : "";
+}
+
+/** chromium 可执行探测：chromium-1228 起逐目录探测（取存在 chrome.exe 的最高修订） */
+function findChromiumExe() {
+  const root = msPlaywrightRoot();
+  if (!root) return "";
+  const dirs = readdirSync(root)
+    .filter((d) => /^chromium-\d+$/.test(d) && Number(d.split("-")[1]) >= 1228)
+    .sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1]));
+  for (const d of dirs) {
+    const candidates = [
+      join(root, d, "chrome-win64", "chrome.exe"),
+      join(root, d, "chrome-win", "chrome.exe"),
+      join(root, d, "chrome-linux", "chrome"),
+    ];
+    for (const exe of candidates) {
+      if (existsSync(exe)) return exe;
+    }
+  }
+  return "";
+}
+
+/** 本机空闲端口探测（起服用；占用则顺延） */
+async function probeFreePort(start) {
+  const tryPort = (p) =>
+    new Promise((resInner) => {
+      const srv = net.createServer();
+      srv.once("error", () => resInner(tryPort(p + 1)));
+      srv.once("listening", () => srv.close(() => resInner(p)));
+      srv.listen(p, "127.0.0.1");
+    });
+  return tryPort(start);
+}
+
+// ---------------------------------------------------------------------------
+// 页面读取辅助（全部经 driver.evaluate 页面上下文执行；标签三语只列 zh-CN 基准 +
+// en 兜底——门禁跑缺省语言 zh-CN，标签不匹配会以 MISSING_FIELD 显式失败而非静默）
+// ---------------------------------------------------------------------------
+const FIELD_LABELS = {
+  expense: ["每月开销", "Monthly expense"],
+  nominal: ["年投资回报率（未扣物价上涨）", "Yearly investment return"],
+  inflation: ["通胀率（每年）", "Inflation (per year)"],
+  childCount: ["孩子数量", "Number of children"],
+  childCost: ["单孩成本", "Cost per child"],
+  health: ["终身健康预留", "Lifetime health reserve"],
+  major: ["买房等重大投入", "Major one-time outlay"],
+  assets: ["已有资产（选填）", "Current assets"],
+};
+
+const SNAP_SNIPPET = `(() => {
+  const norm = (s) => String(s).replace(/\\s+/g, "");
+  const readField = (labels) => {
+    for (const field of document.querySelectorAll(".wf-field")) {
+      const labelEl = field.querySelector(".wf-field-label .arco-typography");
+      if (!labelEl) continue;
+      const t = norm(labelEl.textContent || "");
+      if (labels.some((l) => norm(l) === t)) {
+        const input = field.querySelector("input");
+        return input ? input.value : null;
+      }
+    }
+    return null;
+  };
+  const hero = document.querySelector(".wf-big-number");
+  const line = document.querySelector(".wf-output-line");
+  return {
+    expense: readField(${JSON.stringify(FIELD_LABELS.expense)}),
+    nominal: readField(${JSON.stringify(FIELD_LABELS.nominal)}),
+    inflation: readField(${JSON.stringify(FIELD_LABELS.inflation)}),
+    childCount: readField(${JSON.stringify(FIELD_LABELS.childCount)}),
+    childCost: readField(${JSON.stringify(FIELD_LABELS.childCost)}),
+    health: readField(${JSON.stringify(FIELD_LABELS.health)}),
+    major: readField(${JSON.stringify(FIELD_LABELS.major)}),
+    assets: readField(${JSON.stringify(FIELD_LABELS.assets)}),
+    heroText: hero ? hero.textContent : null,
+    summaryText: line ? line.textContent : null,
+  };
+})()`;
+
+const num = (v) => {
+  if (v === null || v === undefined) return NaN;
+  const n = parseFloat(String(v).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : NaN;
+};
+
+/** 说明句数值解析：zh 口径「X 万」（X 万元）→ ×10000；en「X million」→ ×1e6；
+ *  其余按裸数解析（展示币种非 CNY 不在本门禁矩阵——缺省 zh-CN） */
+function parseSummaryWan(text) {
+  if (!text) return NaN;
+  const wan = text.match(/([\d.,]+)\s*万/);
+  if (wan) return num(wan[1]) * 10000;
+  const mil = text.match(/([\d.,]+)\s*million/i);
+  if (mil) return num(mil[1]) * 1_000_000;
+  return NaN;
+}
+
+const parseMoneyText = (text) => {
+  if (!text) return NaN;
+  const cleaned = String(text).replace(/[^\d.]/g, "");
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : NaN;
+};
+
+/** 独立推导（§6.2 公式；输入 = 表单实读值） */
+function derive(f) {
+  const realPct = f.nominal - f.inflation;
+  const reserves = (f.childCount > 0 ? f.childCount * f.childCost : 0) + f.health + f.major;
+  const mult = realPct > 0 ? 1200 / realPct : NaN;
+  const critical = realPct > 0 ? f.expense * mult + reserves : NaN;
+  const fisherPct = ((1 + f.nominal / 100) / (1 + f.inflation / 100) - 1) * 100;
+  const exact = fisherPct > 0 ? (f.expense * 1200) / fisherPct + reserves : NaN;
+  return { realPct, mult, critical, fisherPct, exact };
+}
+
+async function main() {
+  // ---- SKIPPED 语义：环境缺驱动三查（与 check-zero-scroll 同款） ----
+  const missing = [];
+  if (!existsSync(DRV_DIR)) missing.push(`驱动目录 ${DRV_DIR}`);
+  let requireFromDrv = null;
+  let playwrightCore = null;
+  if (missing.length === 0) {
+    try {
+      requireFromDrv = createRequire(join(DRV_DIR, "package.json"));
+      playwrightCore = requireFromDrv("playwright-core");
+    } catch {
+      missing.push(`playwright-core（${DRV_DIR}/node_modules）`);
+    }
+  }
+  const chromiumExe = missing.length === 0 ? findChromiumExe() : "";
+  if (missing.length === 0 && !chromiumExe) missing.push("ms-playwright chromium 可执行（≥1228）");
+  if (missing.length > 0) {
+    console.log(`SKIPPED（环境缺驱动：${missing.join("；")}）`);
+    console.log(`[check-functional] 摘要 JSON：${JSON.stringify({ skipped: true, missing })}`);
+    process.exitCode = 0;
+    return;
+  }
+
+  const distDir = resolve(process.cwd(), "dist");
+  if (!existsSync(distDir)) {
+    console.error("[check-functional] 未找到 dist/——请先 npm run build");
+    process.exitCode = 1;
+    return;
+  }
+  const port = await probeFreePort(4210);
+  const serve = spawn(process.execPath, [join(DRV_DIR, "serve-dist.mjs"), distDir, String(port)], {
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let serveErr = "";
+  serve.stderr.on("data", (d) => {
+    serveErr += String(d);
+  });
+  const base = `http://127.0.0.1:${port}/wealth-freedom-planner/`;
+
+  const { chromium } = playwrightCore;
+  const browser = await chromium.launch({ executablePath: chromiumExe, headless: true, args: ["--no-proxy-server"] });
+  // serviceWorkers: block——PWA 首次激活的 controllerchange 会触发 location.reload()
+  // （vite-plugin-pwa registerSW 自动更新链路），mid-round 重载把表单与组件态打回默认
+  // （联调实测：click 日志为空数组 = 文档已换新）。门禁进程内禁 SW，杜绝该重载源。
+  const context = await browser.newContext({ viewport: { width: 1536, height: 758 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+  const page = await context.newPage();
+  const failures = [];
+  let checks = 0;
+  // 全局看门狗（P16 实现轮加固）：任何阶段卡死（导航挂起/evaluate 不决）→ 10 分钟
+  // 强制收口退出 1，不静默悬挂（异常路径 serve/browser 必经 finally 关闭——退出即关）
+  const watchdog = setTimeout(() => {
+    console.error(`[check-functional] WATCHDOG 10 分钟未收口，强制退出（已记断言 ${checks} 项、失败 ${failures.length} 项）`);
+    process.exitCode = 1;
+    process.exit(1);
+  }, 600000);
+
+  const fail = (viewport, step, msg) => {
+    failures.push({ viewport, step, msg });
+    console.error(`  FAIL ${viewport} / ${step}：${msg}`);
+  };
+
+  const gotoFreedom = async () => {
+    await page.goto(`${base}?task=freedom`, { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForSelector(".atlas-page:not([hidden])", { timeout: 20000 });
+    await page.waitForTimeout(600); // wasm 就绪 + 首帧落定
+  };
+  const snap = async () => page.evaluate(SNAP_SNIPPET);
+
+  /** 字段值缓存（Node 侧持久）：槽页/折叠态使部分字段暂离 DOM（store 值不变）——
+   *  每次快照把「本次读到的非空值」并入缓存，推导一律用合并视图（每字段在值变化
+   *  时必可见并刷新缓存：改值动作本身就发生在该字段可见页）。 */
+  const fieldCache = {};
+  const mergeCache = (f) => {
+    for (const key of Object.keys(FIELD_LABELS)) {
+      const n = num(f[key]);
+      if (Number.isFinite(n)) fieldCache[key] = n;
+    }
+    return {
+      expense: fieldCache.expense,
+      nominal: fieldCache.nominal,
+      inflation: fieldCache.inflation,
+      childCount: fieldCache.childCount,
+      childCost: fieldCache.childCost,
+      health: fieldCache.health,
+      major: fieldCache.major,
+      assets: fieldCache.assets,
+      heroText: f.heroText,
+      summaryText: f.summaryText,
+    };
+  };
+  const snapCached = async () => mergeCache(await snap());
+  const cachedDerive = () =>
+    derive({
+      expense: fieldCache.expense,
+      nominal: fieldCache.nominal,
+      inflation: fieldCache.inflation,
+      childCount: fieldCache.childCount ?? 0,
+      childCost: fieldCache.childCost ?? 0,
+      health: fieldCache.health ?? 0,
+      major: fieldCache.major ?? 0,
+    });
+
+  /** 表单值齐全性（读不到字段 = MISSING_FIELD 显式失败，不静默；childCount/childCost
+   *  在育儿关闭态不渲染，容许缺失——推导按 0 口径） */
+  function assertFormReadable(viewport, step, f) {
+    for (const key of Object.keys(FIELD_LABELS)) {
+      if (f[key] === null || f[key] === undefined || Number.isNaN(num(f[key]))) {
+        if (key === "childCount" || key === "childCost") continue;
+        fail(viewport, step, `MISSING_FIELD ${key}（标签未命中：${FIELD_LABELS[key].join(" / ")}）`);
+      }
+    }
+  }
+
+  /** 槽页/折叠导航：堆叠档切「构成明细」读明细，读毕切回「基础参数」 */
+  const clickSegOption = async (labelNorm) => {
+    return page.evaluate((want) => {
+      const norm = (s) => String(s).replace(/\s+/g, "");
+      for (const input of document.querySelectorAll(".wf-segbar input")) {
+        const label = input.closest("label") || input;
+        if (norm(label.textContent || "") === norm(want)) {
+          if (!input.checked) input.click();
+          return true;
+        }
+      }
+      return false;
+    }, labelNorm);
+  };
+
+  /** 明细全部行（分页逐页收集；返回 {标签: 值文本}） */
+  const readAllBreakdownRows = async () => {
+    const rows = {};
+    for (let i = 0; i < 8; i += 1) {
+      const got = await page.evaluate(() => {
+        const out = {};
+        for (const row of document.querySelectorAll(".wf-breakdown-row")) {
+          const l = (row.querySelector(".wf-breakdown-label")?.textContent || "").trim();
+          const v = (row.querySelector(".wf-breakdown-value")?.textContent || "").trim();
+          if (l) out[l] = v;
+        }
+        const nextBtn = [...document.querySelectorAll(".wf-slot-pager button")].find(
+          (b) => b.textContent.trim() === "›" && !b.disabled && b.getBoundingClientRect().width > 0,
+        );
+        return { out, hasNext: Boolean(nextBtn) };
+      });
+      Object.assign(rows, got.out);
+      if (!got.hasNext) break;
+      await page.evaluate(() => {
+        const b = [...document.querySelectorAll(".wf-slot-pager button")].find(
+          (x) => x.textContent.trim() === "›" && !x.disabled && x.getBoundingClientRect().width > 0,
+        );
+        if (b) b.click();
+      });
+      await page.waitForTimeout(120);
+    }
+    return rows;
+  };
+
+  /** 槽页导航原语：前进/后退分页器 + 双栏折叠头（供改值/开关寻找可见字段） */
+  const navStep = async () => {
+    const act = await page.evaluate(() => {
+      const visibleBtns = [...document.querySelectorAll(".wf-slot-pager button")].filter(
+        (x) => !x.disabled && x.getBoundingClientRect().width > 0 && !x.closest("[hidden]"),
+      );
+      const fwd = visibleBtns.find((x) => x.textContent.trim() === "›");
+      if (fwd) {
+        fwd.click();
+        return "fwd";
+      }
+      const back = visibleBtns.find((x) => x.textContent.trim() === "‹");
+      if (back) {
+        back.click();
+        return "back";
+      }
+      const b = document.querySelector(".wf-core-toggle");
+      if (b && b.getBoundingClientRect().width > 0 && !b.closest("[hidden]")) {
+        b.click();
+        return "toggle";
+      }
+      return null;
+    });
+    if (act) await page.waitForTimeout(act === "toggle" ? 260 : 170);
+    return act;
+  };
+
+  /** 改值（受信任事件管线）：定位器定位字段 input → locator.fill（真实输入事件，
+   *  与用户键入同管线——合成 dispatchEvent 在 Arco InputNumber 内部提交时序下曾致
+   *  状态竞态，联调实证）→ Enter；不可见 → navStep 导航后重试 */
+  const setField = async (viewport, step, labels, value) => {
+    const lastLabel = labels[0];
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const input = page.locator(`.wf-field:has-text(${JSON.stringify(lastLabel)}) input`).first();
+      try {
+        await input.waitFor({ state: "visible", timeout: 1200 });
+        await input.fill(String(value));
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(80);
+        return true;
+      } catch {
+        const acted = await navStep();
+        if (!acted) break;
+      }
+    }
+    const dump = await page.evaluate(() =>
+      [...document.querySelectorAll(".wf-field")]
+        .map((f) => (f.querySelector(".wf-field-label .arco-typography")?.textContent || "?").trim().slice(0, 24))
+        .join(" | ") +
+      " ;; switches=" + [...document.querySelectorAll(".wf-field [role=switch]")].map((x) => x.getAttribute("aria-checked")).join(",") +
+      " ;; core=" + (document.querySelector(".wf-core-toggle")?.getAttribute("aria-expanded") ?? "none") +
+      " ;; hero=" + (document.querySelector(".wf-big-number")?.textContent ?? "none") +
+      " ;; clicks=" + JSON.stringify((window.__click2 || []).slice(-10)) +
+      " ;; swlog=" + JSON.stringify((window.__swlog || []).filter((x, i, a) => i === 0 || x.split(" ").slice(1).join(" ") !== a[i - 1].split(" ").slice(1).join(" ")).slice(-14)),
+    );
+    fail(viewport, step, `FILL_FAILED ${lastLabel}（定位器不可见/不可填充）；在册字段：${dump}`);
+    return false;
+  };
+
+  /** 育儿开关（计划要孩子 → 开；受信任点击 + 效果验证——孩子字段入场；未生效重试
+   *  最多 3 轮） */
+  const enableChildren = async (viewport, step) => {
+    for (let round = 0; round < 3; round += 1) {
+      const sw = page.locator('.wf-field:has-text("计划要孩子") [role=switch]').first();
+      try {
+        await sw.waitFor({ state: "visible", timeout: 1200 });
+        const checked = await sw.getAttribute("aria-checked");
+        if (checked !== "true") await sw.click();
+      } catch {
+        const acted = await navStep();
+        if (!acted) {
+          fail(viewport, step, "SWITCH_NOT_FOUND 计划要孩子（导航后仍不可见）");
+          return false;
+        }
+        continue;
+      }
+      // 效果验证：孩子字段（孩子数量）入场即视为开启成功
+      const cost = page.locator('.wf-field:has-text("孩子数量") input').first();
+      try {
+        await cost.waitFor({ state: "visible", timeout: 2000 });
+        return true;
+      } catch {
+        console.error(`  WARN ${viewport} / ${step}：开关点击未生效（第 ${round + 1} 轮），重试`);
+      }
+    }
+    fail(viewport, step, "SWITCH_NOT_EFFECTIVE 计划要孩子（3 轮点击+验证未生效）");
+    return false;
+  };
+
+  /** 1.5s 窗：hero + 说明句与推导一致（≥5 次轮询；窗内出现一致即通过；
+   *  推导输入 = 缓存合并视图——暂离 DOM 的字段取 store 侧缓存值） */
+  const pollReadings = async (viewport, step, tagText) => {
+    let last = null;
+    for (let i = 0; i < 10; i += 1) {
+      await page.waitForTimeout(150);
+      const f = await snapCached();
+      checks += 1;
+      const d = cachedDerive();
+      last = { f, d };
+      const heroV = parseMoneyText(f.heroText);
+      const sumV = parseSummaryWan(f.summaryText);
+      const tol = Math.max(2, Math.abs(d.critical) * 0.0001);
+      const heroOk = Number.isFinite(d.critical) && Math.abs(heroV - d.critical) <= tol;
+      // 说明句为「X.X 万」1 位小数口径——显示粒度 ±500 元（0.05 万），容差按粒度给足
+      const sumOk = Number.isFinite(d.critical) && Math.abs(sumV - d.critical) <= Math.max(600, tol);
+      if (heroOk && sumOk) return { ok: true, f, d };
+    }
+    const d = last.d;
+    fail(
+      viewport,
+      step,
+      `READINGS_MISMATCH(${tagText}) 1.5s 窗内未一致：hero="${last.f.heroText}"（推导 ${Math.round(d.critical)}）、summary="${last.f.summaryText}"（推导 ${Math.round(d.critical)}）、表单(合并视图) expense=${fieldCache.expense} nominal=${fieldCache.nominal} inflation=${fieldCache.inflation} children=${fieldCache.childCount}×${fieldCache.childCost} health=${fieldCache.health} major=${fieldCache.major}`,
+    );
+    return { ok: false, f: last.f, d: last.d };
+  };
+
+  /** 明细合计 + 精确口径行断言（堆叠档经入口行切槽页；行标签按 zh-CN 基准） */
+  const assertBreakdown = async (viewport, step, d) => {
+    await clickSegOption("构成明细");
+    await page.waitForTimeout(360);
+    const rows = await readAllBreakdownRows();
+    const find = (prefixes) => {
+      for (const [k, v] of Object.entries(rows)) {
+        if (prefixes.some((p) => k.startsWith(p))) return v;
+      }
+      return null;
+    };
+    checks += 1;
+    const totalText = find(["合计（参考线）", "Total"]);
+    const totalV = parseMoneyText(totalText);
+    const tol = Math.max(2, Math.abs(d.critical) * 0.0001);
+    if (!(Number.isFinite(totalV) && Math.abs(totalV - d.critical) <= tol)) {
+      fail(viewport, step, `BREAKDOWN_TOTAL_MISMATCH 明细合计="${totalText}"（推导 ${Math.round(d.critical)}）；全部行：${JSON.stringify(rows)}`);
+    }
+    checks += 1;
+    const exactText = find(["按精确公式的参考线", "By exact"]);
+    const exactV = parseMoneyText(exactText);
+    if (!(Number.isFinite(exactV) && Math.abs(exactV - d.exact) <= tol)) {
+      fail(viewport, step, `BREAKDOWN_EXACT_MISMATCH 精确口径="${exactText}"（费雪推导 ${Math.round(d.exact)}）`);
+    }
+    // 堆叠档切回基础参数（双栏无该选项，no-op）
+    await clickSegOption("基础参数");
+    await page.waitForTimeout(240);
+  };
+
+  /** 已有资产回归轮：三读数与改值前一致（推导值 = 改值前基线值） */
+  const regressionAssets = async (viewport, step, before) => {
+    const okSet = await setField(viewport, step, FIELD_LABELS.assets, 50000);
+    if (!okSet) return;
+    await page.waitForTimeout(1500);
+    const f = await snap();
+    checks += 1;
+    const heroV = parseMoneyText(f.heroText);
+    const sumV = parseSummaryWan(f.summaryText);
+    const tol = 100;
+    const heroOk = Math.abs(heroV - before.critical) <= tol;
+    const sumOk = Math.abs(sumV - before.critical) <= Math.max(600, tol);
+    if (!(heroOk && sumOk)) {
+      fail(
+        viewport,
+        step,
+        `ASSETS_REGRESSION_MISMATCH 资产改值后读数漂移：hero="${f.heroText}"（改值前 ${Math.round(before.critical)}）、summary="${f.summaryText}"——已有资产不应进基线推导`,
+      );
+    }
+    // 归零复位（后续轮基于 0 资产口径；进度环退场）
+    await setField(viewport, step, FIELD_LABELS.assets, 0);
+    await page.waitForTimeout(900);
+  };
+
+  // ---- 视口轮次 ----
+  const V1536 = "1536x758(双栏)";
+  const V1093 = "1093x508(堆叠)";
+  const V320 = "320x568(紧凑堆叠)";
+  const phase = (name) => console.log(`[check-functional] phase: ${name}`);
+
+  try {
+    // —— 双栏档全轮（1536×758） ——
+    phase("1536×758 双栏全轮");
+    await gotoFreedom();
+    // 基线两相游览（主会话裁决 2026-12-02 §8-C7 适配：读取实际折叠态而非假设默认折叠）：
+    // 先采样当前可见态；若另一相字段（预留组或通胀率）不在位，翻转一次补采再切回展开态
+    // （保持展开供通胀改值步直达）。推导一律用缓存合并视图。
+    mergeCache(await snap());
+    const initExpanded = await page.evaluate(() => {
+      const b = document.querySelector(".wf-core-toggle");
+      return b && b.getBoundingClientRect().width > 0 ? b.getAttribute("aria-expanded") : null;
+    });
+    if (initExpanded === "true") {
+      if (fieldCache.health == null || fieldCache.major == null) {
+        await page.evaluate(() => document.querySelector(".wf-core-toggle")?.click());
+        await page.waitForTimeout(320);
+        mergeCache(await snap());
+        await page.evaluate(() => document.querySelector(".wf-core-toggle")?.click());
+        await page.waitForTimeout(320);
+      }
+    } else if (initExpanded === "false") {
+      await page.evaluate(() => document.querySelector(".wf-core-toggle")?.click());
+      await page.waitForTimeout(320);
+      mergeCache(await snap());
+    }
+    assertFormReadable(V1536, "baseline", {
+      expense: fieldCache.expense, nominal: fieldCache.nominal, inflation: fieldCache.inflation,
+      childCount: fieldCache.childCount, childCost: fieldCache.childCost,
+      health: fieldCache.health, major: fieldCache.major, assets: fieldCache.assets,
+    });
+    {
+      checks += 1;
+      const f0 = await snapCached();
+      const d0 = cachedDerive();
+      const heroV0 = parseMoneyText(f0.heroText);
+      if (!(Number.isFinite(heroV0) && Math.abs(heroV0 - d0.critical) <= Math.max(2, Math.abs(d0.critical) * 0.0001))) {
+        fail(V1536, "baseline", `基线读数不一致 hero="${f0.heroText}"（推导 ${Math.round(d0.critical)}）`);
+      }
+      const r = await pollReadings(V1536, "baseline", "基线");
+      await assertBreakdown(V1536, "baseline", r.d);
+    }
+
+    // 改值序列（§6.2）：每步 1.5s 窗断言（expense/nominal 首屏恒可见；inflation 折叠槽已展开）
+    const steps = [
+      { name: "月开销2990→5000", labels: FIELD_LABELS.expense, value: 5000 },
+      { name: "名义回报率4.5→6", labels: FIELD_LABELS.nominal, value: 6 },
+      { name: "通胀率2→3", labels: FIELD_LABELS.inflation, value: 3 },
+    ];
+    for (const s of steps) {
+      if (!(await setField(V1536, s.name, s.labels, s.value))) continue;
+      const r2 = await pollReadings(V1536, s.name, s.name);
+      await assertBreakdown(V1536, s.name, r2.d);
+    }
+    // 计划要孩子开启 + 单孩成本改值：开关在折叠槽默认态——先收起折叠头（预留组回场）
+    await page.evaluate(() => {
+      const b = document.querySelector(".wf-core-toggle");
+      if (b && b.getBoundingClientRect().width > 0 && b.getAttribute("aria-expanded") === "true") b.click();
+    });
+    await page.waitForTimeout(320);
+    // 开关与单孩成本紧邻执行（联调实证：开启后与槽断言交错时序下 store 的 childCount
+    // 会回到 0——Arco 受控回写时序窗口；紧邻执行消除该窗口，断言在两改值后统一走窗）。
+    // 已开启（childCount ≥1）则直接改成本，跳过开关。
+    let childrenChanged = true;
+    if (num((await snap()).childCount) < 1) {
+      childrenChanged = await enableChildren(V1536, "计划要孩子开启");
+      if (childrenChanged) {
+        // 开关落地即趁字段组在位原子改单孩成本
+        const costFilled = await setField(V1536, "单孩成本改值", FIELD_LABELS.childCost, 700000);
+        if (!costFilled) {
+          // 字段组瞬态让位（折叠头被其它导航动作翻开）：翻回预留组重试一轮
+          await page.evaluate(() => {
+            const b = document.querySelector(".wf-core-toggle");
+            if (b && b.getBoundingClientRect().width > 0 && b.getAttribute("aria-expanded") === "true") b.click();
+          });
+          await page.waitForTimeout(320);
+          await setField(V1536, "单孩成本改值(重试)", FIELD_LABELS.childCost, 700000);
+        }
+        mergeCache(await snap());
+        const r3 = await pollReadings(V1536, "计划要孩子开启+单孩成本改值", "育儿开启+成本");
+        await assertBreakdown(V1536, "计划要孩子开启+单孩成本改值", r3.d);
+      } else {
+        fail(V1536, "计划要孩子开启", "开关未生效（childCount 仍 <1）");
+        childrenChanged = false;
+      }
+    }
+    if (!childrenChanged) {
+      // 开关未生效路径：仍按既有口径断言当前读数一致（不虚报）
+      mergeCache(await snap());
+      const r3 = await pollReadings(V1536, "计划要孩子开启(未生效)", "育儿未生效");
+      await assertBreakdown(V1536, "计划要孩子开启(未生效)", r3.d);
+    }
+    // 健康 / 重大投入（同在预留组，已可见）
+    for (const s of [
+      { name: "健康预留→300000", labels: FIELD_LABELS.health, value: 300000 },
+      { name: "重大投入→100000", labels: FIELD_LABELS.major, value: 100000 },
+    ]) {
+      if (!(await setField(V1536, s.name, s.labels, s.value))) continue;
+      const r5 = await pollReadings(V1536, s.name, s.name);
+      await assertBreakdown(V1536, s.name, r5.d);
+    }
+    // 已有资产回归轮（读数不变口径；改值前基线 = 缓存推导值）
+    {
+      await regressionAssets(V1536, "已有资产回归轮", cachedDerive());
+    }
+
+  // —— 形态切换跨 1200 边界：1536 → 1093（堆叠档复测一轮改值一致性，覆盖 §1 重绑链路） ——
+  phase("1536→1093 跨界（堆叠档复测）");
+  await page.setViewportSize({ width: 1093, height: 508 });
+  await page.waitForTimeout(700);
+  {
+    mergeCache(await snap());
+    const r0 = await pollReadings(V1093, "resize-1093 形态切换后基线", "切换后基线");
+    await assertBreakdown(V1093, "resize-1093 基线", r0.d);
+    for (const s of [
+      { name: "月开销→5500", labels: FIELD_LABELS.expense, value: 5500 },
+      { name: "名义回报率→5.5", labels: FIELD_LABELS.nominal, value: 5.5 },
+    ]) {
+      if (!(await setField(V1093, s.name, s.labels, s.value))) continue;
+      const r2 = await pollReadings(V1093, s.name, s.name);
+      await assertBreakdown(V1093, s.name, r2.d);
+    }
+  }
+
+  // —— 跨回边界：1093 → 1536（反方向切换复测一步；通胀槽保持上轮展开态可达） ——
+  phase("1093→1536 回切复测");
+  await page.setViewportSize({ width: 1536, height: 758 });
+  await page.waitForTimeout(700);
+  {
+    mergeCache(await snap());
+    await pollReadings(V1536, "resize-back-1536 基线", "回切基线");
+    if (await setField(V1536, "通胀率→2.5", FIELD_LABELS.inflation, 2.5)) {
+      await pollReadings(V1536, "通胀率→2.5", "回切后改值");
+    }
+  }
+
+  // —— 紧凑堆叠档（320×568）复测一轮 ——
+  phase("320×568 紧凑堆叠复测");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.waitForTimeout(700);
+  {
+    mergeCache(await snap());
+    const r0 = await pollReadings(V320, "resize-320 基线", "320 基线");
+    await assertBreakdown(V320, "resize-320 基线", r0.d);
+    for (const s of [
+      { name: "月开销→4500", labels: FIELD_LABELS.expense, value: 4500 },
+      { name: "健康预留→250000", labels: FIELD_LABELS.health, value: 250000 },
+    ]) {
+      if (!(await setField(V320, s.name, s.labels, s.value))) continue;
+      const r2 = await pollReadings(V320, s.name, s.name);
+      await assertBreakdown(V320, s.name, r2.d);
+    }
+  }
+
+    clearTimeout(watchdog);
+  } finally {
+    // 退出即关（P16 §6.2 铁律）：异常/看门狗路径同样收口，零残留进程
+    try {
+      await browser.close();
+    } catch {
+      /* 已关闭 */
+    }
+    serve.kill();
+  }
+  if (serveErr.trim()) {
+    console.error(`[check-functional] 静态服务 stderr：${serveErr.trim().slice(0, 400)}`);
+  }
+  console.log(
+    `[check-functional] 汇总：断言 ${checks} 项、失败 ${failures.length} 项（视口 1536×758 双栏全轮 + 1093×508 堆叠跨界复测 + 1536 回切 + 320×568 紧凑复测；1.5s 窗语义 = 窗内达到一致即通过，轮询 10×150ms）。`,
+  );
+  console.log(
+    `[check-functional] 摘要 JSON：${JSON.stringify({ checks, failures: failures.length })}`,
+  );
+  process.exitCode = failures.length > 0 ? 1 : 0;
+}
+
+main().catch((e) => {
+  console.error(`[check-functional] runner 异常：${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+  process.exitCode = 1;
+});

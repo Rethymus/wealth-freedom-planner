@@ -13,7 +13,7 @@ import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { effectiveReverse, reverseUnlockPatch } from "../../store/effectiveInputs";
 import { AmountField, FieldRow, FieldTip, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
-import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, useShortViewport } from "../hooks";
+import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, useShortViewport, useVeryShortViewport } from "../hooks";
 
 const { Text } = Typography;
 
@@ -197,6 +197,15 @@ export default function ReversePanel() {
    *  页根 500>460 实测——整叶内容与页框等高，任何 ±1px 抖动即溢出+回退闪现）——
    *  深矮档并入窄档分页承载（槽内四页），内容压至页框内稳定零滚动 */
   const isShort = useShortViewport();
+  /** P16 三方验收 R2（高 §7-2）：≥768 分页态页密度——四页（字段 3+3 / 算例 / 结果）
+   *  在 1536×758（pane 503）每页仅 114–172px 内容、卡下半空白 65.8%（331px）实测；
+   *  深矮档（H<660）再降一档：1093×508 pane 243，六字段 216+分页器 24 = 240 恰容，
+   *  结果+算例+同步 ≈178+24 = 202 恰容——两档均收口为两页（页 0 = 六字段两列三行；
+   *  页 1 = 读数 + 算例 + 同步/恢复），信息路径零丢失。非深矮档页 0 并带读数表
+   *  （1536：字段 272 + 读数 88 + 分页器 28 = 388 ≤ 503，空白 23%）——编辑即见结果；
+   *  页 1 = 算例 + 同步/恢复（工具页）。<768 窄档四页承载不变（en 字段页 236 单页
+   *  已超半槽，六字段不可并页）。 */
+  const isVeryShort = useVeryShortViewport();
   /** V2（第 1 轮视觉验收 P0）：双栏右栏容器 ~596px，viewport 级 md:3 横排内容宽
    *  748px 溢出被 tabs 裁切层静默裁掉（「回报杠杆年限 4.8 年」整列不可见）。
    *  ≥1200 双栏激活时切单列键值行（label|value 逐行纵排，最长 label ~250px 容得下）；
@@ -305,15 +314,77 @@ export default function ReversePanel() {
    *  与同步/恢复、页 3 = 读数与口径注——信息路径零丢失。≥768 整叶承载不变（桌面预算
    *  在册：1366×650 en 337 ≤ pane 343）。 */
   if (isNarrow || isShort) {
-    const safeRevPage = Math.min(revPage, 3);
+    /* P16 主会话裁决 2026-12-02（§7-2 R1 分页律）：
+       - ≥768 矮档（twoPage）：2 页（深矮档 3 页——1093×508 pane 243 装不下双 FieldRow+分页器
+         248，读数表上提首页「结果即见」）；
+       - <768 非深矮（narrowThree，375×667 槽 370 可用 334）：3 页（全六字段 3 行×2 列
+         246–282px / 读数 241–298px / 算例与同步 138–178px——原 4 页拆分使页 0 仅 164px、
+         空白 58.9% 属 R1 缺陷；3 页为数学最小页数）；
+       - <768 深矮（360×640 / 320×568 单列字段）：4 页原承载不变。 */
+    const twoPage = !isNarrow;
+    const narrowThree = isNarrow && !isVeryShort;
+    const revTotal = twoPage ? (isVeryShort ? 3 : 2) : narrowThree ? 3 : 4;
+    const safeRevPage = Math.min(revPage, revTotal - 1);
     return (
       /* P14 案例④（IC-4）：分页态槽盒定格致密——wf-reverse-paged 标记 ≥768 档
          .wf-slot 定格（flex: 0 0 auto，恢复 SlotBox 请求高 200 下限语义，勿被
-         .wf-slot flex:1 1 0 拉满；<768 窄档零触碰，F-02 修复语义保值） */
-      <div ref={hostRef} className="wf-reverse-paged">
-        <SlotBox height={200}>
+         .wf-slot flex:1 1 0 拉满；<768 窄档零触碰，F-02 修复语义保值）。
+         P16 R2：≥768 两页态挂 wf-reverse-paged-2 标记——样式层撤定格（槽吃 pane
+         真实剩余高，六字段+读数页填充；四页窄档定格语义保值） */
+      <div ref={hostRef} className={twoPage ? "wf-reverse-paged wf-reverse-paged-2" : "wf-reverse-paged"}>
+        <SlotBox height={twoPage ? 0 : 200}>
           <div className="wf-slot-body">
-            {safeRevPage <= 1 ? (
+            {twoPage ? (
+              safeRevPage === 0 ? (
+                <>
+                  <FieldRow className="wf-slot-row">
+                    <ReverseFields twoUp page={0} perPage={3} />
+                  </FieldRow>
+                  {isVeryShort ? (
+                    /* R2 深矮档：读数表上提首页（结果即见） */
+                    resultsBlock
+                  ) : (
+                    <FieldRow className="wf-slot-row">
+                      <ReverseFields twoUp page={1} perPage={3} />
+                    </FieldRow>
+                  )}
+                  {/* 非深矮档：编辑即见结果（读数表 md:3 单行 88px） */}
+                  {isVeryShort ? null : resultsBlock}
+                </>
+              ) : safeRevPage === 1 ? (
+                isVeryShort ? (
+                  <FieldRow className="wf-slot-row">
+                    <ReverseFields twoUp page={1} perPage={3} />
+                  </FieldRow>
+                ) : (
+                  <>
+                    {exampleBar}
+                    {syncButton}
+                    {restoreButton}
+                  </>
+                )
+              ) : (
+                <>
+                  {exampleBar}
+                  {syncButton}
+                  {restoreButton}
+                </>
+              )
+            ) : narrowThree ? (
+              safeRevPage === 0 ? (
+                <FieldRow className="wf-slot-row">
+                  <ReverseFields twoUp />
+                </FieldRow>
+              ) : safeRevPage === 1 ? (
+                resultsBlock
+              ) : (
+                <>
+                  {exampleBar}
+                  {syncButton}
+                  {restoreButton}
+                </>
+              )
+            ) : safeRevPage <= 1 ? (
               <FieldRow className="wf-slot-row">
                 <ReverseFields twoUp page={safeRevPage} perPage={3} />
               </FieldRow>
@@ -326,7 +397,7 @@ export default function ReversePanel() {
             ) : (
               resultsBlock
             )}
-            <SlotPager label={t("advanced.reverseTitle")} total={4} page={safeRevPage} onPage={setRevPage} />
+            <SlotPager label={t("advanced.reverseTitle")} total={revTotal} page={safeRevPage} onPage={setRevPage} />
           </div>
         </SlotBox>
       </div>
@@ -390,11 +461,14 @@ export function ReverseCard() {
   const [editPage, setEditPage] = useState(0);
   /** ≤480 紧档：口径注全文下沉 FieldTip（P5 口径；槽 260 内与 Descriptions 共存） */
   const isCompact = useIsCompactViewport();
-  /** 矮视口档（hooks useShortViewport）：卡 190 + 编辑分页 3 页×2 字段 + 口径注视觉隐藏
-   *  （sr-only，读屏可达——1200×800 双栏右列页栈回预算，F2 修复轮） */
+  /** 矮视口档（hooks useShortViewport）：口径注视觉隐藏（sr-only，读屏可达）。
+   *  P16 三方验收 R2（高 §7-2）：编辑分页 2 字段/页 × 3 页使固定高卡下半留白 63-66%
+   *  （1536×758/1366×635 实测）——改 3 字段/页 × 2 页（两列栅格 2 行 ≈108 + 切换条
+   *  44 = 152，编辑态 minHeight 170 语义卡随内容生长至 ~196 含算例行，仍 ≤ 228 桌面
+   *  定值；A-9「3 行省 60px」同族收口），页数 3→2、单页密度翻倍 */
   const isShort = useShortViewport();
-  /** 编辑分页总数随档位变化（2↔3），页码越界钳制（跨档停留不悬空） */
-  const editTotal = isShort ? 3 : 2;
+  /** 编辑分页总数恒 2（3 字段/页 × 2 页），页码越界钳制（跨档停留不悬空） */
+  const editTotal = 2;
   const safeEditPage = Math.min(editPage, editTotal - 1);
 
   const syncFromBaseline = () => {
@@ -432,7 +506,10 @@ export function ReverseCard() {
       />
       {view === "result" ? (
         <div className="wf-reverse-card-body">
-          {loading ? <Text type="secondary">{t("common.computing")}</Text> : null}
+          {/* P16 三方验收 R1（高）：结果态首帧空窗收口——useFinanceCall 防抖 300ms 内
+              loading/data/error 三空使结果卡全白（1093×508 翻页即读实测登记）——
+              「无数据且无错误」也按计算中呈现，占位语义真实（调用在册待 resolve） */}
+          {loading || (!data && !error) ? <Text type="secondary">{t("common.computing")}</Text> : null}
           {data ? (
             <Descriptions
               border
@@ -464,7 +541,7 @@ export function ReverseCard() {
           <div className="wf-slot-fields">
             {/* 编辑态字段分页（档位化：常规 2 页×3 字段 / 矮视口档 3 页×2 字段——
                 F2 修复轮；切片语义见 ReverseFields page/perPage） */}
-            <ReverseFields twoUp page={safeEditPage} perPage={isShort ? 2 : 3} />
+            <ReverseFields twoUp page={safeEditPage} perPage={3} />
             {safeEditPage === editTotal - 1 ? (
               <div className="wf-reverse-card-actions">
                 {/* 算例两钮 + 同步钮（图例全文下沉 FieldTip——P5 冗长治理口径） */}
