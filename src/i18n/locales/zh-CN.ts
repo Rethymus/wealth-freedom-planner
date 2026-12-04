@@ -68,8 +68,6 @@ const zhCN = {
     multTag: "省下 {{n}} 个月的量",
     multTagAria: "乘数达到 {{mult}}：相当于省下 {{n}} 个月的月开销",
     breakdownTitle: "构成明细",
-    expand: "展开",
-    collapse: "收起",
     inputTitle: "基础参数",
     monthlyExpense: "每月开销",
     monthlyExpenseTooltip: "你在当前生活方式下的平均每月总支出，是整条参考线的锚点。默认值参考国家统计局城镇居民人均消费支出口径取整。",

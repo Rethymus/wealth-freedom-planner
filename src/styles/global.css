@@ -1581,10 +1581,6 @@ body {
     padding: 12px;
   }
 
-  .wf-core-row {
-    margin-top: 4px;
-  }
-
   .wf-freedom-tree {
     gap: 4px;
   }
@@ -3271,10 +3267,6 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
     padding: 12px;
   }
 
-  .wf-core-row {
-    margin-top: 4px;
-  }
-
   .wf-anatomy {
     margin-top: 8px;
   }
@@ -4082,6 +4074,12 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
     line-height: 14px;
   }
   .wf-header-tools { gap: 4px; }
+  /* 接管复核 M-02（2026-12-04 实测 320×568 五任务 body 横溢 14px）：≤479.9 品牌标题
+     隐藏后品牌容器仍占一档 flex 间距，工具组（币种 104 + 语言 88 + 色盲 + 主题）需
+     292px 而可用仅 272px，且工具组自身不压缩子项 → 主题钮越出视口 4px。窄档两枚
+     Select 各收 8px（短形态标签 "CNY" / "中文" / "EN" 仍宽裕），整体回到容器内 */
+  .wf-select-currency { width: 96px; }
+  .wf-select-lang { width: 80px; }
 }
 @media (min-width: 360px) and (max-width: 767.9px) {
   .wf-header-inner { display: block; }

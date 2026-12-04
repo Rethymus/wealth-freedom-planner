@@ -62,8 +62,6 @@ const zhHant = {
     "multTag": "省下 {{n}} 個月的量",
     "multTagAria": "乘數達到 {{mult}}：相當於省下 {{n}} 個月的月開銷",
     "breakdownTitle": "構成明細",
-    "expand": "展開",
-    "collapse": "收起",
     "inputTitle": "基礎參數",
     "monthlyExpense": "每月開銷",
     "monthlyExpenseTooltip": "你在當前生活方式下的平均每月總支出，是整條參考線的錨點。默認值參考國家統計局城鎮居民人均消費支出口徑取整。",

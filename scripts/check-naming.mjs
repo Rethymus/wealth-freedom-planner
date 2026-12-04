@@ -2,17 +2,16 @@
 /**
  * 命名审计门禁：src/ 全目录禁词扫描（此前以 node -e 内联执行，本轮固化为
  * 正式脚本以便 CI 化与 check-share/check-data 同列门禁序列）。
- * 用法：node scripts/check-naming.mjs <禁词正则>
+ * 用法：node scripts/check-naming.mjs [<禁词正则>]——缺省用下方 DEFAULT_PATTERN
+ *       （单一事实来源：npm run check:naming 与 check-all.mjs 都不带参数调用）。
  * 退出码：0=通过；1=命中（输出文件:行 清单）。
  */
 import fs from "node:fs";
 import path from "node:path";
 
-const pattern = process.argv[2];
-if (!pattern) {
-  console.error("用法：node scripts/check-naming.mjs <禁词正则>");
-  process.exit(2);
-}
+/** 缺省禁词表：来源品牌词 + 交付物不得出现的若干设计词（历次工作流调用口径） */
+const DEFAULT_PATTERN = "apple|bytedance|tencent|cupertino|毛玻璃|液态玻璃|玻璃|阻尼|弹簧|spring|damp|glass|liquid";
+const pattern = process.argv[2] || DEFAULT_PATTERN;
 const rx = new RegExp(pattern, "i");
 const ROOT = path.resolve("src");
 const hits = [];

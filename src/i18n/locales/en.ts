@@ -63,8 +63,10 @@ const en = {
     summaryPartHealth: "incl. health reserve",
     summaryPartMajor: "incl. major-investment reserve",
     summarySuffixNone: ".",
-    savePrefix: "Every additional ",
-    saveSuffix: " saved buys 1 more of monthly spending.",
+    // 接管复核 L-02（2026-12-04）：旧句 "…buys 1 more of monthly spending." 缺货币单位
+    // （中文原文「每多攒 480 元，每月可多花 1 元」），与中文同样显式带符号
+    savePrefix: "Every additional ¥",
+    saveSuffix: " saved buys ¥1 more per month.",
     rowMultiplier: "Expense × mult.",
     rowChildren: "Child reserve ({{children}})",
     rowHealth: "Health",
@@ -73,8 +75,6 @@ const en = {
     multTag: "covers {{n}} months of spending",
     multTagAria: "Multiplier reached {{mult}}: about {{n}} months of monthly spending covered",
     breakdownTitle: "Detailed breakdown",
-    expand: "Expand",
-    collapse: "Collapse",
     inputTitle: "Basic Parameters",
     monthlyExpense: "Monthly expense",
     monthlyExpenseTooltip:

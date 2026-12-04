@@ -30,6 +30,7 @@ import { build } from "esbuild";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BUNDLE_TMP = join(ROOT, "src", "services", ".tmp-check-lifecycle-finance.mjs");
+const DEFAULTS_TMP = join(ROOT, "src", "data", ".tmp-check-lifecycle-defaults.mjs");
 
 // ---------------------------------------------------------------------------
 // 1) esbuild 打包 finance.ts（glue external → 相对导入保留，运行时与直接 import
@@ -47,6 +48,19 @@ await build({
   outfile: BUNDLE_TMP,
 });
 
+// 产品真实默认值（接管复核 2026-12-04）：defaults.ts 同样经 esbuild 打包直接取用——
+// 纯数据模块、无 wasm 依赖；用于夹具漂移登记与需要「产品默认态」的用例（L11-D）
+await build({
+  entryPoints: [join(ROOT, "src", "data", "defaults.ts")],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node18",
+  legalComments: "none",
+  logLevel: "silent",
+  outfile: DEFAULTS_TMP,
+});
+
 const engine = await import(pathToFileURL(BUNDLE_TMP).href);
 const glue = await import(pathToFileURL(join(ROOT, "src", "wasm", "pkg", "finance_core.js")).href);
 
@@ -62,6 +76,7 @@ const {
   calcAccumulation,
   assembleTimeline,
   deriveTimelineSummary,
+  derivePurchasingPower,
 } = engine;
 
 // ---------------------------------------------------------------------------
@@ -106,6 +121,26 @@ const near = (actual, expected, tol = 0.01, label = "") =>
     Math.abs(actual - expected) <= tol,
     `${label} 期望 ${expected}（±${tol}），实际 ${actual}`,
   );
+
+// ---------------------------------------------------------------------------
+// 2b) 夹具漂移登记（接管复核 M-12，2026-12-04）：上方三份夹具是手抄的默认值。逐键对照
+//     产品真实默认值，漂移的键只登记不判挂——既有算例的期望值是按夹具手推的，重推
+//     归 P18；需要产品默认态的用例（L11-D）直接取 productDefaults，不再手抄。
+// ---------------------------------------------------------------------------
+const productDefaults = await import(pathToFileURL(DEFAULTS_TMP).href);
+const drifts = [];
+for (const name of ["BASELINE_DEFAULTS", "ACCUMULATION_DEFAULTS", "PENSION_DEFAULTS"]) {
+  const fixture = { BASELINE_DEFAULTS, ACCUMULATION_DEFAULTS, PENSION_DEFAULTS }[name];
+  const real = productDefaults[name];
+  for (const k of new Set([...Object.keys(fixture), ...Object.keys(real)])) {
+    if (fixture[k] !== real[k]) drifts.push(`${name}.${k} 夹具 ${fixture[k]} ≠ 产品 ${real[k]}`);
+  }
+}
+console.log(
+  drifts.length
+    ? `[check-lifecycle] 夹具漂移登记（不判挂，重推归 P18）：${drifts.join("；")}`
+    : "[check-lifecycle] 夹具与产品默认值逐键一致",
+);
 
 let passed = 0;
 function ok(cond, label) {
@@ -802,7 +837,79 @@ try {
     const resI0 = await calcLifecycle(mkInput({ accum: { inflationMeanPct: 0 } }));
     assert.equal(resI0.ok, true, "L11⑥ 前置：i = 0 应成功");
     ok(resI0.data.timeline.every((r) => r.realWithdrawal === r.withdrawal), "L11⑥ i=0 cumInfl ≡ 1、实 = 名（无除零路径）");
-    console.log("[check-lifecycle] L11 通过：fi 19 ＋ 行 13 名义错觉反例、R_t 工作段线性、恒值域 metShare 1/0 ＋ gap 164,800、域空哨兵 −1、i=0 实=名");
+    // ---- D：领取段计入养老金（接管复核 H-01，2026-12-04；p9-spec §3.2 勘误）----
+    // 用产品真实默认值（不抄夹具——夹具的 avgMonthlyWage 已漂移，见上方登记）：
+    // PENSION_DEFAULTS 30 岁 / 60 岁领、缴费 30 年、指数 0.6、账户 5 万、社平锚点 10,787；
+    // ACCUMULATION_DEFAULTS 40 年。workEnd = yearsToRetire = 30，支取域 = 第 31–40 行。
+    // 独立推导：基础养老金 = 10,787 × (1 + 0.6) ÷ 2 × 30 × 1% = 2,588.88；个人账户 =
+    // 50,000 ÷ 139 = 359.71；月养老金 = 2,948.59（2 位小数）→ 年额 P = 35,383.08。
+    // 领取段 withdrawal = 生活费 − P（名义净额），故逐行
+    //   realWithdrawal_t + realPension_t = (living_t − P) ÷ 1.02^t + P ÷ 1.02^t = 35,880，
+    // 即每个领取年的实际购买力恰等于最低生活线。P > 0 时单看净额支取必 < 35,880——
+    // 线上默认态曾显示「达标率 0%、累计缺口 ¥175,465.53」，而
+    //   Σ_{t=31..40} P ÷ 1.02^t = 35,383.08 × 4.9591 = 175,465.53（精确到分）。
+    // 期望：metShare = 1、gap = 0；realPension 逐行 = P ÷ 1.02^t（同序连乘）；域内
+    // realPension 合计 ≈ 175,465.53；变体 minLiving = 40,000 → metShare = 0、
+    // gap = 10 × (40,000 − 35,880) = 41,200。
+    const resD = await calcLifecycle(mkInput({ pension: productDefaults.PENSION_DEFAULTS, accum: productDefaults.ACCUMULATION_DEFAULTS }));
+    assert.equal(resD.ok, true, "L11-D 前置：默认输入应成功");
+    const PD = resD.data.summary.pensionMonthly * 12;
+    ok(PD > 0, "L11-D 前置：默认输入养老金 > 0（领取段净额支取成立）");
+    const ppD = resD.data.summary.purchasingPower;
+    assert.equal(ppD.withdrawalYears, 10, "L11-D withdrawalYears 应 = 10（第 31–40 行）");
+    assert.equal(ppD.metShare, 1, "L11-D metShare 应 = 1（养老金计入后领取段逐行达标）");
+    near(ppD.cumulativeGap, 0, 0.01, "L11-D gap 应 = 0");
+    {
+      let f = 1;
+      let sum = 0;
+      for (let t = 1; t <= 40; t += 1) {
+        f *= 1.02; // 与引擎同序的重复乘法
+        const row = resD.data.timeline[t - 1];
+        if (t <= 30) {
+          assert.equal(row.realPension, 0, `L11-D 行 ${t} 非领取段 realPension 应 = 0`);
+          continue;
+        }
+        near(row.realPension, PD / f, 0.01, `L11-D 行 ${t} realPension = 年养老金 ÷ 1.02^t`);
+        near(row.realWithdrawal + row.realPension, 35880, 0.01, `L11-D 行 ${t} 支取 + 养老金的实际购买力 = 35,880`);
+        ok(row.realWithdrawal < 35880, `L11-D 行 ${t} 单看净额支取 < 35,880（H-01 成立前提）`);
+        sum += row.realPension;
+      }
+      near(sum, 175465.53, 0.5, "L11-D 域内养老金实际值合计 ≈ 175,465.53（修复前被误报为缺口）");
+    }
+    const resD40k = await calcLifecycle(
+      mkInput({ pension: productDefaults.PENSION_DEFAULTS, accum: productDefaults.ACCUMULATION_DEFAULTS, opts: { minLivingAnnual: 40000 } }),
+    );
+    assert.equal(resD40k.ok, true, "L11-D 变体前置：minLiving 40,000 应成功");
+    const ppD40k = resD40k.data.summary.purchasingPower;
+    assert.equal(ppD40k.metShare, 0, "L11-D 变体 minLiving 40,000 → metShare 应 = 0");
+    near(ppD40k.cumulativeGap, 41200, 0.01, "L11-D 变体 gap = 10 × (40,000 − 35,880) = 41,200");
+    // ---- L11-E 浮点噪声容差（纯函数直测）：领取段两项相加与底线之间的 1e-11 噪声不得判为未达标 ----
+    // 独立构造：年支出 120,000、年养老金 60,000、通胀 3%——(living − P) ÷ f 与 P ÷ f 相加，
+    // 第 3 年得 119,999.99999999999（缺口 1.46e-11），不容差即翻转成「未达标」。
+    // 期望：10 行全部达标、metShare = 1、gap = 0；真实缺口（底线抬高 1,000）照常判未达标。
+    {
+      const E = 120000;
+      const P = 60000;
+      let f = 1;
+      const rowsE = [];
+      let noiseFlips = 0;
+      for (let t = 1; t <= 10; t += 1) {
+        f *= 1.03;
+        const realPension = P / f;
+        const realWithdrawal = (E * f - P) / f;
+        if (realWithdrawal + realPension < E) noiseFlips += 1;
+        rowsE.push({ year: t, closingAssets: 1, realWithdrawal, realPension });
+      }
+      ok(noiseFlips >= 1, `L11-E 构造前提：至少一行存在浮点噪声翻转（实测 ${noiseFlips} 行）`);
+      const ppE = derivePurchasingPower(rowsE, E, 0);
+      assert.equal(ppE.withdrawalYears, 10, "L11-E withdrawalYears 应 = 10");
+      assert.equal(ppE.metShare, 1, "L11-E metShare 应 = 1（浮点噪声不得判为未达标）");
+      near(ppE.cumulativeGap, 0, 1e-9, "L11-E gap 应 = 0");
+      const ppE1k = derivePurchasingPower(rowsE, E + 1000, 0);
+      assert.equal(ppE1k.metShare, 0, "L11-E 真实缺口：底线抬高 1,000 → metShare 应 = 0");
+      near(ppE1k.cumulativeGap, 10000, 1e-6, "L11-E 真实缺口：gap = 10 × 1,000");
+    }
+    console.log("[check-lifecycle] L11 通过：fi 19 ＋ 行 13 名义错觉反例、R_t 工作段线性、恒值域 metShare 1/0 ＋ gap 164,800、域空哨兵 −1、i=0 实=名、领取段计入养老金 metShare 1 / gap 0（修复前 0% / 175,465.53）＋ 浮点噪声容差");
   }
 
   // =========================================================================
@@ -935,4 +1042,5 @@ try {
   console.log(`[check-lifecycle] L1–L13 全部通过（断言 ${passed} 项 + 逐行断言若干）。`);
 } finally {
   rmSync(BUNDLE_TMP, { force: true });
+  rmSync(DEFAULTS_TMP, { force: true });
 }

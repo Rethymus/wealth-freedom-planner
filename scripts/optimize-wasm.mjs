@@ -18,13 +18,19 @@
  * 设计约束：
  * - 在 vite build 之前优化 pkg 源文件（不在构建后改 dist）：vite 资产内容 hash 与
  *   PWA 预缓存清单同源于最终字节（p5-spec §13 同源不变量不被打破）；
- * - 重复运行幂等无害（-O 对已优化输入确定性收敛）；
+ * - **产物与构建次数无关（接管复核 M-14，2026-12-04 实测更正）**：原注释称「-O 对已
+ *   优化输入确定性收敛」不成立——原地重复运行实测为二周期振荡（同一输入两次 -O 在
+ *   两个字节串之间来回翻转，体积相同），导致同一提交每次构建 wasm 资产哈希都不同、
+ *   每次部署都让 387KB 的 wasm 在老用户的 Service Worker 预缓存里失效重下。现改为：
+ *   连续运行直到输出哈希重复出现（即跑出一个振荡环），固定写入环内 sha256 最小的
+ *   成员；下一次构建从该成员出发跑出的仍是同一个环，故产物恒定；
  * - 找不到 wasm-opt 二进制：告警后放行（exit 0）——尺寸门禁（check-size）仍是硬线
  *   执法者，构建不在无工具链的机器上被阻断；
  * - 二进制在但执行失败：exit 1 阻断构建——不带病产出超标产物。
  */
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 const WASM_PATH = join("src", "wasm", "pkg", "finance_core_bg.wasm");
@@ -76,14 +82,48 @@ if (!exe) {
 }
 
 // 原位回收：binaryen 先整读输入再写输出，同路径输入输出即登记命令原形
-const res = spawnSync(exe, [WASM_PATH, "-o", WASM_PATH, ...OPT_FLAGS], { encoding: "utf8" });
-if (res.status !== 0 || res.error) {
-  console.error(`[optimize-wasm] wasm-opt 执行失败（退出码 ${res.status}）：${exe}`);
-  if (res.stderr) console.error(res.stderr.trim());
-  if (res.error) console.error(String(res.error));
-  process.exit(1);
+const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+const pass = () => {
+  const res = spawnSync(exe, [WASM_PATH, "-o", WASM_PATH, ...OPT_FLAGS], { encoding: "utf8" });
+  if (res.status !== 0 || res.error) {
+    console.error(`[optimize-wasm] wasm-opt 执行失败（退出码 ${res.status}）：${exe}`);
+    if (res.stderr) console.error(res.stderr.trim());
+    if (res.error) console.error(String(res.error));
+    process.exit(1);
+  }
+  return readFileSync(WASM_PATH);
+};
+
+// 跑出振荡环：逐次记录每个输出的 sha256，首次出现重复哈希即成环（最多 MAX_PASSES 次）——
+// 环 = 从该哈希首次出现到本次的全部输出（此前的是入环前的瞬态，不算环成员）。
+// 环内取 sha256 最小的成员为定版字节——与起始状态无关、与构建次数无关。
+const MAX_PASSES = 8;
+const order = []; // 各次输出的 sha256，按出现顺序
+const store = new Map(); // sha256 → bytes
+let canonical = null;
+for (let i = 1; i <= MAX_PASSES; i += 1) {
+  const bytes = pass();
+  const h = sha(bytes);
+  const first = order.indexOf(h);
+  if (first >= 0) {
+    const cycle = order.slice(first).sort();
+    canonical = { hash: cycle[0], bytes: store.get(cycle[0]), cycle: cycle.length };
+    break;
+  }
+  order.push(h);
+  store.set(h, bytes);
 }
+if (!canonical) {
+  console.warn(`[optimize-wasm] 连续 ${MAX_PASSES} 次运行未见输出重复，按末次输出定版（产物可能与构建次数有关）。`);
+  const last = readFileSync(WASM_PATH);
+  canonical = { hash: sha(last), bytes: last, cycle: 0 };
+} else if (sha(readFileSync(WASM_PATH)) !== canonical.hash) {
+  writeFileSync(WASM_PATH, canonical.bytes);
+}
+
 const after = statSync(WASM_PATH).size;
 console.log(
-  `[optimize-wasm] ${WASM_PATH}  ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")} bytes（${exe}）`,
+  `[optimize-wasm] ${WASM_PATH}  ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")} bytes（${exe}）` +
+    `；定版 sha256 ${canonical.hash.slice(0, 16)}…` +
+    (canonical.cycle > 1 ? `（-O 输出振荡环长度 ${canonical.cycle}，取环内最小哈希）` : ""),
 );

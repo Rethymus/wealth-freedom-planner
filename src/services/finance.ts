@@ -722,6 +722,11 @@ export interface YearRow {
    *  cumInfl 链内计算（禁第二遍历/第二套 cumInfl——D2 教训：判定层两套口径会另立审计面；
    *  SampleProvider 注入序列下派生自动同源）。耗尽后零行恒 0（withdrawal 已恒 0） */
   realWithdrawal: number;
+  /** 接管复核 H-01（2026-12-04）：当年养老金的基期购买力（元）= 领取段（t > yearsToRetire）
+   *  pensionAnnual ÷ cumInfl_t，与 realWithdrawal 同一 cumInfl 链；非领取段 0；耗尽后
+   *  零行恒 0（尾部不抽样、无 cumInfl，与其它字段同款）。领取段的 withdrawal 是
+   *  「生活费 − 养老金」的净额——只看支取会把养老金计为缺口（p9-spec §3.2 勘误） */
+  realPension: number;
 }
 
 /** 存续双指标（引用口径——引擎不重算，§2.1；sustainYears 输入回显，0 = 未度量哨兵
@@ -736,13 +741,15 @@ export interface LifecycleSurvival {
 }
 
 /** P9 购买力指标（docs/p9-spec.md §3.2；summary 子对象，3 字段）。逐年比较在基期域：
- *  达标行 ⇔ realWithdrawal_t ≥ minLivingAnnual（两量同为基期元，无通胀折算歧义） */
+ *  达标行 ⇔ realWithdrawal_t + realPension_t ≥ minLivingAnnual（三量同为基期元；H-01
+ *  勘误：净额支取口径下必须计入养老金，否则领取段达标率恒为 0%） */
 export interface PurchasingPowerSummary {
   /** 支取统计域行数；0 = 无支取域 */
   withdrawalYears: number;
   /** 达标率 = 达标行 ÷ withdrawalYears；哨兵 −1 = 域空未度量 */
   metShare: number;
-  /** 累计缺口（基期元）= Σ max(0, minLiving − realWithdrawal_t)，仅支取域内；域空 = 0 */
+  /** 累计缺口（基期元）= Σ 超出容差的 max(0, minLiving − realWithdrawal_t − realPension_t)，仅支取域内；
+   *  域空 = 0。容差见 derivePurchasingPower（浮点噪声不得计为缺口） */
   cumulativeGap: number;
 }
 
@@ -909,6 +916,7 @@ export function assembleTimeline(args: TimelineArgs, provider?: SampleProvider):
         pensionStart: false,
         closingAssets: 0,
         realWithdrawal: 0,
+        realPension: 0,
       });
       continue;
     }
@@ -963,15 +971,16 @@ export function assembleTimeline(args: TimelineArgs, provider?: SampleProvider):
     const pensionStart = t === args.yearsToRetire + 1;
     let closing = opening * (1 + r) + contribution - withdrawal;
     const realWithdrawal = withdrawal / cumInfl;
+    const realPension = t > args.yearsToRetire ? args.pensionAnnual / cumInfl : 0;
     if (Number.isNaN(closing) || closing <= 0) {
       // 耗尽行：当行投入/支取仍按公式记值、closing 钳 0、递推终止（sequence.rs:136-139 字面同款）；
       // P9：耗尽当行事件照常记值与标记（§1.3）
-      rows.push({ year: t, age, openingAssets: opening, contribution, withdrawal, events, pensionStart, closingAssets: 0, realWithdrawal });
+      rows.push({ year: t, age, openingAssets: opening, contribution, withdrawal, events, pensionStart, closingAssets: 0, realWithdrawal, realPension });
       depleted = true;
       continue;
     }
     if (!Number.isFinite(closing)) closing = Number.MAX_VALUE;
-    rows.push({ year: t, age, openingAssets: opening, contribution, withdrawal, events, pensionStart, closingAssets: closing, realWithdrawal });
+    rows.push({ year: t, age, openingAssets: opening, contribution, withdrawal, events, pensionStart, closingAssets: closing, realWithdrawal, realPension });
     opening = closing;
   }
   return rows;
@@ -1009,7 +1018,8 @@ export function deriveTimelineSummary(
  * 同一字面，禁第二套耗尽判定）；耗尽当行本身计入域（withdrawal 记值 ＞ 0）；工作段零
  * 支取行不计；重叠年份（workEnd > yearsToRetire 的 t ∈ (yearsToRetire, workEnd]）按
  * 「停工后」定义字面不计入（E9）。域空 → 哨兵 −1（「未度量」，yearsP5 同款哨兵家族）。
- * 逐年比较在基期域：达标行 ⇔ realWithdrawal_t ≥ minLivingAnnual（两量同为基期元）。
+ * 逐年比较在基期域：达标行 ⇔ realWithdrawal_t + realPension_t ≥ minLivingAnnual（三量同为
+ * 基期元；H-01 勘误：领取段支取是「生活费 − 养老金」的净额，不计入养老金则达标率恒为 0%）。
  */
 export function derivePurchasingPower(
   rows: YearRow[],
@@ -1025,9 +1035,15 @@ export function derivePurchasingPower(
     if (t <= workEnd) continue;
     if (depletedIndex >= 0 && i > depletedIndex) continue;
     years += 1;
-    const rw = rows[i].realWithdrawal;
+    const rw = rows[i].realWithdrawal + (rows[i].realPension ?? 0);
+    // 容差（接管复核 2026-12-04）：领取段达标值 = (生活费 − 养老金) ÷ 通胀 ＋ 养老金 ÷ 通胀，
+    // 两项相加与最低生活线之间有 1e-11 量级的浮点噪声；不加容差则个别年份被噪声判成
+    // 「未达标」，出现「达标率 90%、累计缺口 ¥0.00」的自相矛盾读数（实测：年支出
+    // 120,000 / 年养老金 60,000 / 通胀 3% 时第 3 年翻转）。容差 = max(1e-6 元, 底线 × 1e-9)：
+    // 远高于噪声、远低于显示精度（分）。
+    const tolerance = Math.max(1e-6, Math.abs(minLivingAnnual) * 1e-9);
     const shortfall = minLivingAnnual - rw;
-    if (shortfall <= 0) met += 1;
+    if (shortfall <= tolerance) met += 1;
     else gap += shortfall;
   }
   return { withdrawalYears: years, metShare: years === 0 ? -1 : met / years, cumulativeGap: years === 0 ? 0 : gap };
