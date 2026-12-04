@@ -44,7 +44,7 @@
 
 ## 📸 效果演示
 
-> 以下全部为**真实运行画面**：本仓库构建产物的实际截图，非设计稿或手绘。除单独注明者外，均摄于 **2026-11-29 的工作树构建**（HEAD `8a294dd`，含 P12 组合/回撤能力的未提交实施；静态服务 + Playwright/Chromium 驱动真实浏览器渲染）；每条题注头部标注拍摄视口，题注中的数字均为该帧当时真实运行读数（或由帧内数字/登记默认值可推的派生算术）。
+> 以下全部为**真实运行画面**：本仓库构建产物的实际截图，非设计稿或手绘。除单独注明者外，均摄于 **2026-11-29 的工作树构建**（HEAD `8a294dd`，含 P12 组合/回撤能力的未提交实施；静态服务 + Playwright/Chromium 驱动真实浏览器渲染）；每条题注头部标注拍摄视口，题注中的数字均为该帧当时真实运行读数（或由帧内数字/登记默认值可推的派生算术）。**版本注记（2026-12-04）**：其后 P14（留白）/ P16（明细表重排、≥1200 双栏 / <1200 堆叠）/ P17（静水账房）多轮调整了版式与信息层级，下列截图的**布局不代表当前版本**（功能与读数口径不变）；素材按当前版本整体重制已登记在[交接文档](docs/handover.md) §8。
 
 <div align="center">
 
@@ -213,7 +213,7 @@
 | 场景分享链接 | ✅ 已实现 | 「复制分享链接」把全部业务输入（基础 / 反向 / 贷款 / 收租 / 蒙特卡洛 / 打工 / 税务 / 进度环 / 养老金 / 人生事件）编码进 URL hash（版本号 + base64url）；打开链接自动恢复，损坏或版本不符回落默认参数并提示 |
 | 税务估算 | ⚠️ 简化实现 | 8 国/地区 2025–2026 税年简化税档（中国/英国/日本/新加坡/澳大利亚/加拿大为 2025 口径，美国联邦与德国已升 2026 税年；日/新/澳/加最新年度复核受限、以在案口径展示）；**不含**社保、专项附加扣除、地方税等明细 |
 | 多币种 | ⚠️ 简化实现 | 在线时经 open.er-api.com 免费接口获取实时汇率（免密、显示时间戳）；**离线快照为真实快照**（open.er-api.com，数据时点 2026-11-20，实施日 2026-11-21 核对） |
-| 响应式设计 | ✅ 已实现 | **P10 零滚动骨架（100dvh）**：五任务页为切换树 + 槽等高互换，页内禁滚动兜底（六视口 × 五任务页 zh 矩阵实测 39/40 组零滚动，唯一残留为 375×667 风险页槽裁切并已登记，收口记录见 `docs/p10-spec.md`；超出内容栈预算的机型 / 语言由 A1 显式回退守卫兜底——页根放行滚动并显示「视口高度不足，本页已回退为可滚动视图。」警示横幅，不静默裁切）；断点矩阵 **375 / 640 / 768 / 1024 / 1440**（768 为唯一硬断点，顶栏收纳档实测上界 789.9）：顶栏三档收纳（窄档文字标签视觉隐藏、保留读屏语义与 aria-label，Select 缩宽并以短形态显示当前值）、底部 dock 为 flex 静态行（复制分享与蒙特卡洛「运行模拟」恒驻底部自然可达区，sticky 吸附已退役）、窄屏表格首列 sticky + 右缘渐隐 + 滑动提示（水平维度正交保留）、输出卡 `<640` 紧凑档保留 56px 环（吸附态紧凑减法随零滚动退役，改槽化等高互换）、图表高度三档（240 / 280 / 320）＋ `≤480` 紧档 200 与明细行分页；触控目标规范：交互控件最小 44px（叶切换条、分段条、槽切换条、步骤条、折叠面板头、dock 按钮、透镜轨在册），删除情景等破坏性操作二次确认 |
+| 响应式设计 | ✅ 已实现 | **P10 零滚动骨架（100dvh）**：五任务页为切换树 + 槽等高互换，页内禁滚动兜底（P16/P17 收口后在册矩阵 **11 真实有效视口 × 3 语言 × 2 主题 × 5 任务 = 330 组**零失败，含 320×568 与 1093×508 两个验收下限档，`npm run check:zeroscroll -- --full` 机读复核；收口记录见 `docs/p16-report.md`、`docs/p17-report.md`，演进史见 `docs/p10-spec.md`；超出内容栈预算的机型 / 语言由 A1 显式回退守卫兜底——页根放行滚动并显示「视口高度不足，本页已回退为可滚动视图。」警示横幅，不静默裁切）；断点矩阵 **375 / 640 / 768 / 1024 / 1440**（768 为唯一硬断点，顶栏收纳档实测上界 789.9）：顶栏三档收纳（窄档文字标签视觉隐藏、保留读屏语义与 aria-label，Select 缩宽并以短形态显示当前值）、底部 dock 为 flex 静态行（复制分享与蒙特卡洛「运行模拟」恒驻底部自然可达区，sticky 吸附已退役）、窄屏表格首列 sticky + 右缘渐隐 + 滑动提示（水平维度正交保留）、输出卡 `<640` 紧凑档保留 56px 环（吸附态紧凑减法随零滚动退役，改槽化等高互换）、图表高度三档（240 / 280 / 320）＋ `≤480` 紧档 200 与明细行分页；触控目标规范：交互控件最小 44px（叶切换条、分段条、槽切换条、步骤条、折叠面板头、dock 按钮、透镜轨在册），删除情景等破坏性操作二次确认 |
 | 色盲友好模式 | ✅ 已实现 | 高区分度蓝/橙替代色板替换绿/红语义色（深浅两主题各有一组适配值） |
 | PWA 离线安装 | ✅ 已实现 | 构建产物含 Web App Manifest 与手写 Service Worker（`src/sw.ts`）：预缓存全部本地资源（含 WASM 计算核心），可安装到桌面 / 主屏，安装后离线使用；版本更新静默换版（autoUpdate），无更新弹窗、无打断 |
 | 无障碍支持 | ✅ 已实现 | 键盘可达：「跳转到主内容」链接、折叠头焦点环、字段提示图标可聚焦弹出说明；读屏：banner / main / contentinfo 地标、字段标签程序关联（aria-labelledby / describedby）、结果落定值 polite 播报、图表附 aria 摘要句与可见数据表；对比度按 AA 阈值（正文 ≥ 4.5:1）以令牌级审计脚本核查（`npm run check:a11y`），浅色个别语义色的现状豁免在规范中如实登记 |
@@ -229,7 +229,7 @@
 | 框架 | React 18 + Vite 6 + TypeScript（`strict`） |
 | UI 组件 | `@arco-design/web-react`（组件库，含内置图标） |
 | 状态管理 | zustand |
-| 图表 | recharts（仅高级模式蒙特卡洛面板使用） |
+| 图表 | recharts（蒙特卡洛主图、打工模拟、收租瀑布图、情景叠影、月开销敏感性龙卷风图；约 367KB，占主包体积第二大分量，替换评估见交接文档 §9） |
 | 国际化 | i18next + react-i18next（三份语言资源键集一致） |
 | 计算核心 | Rust → WASM（wasm-pack `--target web`，JSON 进 JSON 出）：金额运算 `rust_decimal`（`arbitrary_precision` 精确解析，无 f64 中转）、摊销参考 `rust_finprim`、随机抽样 `rand` + `rand_distr` |
 
@@ -239,7 +239,8 @@
 
 ```bash
 npm install
-# 构建计算核心（产物输出到 src/wasm/pkg/，已随仓库入库，跳过此步也可直接运行）
+# 构建计算核心（产物输出到 src/wasm/pkg/）。仓库只入库 glue JS 与类型声明，
+# wasm 二进制不入库——首次检出后必须执行此步，否则应用无法初始化
 wasm-pack build src/wasm --target web --out-dir pkg --release
 npm run dev       # 开发服务器
 ```
@@ -247,11 +248,28 @@ npm run dev       # 开发服务器
 构建与检查：
 
 ```bash
-npm run build        # tsc --noEmit && vite build（类型检查 + 产物构建，输出 dist/）
+npm run build        # tsc --noEmit → optimize-wasm（wasm-opt 回收 + 振荡环定版）→ vite build，输出 dist/
 npm run preview      # 本地预览构建产物
-npm run check:size   # 尺寸门禁：dist 总和 ≤ 2MB 且最大 .wasm ≤ 800KB，超标 exit 1
-cargo test --manifest-path src/wasm/Cargo.toml   # 计算核心单元/集成测试
+npm run check:all    # 全部门禁串行总入口（零滚动跑 90 组快速矩阵，约 7 分钟）
+npm run check:all:full   # 发布前必跑：零滚动跑 330 组全矩阵，约 20 分钟
+cargo test --manifest-path src/wasm/Cargo.toml   # 计算核心单元/集成测试（97 项）
 ```
+
+门禁清单（可单跑 `npm run check:<名>`；`check:all` 串行编排，任一失败或 SKIPPED 即 exit 1）：
+
+| 门禁 | 把关对象 |
+| --- | --- |
+| `check:size` | dist 总和 ≤ 2MB 且最大 .wasm ≤ 800KB（含产物完整性校验） |
+| `check:currency` / `check:share` / `check:data` | 币种换算样本、分享链接 v8 往返（含旧版失效）与三语键集一致、数据层校准断言 |
+| `check:a11y` | 令牌级文字对比度审计（正文 ≥ 4.5:1） |
+| `check:lifecycle` | 生命周期引擎算例 L1–L13（含购买力口径及其浮点容差、50ms 性能门禁——须串行运行） |
+| `check:paramsync` / `check:i18n` | 共享参数单源化、单行关键文案三语长度预算 |
+| `check:naming` | `src/` 命名禁词扫描 |
+| `check:functional` / `check:motion` | 功能正确性（约 70 项，含轮询型断言，次数随收敛速度浮动）、P17 动效与交互（46 项）——需浏览器驱动 |
+| `check:zeroscroll` | 零滚动矩阵（页根 / 内滚 / 槽裁切 / 文本相交 / 遮挡 / 气泡穿透十项判定）——需浏览器驱动 |
+
+> [!NOTE]
+> 三个行为门禁（`functional` / `motion` / `zeroscroll`）在缺少浏览器驱动的机器上打印 `SKIPPED` 并以 0 退出（单跑语义）；驱动目录经环境变量 `WF_SWEEP_DRV` 指定（含 `playwright-core` 的仓库外目录）。`check:all` 默认把 `SKIPPED` 判为失败，杜绝「驱动缺失 = 全绿」。
 
 > [!NOTE]
 > 测试包含两条关键回归锁定：蒙特卡洛**同一输入 + 同一种子输出逐字节一致**（确定性），以及名义口径递推的**闭式解已知值**校验。
@@ -321,18 +339,23 @@ GitHub Pages 设置（一次性，仓库 Settings → Pages）：
 
 ## 🗺 路线图
 
-- [ ] 填充完整离线汇率快照（含时间戳与来源标注）
-- [ ] 扩充更多税区与城市参数，并引入年度复核机制
-- [ ] 计算结果导出（情景保存与并排对比已由「多情景对比器」实现）
-- [ ] 可选的历史序列校准（替代纯正态假设的补充视角）
+- [x] 填充完整离线汇率快照（含时间戳与来源标注）——已实现（真实快照，数据时点 2026-11-20）
+- [ ] 扩充更多税区与城市参数，并引入年度复核机制——税区已扩至 8 国/地区、城市参数已分组直选，**年度复核机制待建**（路线 P23）
+- [x] 计算结果导出（情景对比表导出 PNG 已实现）
+- [x] 可选的历史序列校准（替代纯正态假设的补充视角）——已实现（历史自助抽样 + 序列风险对照）
+- 后续方向 P18–P23（纠偏与接通 → 腾出体积余量 → 自由刻度尺 → 诚实的不确定性 → 中国退休精算 → 可信验证）与 8 项待裁定事项见[交接文档](docs/handover.md) §9
 
 ## 🧱 项目结构
 
 ```
 ├── index.html                 # lang="zh-CN"，标题「财富自由规划工具」；首帧主题守卫脚本（防深浅色闪变）
 ├── scripts
-│   ├── check-size.mjs         # 尺寸门禁（dist 总和 / 最大 .wasm，限额可经环境变量覆盖）
+│   ├── check-all.mjs          # 全部门禁串行总入口（npm run check:all / check:all:full）
+│   ├── check-*.mjs            # 门禁脚本 12 个：size / currency / share / data / a11y-contrast / lifecycle / param-sync / i18n-budget / naming / functional / p17-motion / zero-scroll
+│   ├── zero-scroll-check.mjs  # 零滚动判定管道（十项判定 + 叶/槽贪心遍历，供 check-zero-scroll.mjs 驱动）
+│   ├── optimize-wasm.mjs      # 构建链固定步骤：wasm-opt 尺寸回收 + 振荡环定版（保证同一提交产物恒定）
 │   └── deploy.sh              # GitHub Pages 部署（gh-pages 分支）
+├── docs/                      # 规格与报告（p0–p17-spec / report、research-*）；handover.md = 交接文档（现状 / 门禁台账 / 未竟项 / 路线图）
 ├── src
 │   ├── App.tsx                # 页面骨架（顶栏 / 任务区 / 免责声明）+ 主题令牌注入 + 任务路由
 │   ├── main.tsx               # 入口：异步 bootstrap WASM init
@@ -348,7 +371,7 @@ GitHub Pages 设置（一次性，仓库 Settings → Pages）：
 │   │   └── fields.tsx / hooks.ts  # 表单字段与 useFinanceCall / 动效 hooks
 │   ├── i18n                   # react-i18next 初始化 + 三份语言资源（zh-CN / zh-Hant / en）
 │   ├── services
-│   │   ├── finance.ts         # WASM 调用适配层（永不抛出，失败转结构化错误）
+│   │   ├── finance.ts         # WASM 调用适配层（永不抛出，失败转结构化错误）+ TS 侧生命周期引擎（assembleTimeline / deriveTimelineSummary / derivePurchasingPower，经 calcLifecycle 汇合）
 │   │   ├── format.ts          # 数字/货币格式化
 │   │   ├── rates.ts           # 汇率获取（URL 安全校验 + 离线快照兜底）
 │   │   └── routeState.ts      # 任务路由（?task= 深链解析 + wf-route 持久化，query 通道与分享 hash 正交）
@@ -360,7 +383,7 @@ GitHub Pages 设置（一次性，仓库 Settings → Pages）：
 │       ├── Cargo.toml         # finance-core crate 定义
 │       ├── src/               # lib.rs 与各计算模块（baseline/amort/rental/reverse/montecarlo/bootstrap/pension/tax/common/accumulation/withdrawal/sequence/portfolio/stress）
 │       ├── tests/             # cargo 集成测试
-│       └── pkg/               # wasm-pack 产物（glue JS / d.ts / wasm，入库）
+│       └── pkg/               # wasm-pack 产物：glue JS / d.ts 入库，wasm 二进制不入库（须 wasm-pack build 生成）
 └── vite.config.ts             # base:"./"，GitHub Pages 相对路径
 ```
 

@@ -44,7 +44,7 @@ The app defaults to a **four-task navigation** — a switcher bar at the top of 
 
 ## 📸 Demo
 
-> Everything below is a **real running capture**: actual screenshots of this repository's build output — not mockups or hand-drawn designs. Unless separately noted, all captures were taken from the **working-tree build of 2026-11-29** (HEAD `8a294dd`, including the uncommitted P12 portfolio/drawdown implementation; a static server + a Playwright/Chromium-driven real browser). Each caption leads with the capture viewport; every figure in a caption is that frame's live reading at capture time (or derived arithmetic from in-frame figures / registered defaults).
+> Everything below is a **real running capture**: actual screenshots of this repository's build output — not mockups or hand-drawn designs. Unless separately noted, all captures were taken from the **working-tree build of 2026-11-29** (HEAD `8a294dd`, including the uncommitted P12 portfolio/drawdown implementation; a static server + a Playwright/Chromium-driven real browser). Each caption leads with the capture viewport; every figure in a caption is that frame's live reading at capture time (or derived arithmetic from in-frame figures / registered defaults). **Version note (2026-12-04)**: the later P14 (whitespace) / P16 (breakdown-table reflow, two-column ≥1200 / stacked <1200) / P17 ("still-water ledger" visual language) rounds changed layout and information hierarchy several times, so the captures below **do not show the current layout** (features and figure conventions are unchanged); re-shooting the full asset set against the current build is registered in the [handover document](docs/handover.md) §8 (Chinese).
 
 <div align="center">
 
@@ -213,7 +213,7 @@ The interface follows a written design language — “Quiet Ledger” (静水�
 | Scenario share link | ✅ Done | "Copy share link" encodes all business inputs (base / reverse / loan / rental / Monte Carlo / work-years / tax / progress ring / pension / life events) into the URL hash (versioned + base64url); opening the link restores them, corrupt or unknown versions fall back to defaults with a notice |
 | Tax estimation | ⚠️ Simplified | Simplified 2025–2026 tax-year brackets for 8 countries/regions (China / UK / Japan / Singapore / Australia / Canada on the 2025 basis, US federal and Germany updated to 2026; the latest tax years of Japan / Singapore / Australia / Canada are verification-restricted and shown as archived); social contributions, itemized special deductions, local taxes etc. are **not** included |
 | Multi-currency | ⚠️ Simplified | Online, live rates come from the free open.er-api.com endpoint (no key, timestamp shown); the **offline snapshot carries real values** (open.er-api.com, data as of 2026-11-20, checked 2026-11-21) (see known limitations) |
-| Responsive design | ✅ Done | **P10 zero-scroll skeleton (100 dvh)**: the five task pages form a switch tree with equal-height slot swaps and in-page scrolling disabled as a fallback path (39/40 zh groups measured zero-scroll across six viewports × five pages, with a single registered residual — a clipped slot on the 375×667 Risk lab page; see `docs/p10-spec.md` for the close-out record; viewports / languages beyond the content budget fall back through an explicit guard — the page root allows scrolling and a "Viewport too short — switched to a scrollable view." warning banner is shown, with no silent cropping); breakpoint matrix **375 / 640 / 768 / 1024 / 1440** (768 is the only hard breakpoint; the topbar's compact tier is field-measured up to 789.9): three-tier topbar packing (narrow tiers hide text labels visually while keeping screen-reader semantics and aria-labels; selects narrow and show short-form current values), the bottom dock is a static flex row (share link and the Monte Carlo "Run simulation" stay pinned in the natural thumb zone; sticky docking retired), narrow-screen tables keep a sticky first column + right-edge fade + swipe hint (horizontal dimension, orthogonal), the compact output card keeps its 56 px gauge ring below 640 while the sticky-state compact reduction retired in favor of slot swaps, three chart heights (240 / 280 / 320) plus a 200 px ≤480 tight tier and row-paged breakdown; touch-target rules: interactive controls at least 44 px (leaf switchers, segment bars, slot pagers, step bars, collapse headers, dock buttons and the lens track are all on the checklist), with a second confirmation before destructive actions such as scenario deletion |
+| Responsive design | ✅ Done | **P10 zero-scroll skeleton (100 dvh)**: the five task pages form a switch tree with equal-height slot swaps and in-page scrolling disabled as a fallback path (after the P16/P17 close-out the registered matrix — **11 real viewports × 3 languages × 2 themes × 5 tasks = 330 groups** — passes with zero failures, including the two acceptance floor tiers 320×568 and 1093×508, re-verified by `npm run check:zeroscroll -- --full`; close-out records in `docs/p16-report.md` and `docs/p17-report.md`, history in `docs/p10-spec.md`; viewports / languages beyond the content budget fall back through an explicit guard — the page root allows scrolling and a "Viewport too short — switched to a scrollable view." warning banner is shown, with no silent cropping); breakpoint matrix **375 / 640 / 768 / 1024 / 1440** (768 is the only hard breakpoint; the topbar's compact tier is field-measured up to 789.9): three-tier topbar packing (narrow tiers hide text labels visually while keeping screen-reader semantics and aria-labels; selects narrow and show short-form current values), the bottom dock is a static flex row (share link and the Monte Carlo "Run simulation" stay pinned in the natural thumb zone; sticky docking retired), narrow-screen tables keep a sticky first column + right-edge fade + swipe hint (horizontal dimension, orthogonal), the compact output card keeps its 56 px gauge ring below 640 while the sticky-state compact reduction retired in favor of slot swaps, three chart heights (240 / 280 / 320) plus a 200 px ≤480 tight tier and row-paged breakdown; touch-target rules: interactive controls at least 44 px (leaf switchers, segment bars, slot pagers, step bars, collapse headers, dock buttons and the lens track are all on the checklist), with a second confirmation before destructive actions such as scenario deletion |
 | Color-blind-friendly palette | ✅ Done | A high-separation blue/orange pair replaces the green/red semantic colors (with per-theme adapted values) |
 | PWA offline install | ✅ Done | The build ships a web app manifest and a handwritten service worker (`src/sw.ts`): all local assets are pre-cached (WASM core included), the app installs to the desktop / home screen and works offline; updates swap in silently (autoUpdate) — no update prompt, no interruption |
 | Accessibility | ✅ Done | Keyboard-reachable: a "skip to main content" link, collapse-header focus rings, focusable field-tip icons that open their tooltip on focus; screen readers: banner / main / contentinfo landmarks, programmatic field–label association (aria-labelledby / describedby), polite announcements of settled results, charts with aria summaries and visible data tables; contrast audited at the AA threshold (body text ≥ 4.5:1) by a token-level script (`npm run check:a11y`), with the few light-theme semantic exemptions registered in the spec |
@@ -229,7 +229,7 @@ The interface follows a written design language — “Quiet Ledger” (静水�
 | Framework | React 18 + Vite 6 + TypeScript (`strict`) |
 | UI components | `@arco-design/web-react` (component library, including its built-in icons) |
 | State | zustand |
-| Charts | recharts (only in the advanced Monte Carlo panel) |
+| Charts | recharts (Monte Carlo main chart, work-years simulation, rent-out waterfall, scenario overlay, monthly-expense sensitivity tornado; ≈367KB — the second-largest share of the main bundle; replacement assessment in the handover document §9, Chinese) |
 | i18n | i18next + react-i18next (three locale files with identical key sets) |
 | Compute core | Rust → WASM (wasm-pack `--target web`, JSON in / JSON out): money math via `rust_decimal` (`arbitrary_precision` exact parsing, no f64 round-trips), amortization reference `rust_finprim`, sampling `rand` + `rand_distr` |
 
@@ -239,8 +239,8 @@ Prerequisites: Node.js ≥ 18 (with npm), the Rust toolchain with the `wasm32-un
 
 ```bash
 npm install
-# Build the compute core (output goes to src/wasm/pkg/, which is committed —
-# you can skip this step and run directly)
+# Build the compute core (output goes to src/wasm/pkg/). Only the glue JS and type
+# declarations are committed — the wasm binary is not; run this step first or the app cannot initialize
 wasm-pack build src/wasm --target web --out-dir pkg --release
 npm run dev       # dev server
 ```
@@ -248,14 +248,32 @@ npm run dev       # dev server
 Build and checks:
 
 ```bash
-npm run build        # tsc --noEmit && vite build (type check + production build into dist/)
+npm run build        # tsc --noEmit → optimize-wasm (wasm-opt size recovery + oscillation-cycle pinning) → vite build (into dist/)
 npm run preview      # preview the production build
+npm run check:all    # every gate in series (quick 90-group zero-scroll matrix, ≈7 min)
+npm run check:all:full   # required before a release: full 330-group zero-scroll matrix, ≈20 min
 npm run check:size   # size gate: dist total ≤ 2MB and largest .wasm ≤ 800KB; exits 1 on violation
-cargo test --manifest-path src/wasm/Cargo.toml   # unit/integration tests of the compute core
+cargo test --manifest-path src/wasm/Cargo.toml   # unit/integration tests of the compute core (97 tests)
 ```
 
 > [!NOTE]
 > The tests include two key regression locks: Monte Carlo output is **byte-identical for the same input + seed** (determinism), and the nominal-recursion closed form is checked against **known values**.
+
+Gate list (each runnable as `npm run check:<name>`; `check:all` runs them serially and exits 1 on any failure or SKIPPED):
+
+| Gate | What it guards |
+| --- | --- |
+| `check:size` | dist total ≤ 2MB and largest .wasm ≤ 800KB (incl. build-output integrity) |
+| `check:currency` / `check:share` / `check:data` | currency-conversion samples, share-link v8 round trip (incl. rejection of old versions) + three-locale key-set parity, data-layer calibration assertions |
+| `check:a11y` | token-level text contrast audit (body ≥ 4.5:1) |
+| `check:lifecycle` | lifecycle engine worked examples L1–L13 (incl. the purchasing-power caliber and its floating-point tolerance, plus a 50 ms performance ceiling — must run serially) |
+| `check:paramsync` / `check:i18n` | shared-parameter single source of truth; three-locale length budgets for single-line key copy |
+| `check:naming` | forbidden-word scan over `src/` |
+| `check:functional` / `check:motion` | functional correctness (about 70 assertions, including polling assertions whose count varies with convergence speed), P17 motion & interaction (46 assertions) — need a browser driver |
+| `check:zeroscroll` | zero-scroll matrix (ten verdicts: page root / inner scroll / slot clipping / text intersection / occlusion / bubble pass-through …) — needs a browser driver |
+
+> [!NOTE]
+> The three behavioral gates (`functional` / `motion` / `zeroscroll`) print `SKIPPED` and exit 0 on machines without a browser driver (single-run semantics); the driver directory is set through the `WF_SWEEP_DRV` environment variable (an out-of-repo directory containing `playwright-core`). `check:all` treats `SKIPPED` as a failure by default, so "no driver" can never read as "all green".
 
 ## 🎨 Design System
 
@@ -322,18 +340,23 @@ What this project **cannot do today, or simplifies on purpose** — please read 
 
 ## 🗺 Roadmap
 
-- [ ] Fill in a complete offline exchange-rate snapshot (with timestamp and source annotation)
-- [ ] More tax jurisdictions and city parameters, with an annual review mechanism
-- [ ] Result export (scenario save/compare is already covered by the scenario comparator)
-- [ ] Optional historical-series calibration (a complementary view beyond the pure normal assumption)
+- [x] Fill in a complete offline exchange-rate snapshot (with timestamp and source annotation) — done (real snapshot, data as of 2026-11-20)
+- [ ] More tax jurisdictions and city parameters, with an annual review mechanism — tax tables now cover 8 jurisdictions and city parameters are grouped by tier; the **annual review mechanism is still pending** (roadmap P23)
+- [x] Result export (the scenario comparison table exports to PNG) — done
+- [x] Optional historical-series calibration (a complementary view beyond the pure normal assumption) — done (historical bootstrap + sequence-risk comparison)
+- Next directions P18–P23 (correct & connect → free up size headroom → freedom ruler → honest uncertainty → China retirement actuarial → verifiable trust), plus 8 decisions awaiting the owner, are in the [handover document](docs/handover.md) §9 (Chinese)
 
 ## 🧱 Project Structure
 
 ```
 ├── index.html                 # lang="zh-CN", title「财富自由规划工具」; first-frame theme guard (prevents flash)
 ├── scripts
-│   ├── check-size.mjs         # size gate (dist total / largest .wasm; limits overridable via env vars)
+│   ├── check-all.mjs          # serial entry point for every gate (npm run check:all / check:all:full)
+│   ├── check-*.mjs            # 12 gate scripts: size / currency / share / data / a11y-contrast / lifecycle / param-sync / i18n-budget / naming / functional / p17-motion / zero-scroll
+│   ├── zero-scroll-check.mjs  # zero-scroll verdict pipeline (ten verdicts + greedy leaf/slot traversal, driven by check-zero-scroll.mjs)
+│   ├── optimize-wasm.mjs      # fixed build-chain step: wasm-opt size recovery + oscillation-cycle pinning (same commit → same bytes)
 │   └── deploy.sh              # GitHub Pages deploy (gh-pages branch)
+├── docs/                      # specs & reports (p0–p17-spec / report, research-*); handover.md = handover document (state / gate ledger / open items / roadmap, Chinese)
 ├── src
 │   ├── App.tsx                # page shell (topbar / task area / disclaimer) + theme token injection + task routing
 │   ├── main.tsx               # entry: async bootstrap of WASM init
@@ -349,7 +372,7 @@ What this project **cannot do today, or simplifies on purpose** — please read 
 │   │   └── fields.tsx / hooks.ts  # form fields; useFinanceCall & motion hooks
 │   ├── i18n                   # react-i18next init + three locale files (zh-CN / zh-Hant / en)
 │   ├── services
-│   │   ├── finance.ts         # WASM call adapter (never throws; failures become structured errors)
+│   │   ├── finance.ts         # WASM call adapter (never throws; failures become structured errors) + the TS-side lifecycle engine (assembleTimeline / deriveTimelineSummary / derivePurchasingPower, converging in calcLifecycle)
 │   │   ├── format.ts          # number/currency formatting
 │   │   ├── rates.ts           # rate fetching (URL safety check + offline snapshot fallback)
 │   │   └── routeState.ts      # task routing (?task= deep-link parsing + wf-route persistence; query channel orthogonal to the share hash)
@@ -361,7 +384,7 @@ What this project **cannot do today, or simplifies on purpose** — please read 
 │       ├── Cargo.toml         # finance-core crate definition
 │       ├── src/               # lib.rs and compute modules (baseline/amort/rental/reverse/montecarlo/bootstrap/pension/tax/common/accumulation/withdrawal/sequence/portfolio/stress)
 │       ├── tests/             # cargo integration tests
-│       └── pkg/               # wasm-pack output (glue JS / d.ts / wasm, committed)
+│       └── pkg/               # wasm-pack output: glue JS / d.ts committed, wasm binary not (generated by wasm-pack build)
 └── vite.config.ts             # base:"./" for GitHub Pages relative paths
 ```
 

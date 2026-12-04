@@ -3,7 +3,10 @@ node_modules/
 dist/
 *.local
 
-# Rust/WASM 构建缓存（src/wasm/pkg/ 不忽略：占位 stub 与未来 wasm-pack 产物均入库）
+# Rust/WASM 构建缓存
+# src/wasm/pkg/ 由 wasm-pack 生成，带自己的 .gitignore（内容 *）：仓库只跟踪 glue JS
+# （finance_core.js）与类型声明（finance_core.d.ts）；wasm 二进制不入库，新检出须先跑
+# wasm-pack build src/wasm --target web --out-dir pkg --release（README「快速开始」）
 src/wasm/target/
 
 # 系统杂项
