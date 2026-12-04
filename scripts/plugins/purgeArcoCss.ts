@@ -200,6 +200,52 @@ const DENYLIST: readonly DenylistEntry[] = [
     name: "arco-switch-unused-variants",
     pattern: /\.arco-switch-(type-line|type-round|loading|text-holder|text|dot-icon)[a-z0-9_-]*/,
   },
+  // —— P16 三方验收 R3 尺寸回收（src/ 全目录 grep sorter|filters|virtualized|
+  //    showJumper|sizeCanChange 零命中证据，2026-12-03 实测）——
+  {
+    name: "arco-table-unused-features",
+    pattern: /\.arco-table-(sorter|filters|virtualized)[a-z0-9_-]*/,
+  },
+  {
+    name: "arco-pagination-unused-features",
+    pattern: /\.arco-pagination-(jumper|option)[a-z0-9_-]*/,
+  },
+  // Grid 实际只消费 xs/md 的 12 与 24 两档（fields.tsx 默认 xs=24/md=24；
+  // BasicCalculator/Tax/Loan/MonteCarlo/Portfolio 等显式值亦仅 12/24）。其余跨度类
+  // 在 src/ 与运行时均不可达，保留 12/24，删除 0–11 与 13–23。
+  {
+    name: "arco-col-xs-md-unused-spans",
+    pattern: /\.arco-col-(?:xs|md)-(?:[0-9]|1[0-1]|1[3-9]|2[0-3])(?![0-9])/,
+  },
+  // Layout 仅使用 Header/Content，全仓无 Sider；Card 仅使用默认卡体，无 Meta/Grid/
+  // actions 组合 API。四族在 src/ 与运行时均不可达。
+  { name: "arco-layout-sider", pattern: /\.arco-layout-sider[a-z0-9_-]*/ },
+  { name: "arco-card-meta", pattern: /\.arco-card-meta[a-z0-9_-]*/ },
+  { name: "arco-card-grid", pattern: /\.arco-card-grid[a-z0-9_-]*/ },
+  { name: "arco-card-actions", pattern: /\.arco-card-actions[a-z0-9_-]*/ },
+  // Select 当前全部为单选；2026-12-04 运行时类名扫描（五任务 + pro 三组 + 风险运行态）
+  // arco-input-tag* 零出现。启用 multiple/InputTag 前须摘除本条目。
+  { name: "arco-input-tag", pattern: /\.arco-input-tag[a-z0-9_-]*/ },
+  // 2026-12-04 运行时类名扫描 + src/ prop 扫描：以下变体均不可达。
+  { name: "arco-alert-success", pattern: /\.arco-alert-success(?![a-z0-9_-])/ },
+  { name: "arco-message-unused", pattern: /\.arco-message-(?:info|loading|close-btn|closable)[a-z0-9_-]*/ },
+  { name: "arco-typography-edit", pattern: /\.arco-typography-edit[a-z0-9_-]*/ },
+  { name: "arco-divider-vertical", pattern: /\.arco-divider-vertical(?![a-z0-9_-])/ },
+  { name: "arco-card-unused", pattern: /\.arco-card-(?:cover|loading)[a-z0-9_-]*/ },
+  { name: "arco-layout-footer", pattern: /\.arco-layout-footer(?![a-z0-9_-])/ },
+  { name: "arco-spin-unused", pattern: /\.arco-spin-(?:tip|block)[a-z0-9_-]*/ },
+  { name: "arco-tooltip-mini", pattern: /\.arco-tooltip-mini(?![a-z0-9_-])/ },
+  { name: "arco-radio-size-unused", pattern: /\.arco-radio-size-(?:small|large|mini)(?![a-z0-9_-])/ },
+  { name: "arco-select-size-unused", pattern: /\.arco-select-size-large(?![a-z0-9_-])/ },
+  { name: "arco-input-size-unused", pattern: /\.arco-input-size-(?:mini|small|large)(?![a-z0-9_-])/ },
+  { name: "arco-pagination-size-unused", pattern: /\.arco-pagination-size-(?:small|large)(?![a-z0-9_-])/ },
+  { name: "arco-tabs-header-size-unused", pattern: /\.arco-tabs-header-size-(?:mini|small|large)(?![a-z0-9_-])/ },
+  { name: "arco-descriptions-size-unused", pattern: /\.arco-descriptions-size-(?:mini|large)(?![a-z0-9_-])/ },
+  { name: "arco-table-size-mini", pattern: /\.arco-table-size-mini(?![a-z0-9_-])/ },
+  { name: "arco-typography-unused", pattern: /\.arco-typography-(?:primary|success|warning)(?![a-z0-9_-])/ },
+  { name: "arco-layout-has-sider", pattern: /\.arco-layout-has-sider(?![a-z0-9_-])/ },
+  { name: "arco-divider-right", pattern: /\.arco-divider-with-text-right(?![a-z0-9_-])/ },
+  { name: "arco-card-contain-grid", pattern: /\.arco-card-contain-grid(?![a-z0-9_-])/ },
 ];
 
 export interface PurgeStats {

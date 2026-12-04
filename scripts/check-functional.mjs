@@ -94,7 +94,7 @@ const FIELD_LABELS = {
   childCost: ["单孩成本", "Cost per child"],
   health: ["终身健康预留", "Lifetime health reserve"],
   major: ["买房等重大投入", "Major one-time outlay"],
-  assets: ["已有资产（选填）", "Current assets"],
+  assets: ["已有资产（选填）", "Current assets", "Existing assets"],
 };
 
 const SNAP_SNIPPET = `(() => {
@@ -238,6 +238,7 @@ async function main() {
     for (const key of Object.keys(FIELD_LABELS)) {
       const n = num(f[key]);
       if (Number.isFinite(n)) fieldCache[key] = n;
+      else if (key === "assets" && typeof f[key] === "string" && f[key].trim() === "") fieldCache[key] = 0;
     }
     return {
       expense: fieldCache.expense,
@@ -268,6 +269,8 @@ async function main() {
    *  在育儿关闭态不渲染，容许缺失——推导按 0 口径） */
   function assertFormReadable(viewport, step, f) {
     for (const key of Object.keys(FIELD_LABELS)) {
+      const optionalEmpty = key === "assets" && typeof f[key] === "string" && f[key].trim() === "";
+      if (optionalEmpty) continue;
       if (f[key] === null || f[key] === undefined || Number.isNaN(num(f[key]))) {
         if (key === "childCount" || key === "childCost") continue;
         fail(viewport, step, `MISSING_FIELD ${key}（标签未命中：${FIELD_LABELS[key].join(" / ")}）`);
@@ -319,7 +322,47 @@ async function main() {
     return rows;
   };
 
-  /** 槽页导航原语：前进/后退分页器 + 双栏折叠头（供改值/开关寻找可见字段） */
+  /** 双栏左卡槽态读取与切换辅助（主会话裁决 2026-12-03 #3：兼容 SegBar radio
+   *  name="wf-f9-core" 值 core/reserve 与旧 .wf-core-toggle；两组同屏无切换条时
+   *  返回 "both" 不点击） */
+  const readLeftSlot = async () =>
+    page.evaluate(() => {
+      const radios = [...document.querySelectorAll('.wf-freedom-left input[name="wf-f9-core"]')].filter(
+        (el) => el.closest("label")?.getBoundingClientRect().width > 0 && !el.closest("[hidden]"),
+      );
+      if (radios.length > 0) {
+        const checked = radios.find((el) => el.checked);
+        return checked ? checked.value : "core";
+      }
+      const b = document.querySelector(".wf-core-toggle");
+      if (b && b.getBoundingClientRect().width > 0 && !b.closest("[hidden]")) {
+        return b.getAttribute("aria-expanded") === "true" ? "core" : "reserve";
+      }
+      return "both";
+    });
+
+  const setLeftSlot = async (target) => {
+    const cur = await readLeftSlot();
+    if (cur === "both" || cur === target) return false;
+    const clicked = await page.evaluate((val) => {
+      const input = document.querySelector(`.wf-freedom-left input[name="wf-f9-core"][value="${val}"]`);
+      const lbl = input?.closest("label");
+      if (lbl && lbl.getBoundingClientRect().width > 0 && !lbl.closest("[hidden]")) {
+        lbl.click();
+        return true;
+      }
+      const b = document.querySelector(".wf-core-toggle");
+      if (b && b.getBoundingClientRect().width > 0 && !b.closest("[hidden]")) {
+        b.click();
+        return true;
+      }
+      return false;
+    }, target);
+    if (clicked) await page.waitForTimeout(320);
+    return clicked;
+  };
+
+  /** 槽页导航原语：前进/后退分页器 + 双栏左卡槽切换（供改值/开关寻找可见字段） */
   const navStep = async () => {
     const act = await page.evaluate(() => {
       const visibleBtns = [...document.querySelectorAll(".wf-slot-pager button")].filter(
@@ -334,6 +377,13 @@ async function main() {
       if (back) {
         back.click();
         return "back";
+      }
+      const unchecked = [...document.querySelectorAll('.wf-freedom-left input[name="wf-f9-core"]')].find(
+        (el) => !el.checked && el.closest("label")?.getBoundingClientRect().width > 0 && !el.closest("[hidden]"),
+      );
+      if (unchecked) {
+        unchecked.closest("label").click();
+        return "toggle";
       }
       const b = document.querySelector(".wf-core-toggle");
       if (b && b.getBoundingClientRect().width > 0 && !b.closest("[hidden]")) {
@@ -369,7 +419,7 @@ async function main() {
         .map((f) => (f.querySelector(".wf-field-label .arco-typography")?.textContent || "?").trim().slice(0, 24))
         .join(" | ") +
       " ;; switches=" + [...document.querySelectorAll(".wf-field [role=switch]")].map((x) => x.getAttribute("aria-checked")).join(",") +
-      " ;; core=" + (document.querySelector(".wf-core-toggle")?.getAttribute("aria-expanded") ?? "none") +
+      " ;; core=" + (document.querySelector('.wf-freedom-left input[name="wf-f9-core"]:checked')?.value ?? document.querySelector(".wf-core-toggle")?.getAttribute("aria-expanded") ?? "both") +
       " ;; hero=" + (document.querySelector(".wf-big-number")?.textContent ?? "none") +
       " ;; clicks=" + JSON.stringify((window.__click2 || []).slice(-10)) +
       " ;; swlog=" + JSON.stringify((window.__swlog || []).filter((x, i, a) => i === 0 || x.split(" ").slice(1).join(" ") !== a[i - 1].split(" ").slice(1).join(" ")).slice(-14)),
@@ -498,25 +548,18 @@ async function main() {
     // —— 双栏档全轮（1536×758） ——
     phase("1536×758 双栏全轮");
     await gotoFreedom();
-    // 基线两相游览（主会话裁决 2026-12-02 §8-C7 适配：读取实际折叠态而非假设默认折叠）：
-    // 先采样当前可见态；若另一相字段（预留组或通胀率）不在位，翻转一次补采再切回展开态
-    // （保持展开供通胀改值步直达）。推导一律用缓存合并视图。
+    // 基线两相游览（主会话裁决 2026-12-03 #3 适配：经 readLeftSlot/setLeftSlot 读取
+    // 实际态；高视口 both 同屏直接采样，其余双栏档补采另一相后回到 core 态供通胀改值步直达）。
     mergeCache(await snap());
-    const initExpanded = await page.evaluate(() => {
-      const b = document.querySelector(".wf-core-toggle");
-      return b && b.getBoundingClientRect().width > 0 ? b.getAttribute("aria-expanded") : null;
-    });
-    if (initExpanded === "true") {
+    const initSlot = await readLeftSlot();
+    if (initSlot === "core") {
       if (fieldCache.health == null || fieldCache.major == null) {
-        await page.evaluate(() => document.querySelector(".wf-core-toggle")?.click());
-        await page.waitForTimeout(320);
+        await setLeftSlot("reserve");
         mergeCache(await snap());
-        await page.evaluate(() => document.querySelector(".wf-core-toggle")?.click());
-        await page.waitForTimeout(320);
+        await setLeftSlot("core");
       }
-    } else if (initExpanded === "false") {
-      await page.evaluate(() => document.querySelector(".wf-core-toggle")?.click());
-      await page.waitForTimeout(320);
+    } else if (initSlot === "reserve") {
+      await setLeftSlot("core");
       mergeCache(await snap());
     }
     assertFormReadable(V1536, "baseline", {
@@ -547,12 +590,8 @@ async function main() {
       const r2 = await pollReadings(V1536, s.name, s.name);
       await assertBreakdown(V1536, s.name, r2.d);
     }
-    // 计划要孩子开启 + 单孩成本改值：开关在折叠槽默认态——先收起折叠头（预留组回场）
-    await page.evaluate(() => {
-      const b = document.querySelector(".wf-core-toggle");
-      if (b && b.getBoundingClientRect().width > 0 && b.getAttribute("aria-expanded") === "true") b.click();
-    });
-    await page.waitForTimeout(320);
+    // 计划要孩子开启 + 单孩成本改值：切至预留组槽态（若非同屏态）
+    await setLeftSlot("reserve");
     // 开关与单孩成本紧邻执行（联调实证：开启后与槽断言交错时序下 store 的 childCount
     // 会回到 0——Arco 受控回写时序窗口；紧邻执行消除该窗口，断言在两改值后统一走窗）。
     // 已开启（childCount ≥1）则直接改成本，跳过开关。
@@ -563,12 +602,8 @@ async function main() {
         // 开关落地即趁字段组在位原子改单孩成本
         const costFilled = await setField(V1536, "单孩成本改值", FIELD_LABELS.childCost, 700000);
         if (!costFilled) {
-          // 字段组瞬态让位（折叠头被其它导航动作翻开）：翻回预留组重试一轮
-          await page.evaluate(() => {
-            const b = document.querySelector(".wf-core-toggle");
-            if (b && b.getBoundingClientRect().width > 0 && b.getAttribute("aria-expanded") === "true") b.click();
-          });
-          await page.waitForTimeout(320);
+          // 字段组瞬态让位：切回预留组重试一轮
+          await setLeftSlot("reserve");
           await setField(V1536, "单孩成本改值(重试)", FIELD_LABELS.childCost, 700000);
         }
         mergeCache(await snap());

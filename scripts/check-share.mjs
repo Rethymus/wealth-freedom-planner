@@ -27,9 +27,9 @@
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL, fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { transformSync } from "esbuild";
+import { buildSync, transformSync } from "esbuild";
 
 // ---------------------------------------------------------------------------
 // 1) 转译 share.ts（纯函数模块；import type 全部为类型层，转译后零运行时依赖；
@@ -152,6 +152,23 @@ function base64urlDecode(payload) {
 }
 
 try {
+  const planBuild = buildSync({
+    entryPoints: [fileURLToPath(new URL("../src/services/planFile.ts", import.meta.url))],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    write: false,
+  });
+  const planModule = await import(`data:text/javascript;base64,${Buffer.from(planBuild.outputFiles[0].text).toString("base64")}`);
+  const planText = planModule.serializePlanFile(BASE_STATE);
+  const planPayload = planModule.parsePlanFile(planText);
+  assert.ok(planPayload, "计划文件往返应成功");
+  assert.deepEqual(JSON.parse(JSON.stringify(decodeShareState(planPayload).state)), JSON.parse(JSON.stringify(BASE_STATE)), "计划文件往返应保持业务切片一致");
+  assert.equal(planModule.parsePlanFile(JSON.stringify({ format: "wrong", version: 1, payload: planPayload })), null, "错误 format 应拒绝");
+  assert.equal(planModule.parsePlanFile(JSON.stringify({ format: "wealth-freedom-plan", version: 99, payload: planPayload })), null, "未来版本应拒绝");
+  assert.equal(planModule.parsePlanFile(JSON.stringify({ format: "wealth-freedom-plan", version: 1, payload: "broken" })), null, "损坏载荷应拒绝");
+  assert.equal(planModule.parsePlanFile("x".repeat(65537)), null, "超大文件应拒绝");
+
   // ---- 断言 0：版本闸常量（P12 §4 v8：7 → 8，版本 bump 的机械承载——ShareState
   //      形状变更即递增；§8 红线 4 唯一登记例外；既有断言 1–9 语义零改动）----
   assert.equal(SHARE_LINK_VERSION, 8, "断言 0 失败：SHARE_LINK_VERSION 应为 8");
@@ -519,7 +536,7 @@ try {
   }
 
   rmSync(dirShare, { recursive: true, force: true });
-  console.log("[check-share] v8 往返（含事件数组 + 单源化布尔闸 + 组合四键）+ v7/v6/v5/v4/v3 失效 + inflation_uplift 规范化 + label 剥离 + 事件校验面 + 三语键集一致：十组断言全部通过。");
+  console.log("[check-share] v8 往返（含事件数组 + 单源化布尔闸 + 组合四键）+ v7/v6/v5/v4/v3 失效 + inflation_uplift 规范化 + label 剥离 + 事件校验面 + 三语键集一致 + 计划文件往返/拒收：全部断言通过。");
 } catch (e) {
   rmSync(dirShare, { recursive: true, force: true });
   throw e;

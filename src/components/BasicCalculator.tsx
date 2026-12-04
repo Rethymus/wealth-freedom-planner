@@ -50,11 +50,12 @@ import type { ThemeTokens } from "../data/types";
 import { useCalculatorStore } from "../store/useCalculatorStore";
 import { AmountField, FieldRow, FieldTip, IntField, PercentField } from "./fields";
 import FormulaAnatomyRow from "./FormulaAnatomyRow";
+import PlanFileActions from "./PlanFileActions";
 import type { AnatomyVar } from "./FormulaAnatomyRow";
 import { EmptyRulerArt } from "./EmptyRuler";
 import { SegBar, SlotBox, SlotPager } from "./slots";
 import { ReverseCard } from "./advanced/ReversePanel";
-import { useAnimatedNumber, useFinanceCall, useFlashOnChange, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "./hooks";
+import { useAnimatedNumber, useFinanceCall, useFlashOnChange, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, usePrefersReducedMotion, useShortViewport, useUltraShortViewport, useVeryShortViewport } from "./hooks";
 
 const { Text, Title } = Typography;
 const { Col } = Grid;
@@ -622,6 +623,8 @@ export default function BasicCalculator() {
   /** 损坏分享链接回落默认时递增：作为基础输入字段的 key 之一，强制重挂载
    *  以刷新 Arco InputNumber 在用户编辑后不跟随受控值的内部态（验收 Q3-2） */
   const resetKey = "r" + resetEpoch;
+  const [assetsTouched, setAssetsTouched] = useState(false);
+  useEffect(() => setAssetsTouched(false), [resetEpoch]);
 
   /** P16 §1 形态：≥1200 双栏同屏（WORKBENCH 判定撤高度维，hooks.ts 同源），
    *  <1200 上下堆叠（输出带恒挂顶部——§1-1-4 hero 恒挂载） */
@@ -639,19 +642,18 @@ export default function BasicCalculator() {
    *  1 通胀与实时 / 2 预留组 / 3 反向卡 / 4 解构与分享。原 F7 槽切换条随堆叠化
    *  退役（分页承载，段标签信息由分页器 nav aria-label 承载）。 */
   const [inPage, setInPage] = useState(0);
-  /** F9 核心参数折叠头（双栏输入卡槽）：闭合态槽显预留组；激活时槽换通胀与实时区
-   *  （等高互换，p10-spec §2.3 契约延续）。
-   *  P16 主会话裁决 2026-12-02（§8-C7，覆盖 P10 §1.0 等高槽「内容切换等高互换」）：
-   *  双栏默认展开——折叠态下槽为展开态预留高度却空置（1920/1536/1366 左卡空白
-   *  41–55%，用户头号投诉 P0）；等高槽已为展开态预留且零溢出的双栏档，核心参数
-   *  （回报/通胀 + 实时区）默认可见。折叠头语义不变（用户仍可收起看预留组）；
-   *  堆叠态维持分页承载（输入页组第 2 页），默认值不变。 */
-  const [coreOpen, setCoreOpen] = useState(isWorkbench);
+  /** F9 左卡等高槽态（主会话裁决 2026-12-03 #3，替代原语义混淆的 .wf-core-toggle 折叠钮）：
+   *  显式两段分段条（SegBar，与右卡同族）切换「回报与通胀」⇄「子女·健康·买房」；
+   *  高视口（leftShowBoth）两组同屏时分段条不渲染（零孤态），其余双栏档置于等高槽正上方。 */
+  const [leftSlot, setLeftSlot] = useState<"core" | "reserve">("core");
   /** 深矮档（H<660，hooks useVeryShortViewport）：双栏右列反向卡让位入输出 F4 槽
    *  第三态（P16 冲突裁决：右列 522/518px 装不下输出槽 402 + 反向卡 170 + gap 12，
    *  零滚动红线 4 优先于 §1-1-3「右列骨架不变」偏好；1536×758 / 1600×767 及以上
    *  反向卡仍在右列——骨架在这些档零改动）。 */
   const isVeryShort = useVeryShortViewport();
+  /** 极矮档（H<600，hooks useUltraShortViewport）：堆叠档输入页组按槽高重排（R1 分页律，
+   *  320×568 槽 218/197：见 stackedInputPages 紧凑分支注记） */
+  const isUltraShort = useUltraShortViewport();
 
   /** 响应式档位（docs/p3-spec.md §6.8 D9）：紧凑档 <640 进度环 56px（保留） */
   const isCompact = useIsCompactViewport();
@@ -981,7 +983,12 @@ export default function BasicCalculator() {
       label={t("progress.assetsLabel")}
       tooltip={t("progress.assetsTooltip")}
       value={progressInputs.currentAssets}
-      onChange={(v) => setProgressInputs({ currentAssets: v })}
+      onChange={(v) => {
+        setAssetsTouched(true);
+        setProgressInputs({ currentAssets: v });
+      }}
+      placeholder={t("progress.assetsPlaceholder")}
+      emptyWhenZero={!assetsTouched}
       prefix={symbol}
       suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
       convertRate={rate}
@@ -1021,7 +1028,7 @@ export default function BasicCalculator() {
           aria-label={t("basic.planChildren")}
           onChange={(checked) => {
             setBaseline({ childCount: checked ? 1 : 0 });
-            if (checked && leftShowBoth) setCoreOpen(false);
+            if (checked && leftShowBoth) setLeftSlot("reserve");
           }}
         />
       </span>
@@ -1116,7 +1123,7 @@ export default function BasicCalculator() {
         }
         onClick={() => {
           setBaseline({ childCount: 1 });
-          if (leftShowBoth) setCoreOpen(false);
+          if (leftShowBoth) setLeftSlot("reserve");
         }}
       >
         {t("presets.childEnable")}
@@ -1213,7 +1220,11 @@ export default function BasicCalculator() {
                   className="wf-big-number"
                   style={{ color: themeTokens.primary, fontSize: "var(--wf-text-display)" }}
                 >
-                  {data ? money(animatedCritical) : loading ? <Spin size={24} /> : "—"}
+                  {data
+                    ? money(Number.isInteger(data.criticalValue) ? Math.round(animatedCritical) : animatedCritical)
+                    : loading
+                      ? <Spin size={24} />
+                      : "—"}
                 </Title>
                 {gaugeVisible ? (
                   <FreedomGauge
@@ -1447,6 +1458,7 @@ export default function BasicCalculator() {
         <Button size="small" className="wf-pressable" onClick={handleCopyShare}>
           {copyLabel}
         </Button>
+        <PlanFileActions />
         <FieldTip text={t("share.copyTooltip")} />
       </div>
     </>
@@ -1465,6 +1477,9 @@ export default function BasicCalculator() {
           </FieldRow>
           {realtimeBlock}
         </Fragment>,
+        /* 2026-12-03 裁决 #2（R1 复核）：预留页原 106/203（48% 非末页空白）违 R1——解构行
+           （≈44px）自末页前移并页（150/203 ≈ 26%），末页仅余预设+分享（末页不计 R1；
+           反向卡 170 + 预设分享 80 = 250 > 203 无法再并，4 页为最小页数） */
         <Fragment key="p1">
           <FieldRow className="wf-slot-row">
             {childrenSwitchCol}
@@ -1472,14 +1487,12 @@ export default function BasicCalculator() {
             {healthField}
             {majorField}
           </FieldRow>
+          {anatomyRow}
         </Fragment>,
         <Fragment key="p2">
           <ReverseCard />
         </Fragment>,
-        <Fragment key="p3">
-          {anatomyRow}
-          {stackedShareAndPresets}
-        </Fragment>,
+        <Fragment key="p3">{stackedShareAndPresets}</Fragment>,
       ]
     : [
         <Fragment key="p0">
@@ -1573,10 +1586,9 @@ export default function BasicCalculator() {
       </Card>
     );
 
-  /** —— 双栏左列输入卡（P16 §1-1-3/§1-1-5 重构）：预设行 +（非矮档）注行 + 首屏
-   *  三参数栅格 + 等高槽（F9 折叠头承载：预留组 ⇄ 通胀与实时区）+ 解构行 + 分享行。
-   *  原「全量字段内联展开」随高度维退役退役改为槽互换——834 页高档全量内容可达
-   *  （槽随页高伸展），522/518 深档零溢出（内容按最紧档编排）。 —— */
+  /** —— 双栏左列输入卡（P16 §1-1-3/§1-1-5 + 主会话裁决 2026-12-03 #3）：预设行 +
+   *  （非矮档）注行 + 首屏三参数栅格 + 显式两段分段条（回报与通胀 ⇄ 子女·健康·买房；
+   *  高视口 leftShowBoth 两组同屏时不渲染，零孤态）+ 等高槽 + 解构行 + 分享行。 —— */
   const inputCardFull = (
     <Card className="wf-input-card" aria-label={t("basic.inputTitle")}>
       {presetBar}
@@ -1586,17 +1598,25 @@ export default function BasicCalculator() {
         {assetsField}
         {nominalField}
       </FieldRow>
+      {!leftShowBoth ? (
+        <div className="wf-core-seg">
+          <SegBar
+            name="wf-f9-core"
+            ariaLabel={t("basic.coreParams")}
+            value={leftSlot}
+            onChange={(v: string) => setLeftSlot(v as "core" | "reserve")}
+            options={[
+              { value: "core", label: t("basic.coreTab") },
+              { value: "reserve", label: t("basic.reserveTab") },
+            ]}
+          />
+        </div>
+      ) : null}
       <SlotBox height={0}>
-        {coreOpen ? (
+        {leftSlot === "core" || leftShowBoth ? (
           <>
-            {/* P16 三方验收 R1（高）：同堆叠 p1——Col-24 直挂槽（flex column）时
-                flex:0 0 100% 被解析为整槽高，包 FieldRow 回归行内布局 */}
             <FieldRow>{inflationField}</FieldRow>
             {realtimeBlock}
-            {/* P16 主会话裁决 2026-12-02（§7-2 R2 隐藏律 + §8-C7）：高视口（H≥860，槽 462）
-                展开态下预留组（子女/健康/重大投入 174px）放得进剩余空白（462 − 128
-                = 334 ≥ 174）——同屏显示，预留组不再被折叠头遮蔽；矮档（H<860）槽
-                293/208 剩余 165/80 放不进 → 维持互斥（折叠头收起后可见），属有意负空间 */}
             {leftShowBoth ? (
               <FieldRow className="wf-slot-row wf-core-reserve-row">
                 {childrenSwitchCol}
@@ -1615,23 +1635,12 @@ export default function BasicCalculator() {
           </FieldRow>
         )}
       </SlotBox>
-      {/* F9 折叠头（双栏保留；闭合态 44）：展开/收起切换槽内容（等高互换，§2.3） */}
-      <div className="wf-core-row">
-        <Button
-          type="text"
-          size="small"
-          className="wf-core-toggle wf-pressable wf-dark-text-btn"
-          aria-expanded={coreOpen}
-          onClick={() => setCoreOpen((v) => !v)}
-        >
-          {t("basic.coreParams")} {coreOpen ? t("basic.collapse") : t("basic.expand")}
-        </Button>
-      </div>
       {anatomyRow}
       <div className="wf-share-row">
         <Button size="small" className="wf-pressable" onClick={handleCopyShare}>
           {copyLabel}
         </Button>
+        <PlanFileActions />
         <FieldTip text={t("share.copyTooltip")} />
       </div>
     </Card>

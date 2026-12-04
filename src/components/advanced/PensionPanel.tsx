@@ -7,7 +7,7 @@
  * 文案经 react-i18next 三语化。
  */
 import { Alert, Button, Descriptions, Spin, Typography } from "@arco-design/web-react";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { calcPension } from "../../services/finance";
 import { formatNumber } from "../../services/format";
@@ -15,13 +15,14 @@ import { LIMITS, resolveThemeTokens } from "../../data/defaults";
 import { effectiveMonthsDivisor, PENSION_WAGE_SOURCE_NOTE } from "../../data/pensionParams";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField } from "../fields";
-import { SegBar, SlotBox, SlotPager } from "../slots";
+import { SegBar, SlotBox, SlotPages, SlotPager } from "../slots";
+import type { SlotBlock } from "../slots";
 import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, useShortViewport } from "../hooks";
 
 const { Text } = Typography;
 
 export default function PensionPanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   /** S18 可见性闸宿主（hooks.ts useAnimatedNumber）：hidden/视口外暂停 rAF（§6 红线 2） */
   const hostRef = useRef<HTMLDivElement>(null);
   const pensionInputs = useCalculatorStore((s) => s.pensionInputs);
@@ -73,13 +74,16 @@ export default function PensionPanel() {
   /** P10 槽契约（§1.2 L4/L5；life 与 pro 两宿主共用）：结果 ⇄ 参数两态等高互换，
    *  超行走槽内分页（§9 对比表槽分页先例同款） */
   const [slot, setSlot] = useState<"out" | "params">("out");
-  const [outPage, setOutPage] = useState(0);
   const [paramPage, setParamPage] = useState(0);
   /** 第 2 轮验收 F-03：窄宽/矮高档（≤480 紧档 ∨ H<850 深矮档）结果表横向布局的标签/值
    *  争宽致行高 57–109px，375×812 主表页 dy=119、调整表页 dy=153。该档改纵排
    *  （layout vertical：label 上、value 下，整行宽承载）+ 结果分页加深（主表 5 行拆
    *  2+2+1，调整/桥接/覆盖文本各自成页）——页数随档收敛、页码钳制。桌面三页不变。 */
   const stackedTier = useIsCompactViewport() || useShortViewport();
+  /** 纵排（标签行 / 值行交替，每对 58px）仅用于窄宽档与双栏右列（容器 ~350–618px，
+   *  V-V3 口径）；宽堆叠档（1093×508：pane 1027 宽、槽 137）改横排（标签|值同行，每行
+   *  29px）——量测装页实测纵排使主表整表 175px、两字段 59px 即满页（8 页 × 59px） */
+  const verticalTier = useIsCompactViewport() || (useShortViewport() && isWorkbench);
 
   const resultOpacity = { opacity: loading ? 0.45 : 1 } as const;
   /** P10 §8 尺寸回收：三张结果表共用同一形态入参（展开注入；防抖降透明随表） */
@@ -87,8 +91,11 @@ export default function PensionPanel() {
     border: true,
     size: "small",
     style: resultOpacity,
-    layout: (stackedTier ? "vertical" : "horizontal") as "vertical" | "horizontal",
-    column: (isWorkbench || isNarrow ? 1 : { xs: 1, md: 2 }) as 1 | { xs: number; md: number },
+    layout: (verticalTier ? "vertical" : "horizontal") as "vertical" | "horizontal",
+    /* 量测装页前置（2026-12-04）：断点对象 { xs: 1, md: 2 } 改等值数值——组件库响应式
+       列数在挂载首帧按 xs 渲染、effect 后才切 md，槽内量测（layout effect）落在首帧
+       会把整表量成单列高（1093×508 实测 6 页 × 59px）；md 断点 768 与 isNarrow 同界 */
+    column: (isWorkbench || isNarrow ? 1 : 2) as 1 | 2,
     tableLayout: (isWorkbench ? "fixed" : "auto") as "fixed" | "auto",
   } as const;
   /** 第 2 轮验收 F-03：结果行数据化（三表行元素单源），供分档分页切片。
@@ -109,9 +116,122 @@ export default function PensionPanel() {
         { label: t("pension.monthsUsed"), value: `${effectiveMonths} ${t("pension.monthsUnit")}` },
       ]
     : [];
-  /** 页码钳制（ReverseCard safeEditPage 同款）：数据未就绪只 1 页（防分页落空页） */
-  const outTotal = data ? (stackedTier ? 5 : 3) : 1;
-  const safeOutPage = Math.min(outPage, outTotal - 1);
+  /** P16 §7-2 R1 分页律（2026-12-04）：结果槽改量测装页（SlotPages）——三张结果表作为
+   *  顺序内容块按该视口实际可用高度贪心并页（N = 最小页数，末页不足 1/3 时均衡重分配）；
+   *  整表放不进剩余空白时按行拆分续排（表题恒随首行）。退役原「窄宽/深矮档固定 5 页 /
+   *  桌面 3 页」静态切页（walk 探针实测：1093×508 槽 137 三页各 59px、1920×947 槽 587
+   *  三页各 146px、375×667 调整表页 206>164 / 320×568 全页 121>95 静默裁切——断点
+   *  静态切页在不同槽高下必然欠页或超页）。数据未就绪不渲染（防分页落空页）。 */
+  const adjData = data
+    ? [
+        {
+          label: t("pension.adjustedExpense"),
+          value: <span className="wf-nowrap">{money(data.adjustedMonthlyExpense)}</span>,
+        },
+        {
+          label: t("pension.adjustedCritical"),
+          value: (
+            <Text bold className="wf-nowrap">
+              {money(data.adjustedCriticalValue)}
+            </Text>
+          ),
+        },
+        {
+          // 覆盖率是倍率不是百分点：× 100 后按一位小数渲染（如 0.95 → 95%）
+          label: t("pension.coverage"),
+          value: <span className="wf-nowrap">{`${formatNumber(data.coverageRatio * 100, 1)}%`}</span>,
+        },
+      ]
+    : [];
+  const coverageFull =
+    data && data.coverageRatio >= 1 ? (
+      <Text bold style={{ color: themeTokens.rise }}>
+        {t("pension.coverageFull")}
+      </Text>
+    ) : null;
+  // P5 §5 冗长治理：coverageHint + resultNote 合并键，估算口径一句话内联。
+  // 紧档（stackedTier）口径注 sr-only——调整表 en 纵排页在 375×667 槽边界收口的
+  // 既有口径；注转 sr-only 后零布局高度（读屏可达）
+  const coverageNote = (
+    <Text type="secondary" className={stackedTier ? "wf-panel-note wf-sr-only" : "wf-panel-note"}>
+      {t("pension.coverageNote")}
+    </Text>
+  );
+  const hasBridge = !!data && data.bridgeYears > 0;
+  const bridgeData = data
+    ? [
+        { label: t("pension.bridgeYearsLabel"), value: `${data.bridgeYears} ${t("units.yearUnit")}` },
+        {
+          label: t("pension.bridgeFundingLabel"),
+          value: (
+            <Text bold className="wf-nowrap">
+              {money(data.bridgeFundingNeeded)}
+            </Text>
+          ),
+        },
+      ]
+    : [];
+  const bridgeNoteText = hasBridge ? t("pension.bridgeNote") : t("pension.coverageNote");
+  const outBlocks: SlotBlock[] = data
+    ? [
+        {
+          key: "main",
+          content: <Descriptions {...tbl} data={mainData} />,
+          parts: mainData.map((_, i) => (
+            <Descriptions key={i} {...tbl} data={mainData.slice(i, i + 1)} />
+          )),
+        },
+        {
+          key: "adj",
+          content: (
+            <>
+              <Descriptions {...tbl} title={t("pension.adjustedTitle")} data={adjData} />
+              {coverageFull}
+              {coverageNote}
+            </>
+          ),
+          parts: [
+            <Descriptions key="a0" {...tbl} title={t("pension.adjustedTitle")} data={adjData.slice(0, 1)} />,
+            <Descriptions key="a1" {...tbl} data={adjData.slice(1, 2)} />,
+            <Fragment key="a2">
+              <Descriptions {...tbl} data={adjData.slice(2, 3)} />
+              {coverageFull}
+              {coverageNote}
+            </Fragment>,
+          ],
+        },
+        hasBridge
+          ? {
+              key: "bridge",
+              content: (
+                <>
+                  {/* P7/P0-1 桥接块（§4.2）：bridgeYears > 0 才渲染（缺省 = 0 不占位） */}
+                  <Descriptions {...tbl} title={t("pension.bridgeTitle")} data={bridgeData} />
+                  <Text type="secondary" className="wf-panel-note">
+                    {bridgeNoteText}
+                  </Text>
+                </>
+              ),
+              parts: [
+                <Descriptions key="b0" {...tbl} title={t("pension.bridgeTitle")} data={bridgeData.slice(0, 1)} />,
+                <Fragment key="b1">
+                  <Descriptions {...tbl} data={bridgeData.slice(1, 2)} />
+                  <Text type="secondary" className="wf-panel-note">
+                    {bridgeNoteText}
+                  </Text>
+                </Fragment>,
+              ],
+            }
+          : {
+              key: "tail",
+              content: (
+                <Text type="secondary" className="wf-panel-note">
+                  {bridgeNoteText}
+                </Text>
+              ),
+            },
+      ]
+    : [];
 
 
   return (
@@ -136,84 +256,15 @@ export default function PensionPanel() {
       />
       <SlotBox height={200}>
         {slot === "out" ? (
-          <div className="wf-slot-body">
-            {/* 防抖窗口内金额来自上一轮 wasm 结果；loading 期间整表降透明度（既有口径）。
-                槽内分页（第 2 轮验收 F-03 分档）：桌面常规 3 页（主表 5 行 / 调整后 3 行 +
-                覆盖率注 / 桥接 2 行 + 口径注）；窄宽/深矮档（stackedTier）结果表纵排 +
-                加深为 5 页（主表 2+2+1 / 调整后整表 / 覆盖率与桥接），页码钳制。 */}
-            {data && safeOutPage === 0 ? (
-              <Descriptions {...tbl} data={stackedTier ? mainData.slice(0, 2) : mainData} />
-            ) : null}
-            {data && stackedTier && safeOutPage > 0 && safeOutPage < 3 ? (
-              <Descriptions {...tbl} data={mainData.slice(safeOutPage * 2 - 1, safeOutPage * 2 + 1)} />
-            ) : null}
-            {data && safeOutPage === (stackedTier ? 3 : 1) ? (
-              <>
-                <Descriptions
-                  {...tbl}
-                  title={t("pension.adjustedTitle")}
-                  data={[
-                    { label: t("pension.adjustedExpense"), value: <span className="wf-nowrap">{money(data.adjustedMonthlyExpense)}</span> },
-                    {
-                      label: t("pension.adjustedCritical"),
-                      value: (
-                        <Text bold className="wf-nowrap">
-                          {money(data.adjustedCriticalValue)}
-                        </Text>
-                      ),
-                    },
-                    {
-                      // 覆盖率是倍率不是百分点：× 100 后按一位小数渲染（如 0.95 → 95%）
-                      label: t("pension.coverage"),
-                      value: <span className="wf-nowrap">{`${formatNumber(data.coverageRatio * 100, 1)}%`}</span>,
-                    },
-                  ]}
-                />
-                {data.coverageRatio >= 1 ? (
-                  <Text bold style={{ color: themeTokens.rise }}>
-                    {t("pension.coverageFull")}
-                  </Text>
-                ) : null}
-                {/* P5 §5 冗长治理：coverageHint + resultNote 合并键，估算口径一句话内联。
-                    紧档（stackedTier）口径注 sr-only——调整表 en 纵排页在 375×667 槽 247
-                    边界（213+38 超 9px），注转 sr-only 后零布局高度（读屏可达） */}
-                <Text type="secondary" className={stackedTier ? "wf-panel-note wf-sr-only" : "wf-panel-note"}>
-                  {t("pension.coverageNote")}
-                </Text>
-              </>
-            ) : null}
-            {data && safeOutPage === (stackedTier ? 4 : 2) ? (
-              <>
-                {/* P7/P0-1 桥接块（§4.2）：bridgeYears > 0 才渲染（缺省 = 0 不占位） */}
-                {data.bridgeYears > 0 ? (
-                  <Descriptions
-                    {...tbl}
-                    title={t("pension.bridgeTitle")}
-                    data={[
-                      { label: t("pension.bridgeYearsLabel"), value: `${data.bridgeYears} ${t("units.yearUnit")}` },
-                      {
-                        label: t("pension.bridgeFundingLabel"),
-                        value: (
-                          <Text bold className="wf-nowrap">
-                            {money(data.bridgeFundingNeeded)}
-                          </Text>
-                        ),
-                      },
-                    ]}
-                  />
-                ) : null}
-                <Text type="secondary" className="wf-panel-note">
-                  {data.bridgeYears > 0 ? t("pension.bridgeNote") : t("pension.coverageNote")}
-                </Text>
-              </>
-            ) : null}
-            <SlotPager
+          /* 防抖窗口内金额来自上一轮 wasm 结果；loading 期间整表降透明度（既有口径）。
+             量测装页（SlotPages）：块与拆分单元见 outBlocks 注记 */
+          data ? (
+            <SlotPages
               label={t("advanced.pensionTitle")}
-              total={outTotal}
-              page={safeOutPage}
-              onPage={setOutPage}
+              remeasureKey={`${loading ? 1 : 0}${data ? 1 : 0}|${displayCode}|${i18n.language}`}
+              blocks={outBlocks}
             />
-          </div>
+          ) : null
         ) : (
           <div className="wf-slot-body">
             {/* 参数槽两页：9 字段两列紧凑栅格（xs=12 与视口断点解耦——§1.1 F8 槽内口径） */}

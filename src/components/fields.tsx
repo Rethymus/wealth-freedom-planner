@@ -43,6 +43,10 @@ export interface NumberFieldProps {
    *  与视口断点解耦，docs/p10-spec.md §1.1 F8 槽内 2×52 行预算口径） */
   xs?: number;
   disabled?: boolean;
+  /** 只读仍保持正常文字对比度，用于“已同步”的有效财务值。 */
+  readOnly?: boolean;
+  /** 千分位显示；解析仍由 InputNumber 默认 parser 完成。 */
+  thousands?: boolean;
   /** 展示换算率（1 CNY = rate 展示币种；p4-spec §3.6）。省略或 null = 不换算（现状行为）。
    *  传入时：显示值 = cnyToDisplay(value, rate)；用户编辑经 displayToCny 回写 onChange；
    *  越界校验按回写后的 CNY 规范值对 limit 判定（displayToCny(v) < min || > max）；
@@ -55,6 +59,10 @@ export interface NumberFieldProps {
    *  （MC 回撤容忍阈值 A-3「清空时超限概率行消失」的可执行承载）。缺省不传 =
    *  既有行为零变化（保留上次有效值并恢复显示）。 */
   onEmpty?: () => void;
+  /** 可选字段占位文案；与 emptyWhenZero 配合区分未填写与明确零值。 */
+  placeholder?: string;
+  /** true 且当前值为 0 时以空态显示，不把未填写伪装成 ¥0.00。 */
+  emptyWhenZero?: boolean;
   /** WF-04 T2 公式解构高亮锚点（wf04-spec §1-T2）：true 时 wf-field 容器挂静态描边类
    *  + label 加粗（纯展示态，置位/清除由宿主成对驱动；缺省 false = 既有行为零变化。
    *  实现注记：字段宿主 Col 由本组件自渲染，外包 div 会破坏 FieldRow 栅格——以本可选
@@ -79,10 +87,14 @@ export function NumberField({
   md = 24,
   xs = 24,
   disabled,
+  readOnly,
+  thousands = false,
   convertRate,
   highlighted,
   className,
   onEmpty,
+  placeholder,
+  emptyWhenZero = false,
 }: NumberFieldProps) {
   const { t } = useTranslation();
   const { min, max, step, precision } = limit;
@@ -154,13 +166,16 @@ export function NumberField({
         </div>
         <InputNumber
           key={inputEpoch}
-          value={pendingInvalid ?? displayValue}
+          value={pendingInvalid ?? (emptyWhenZero && displayValue === 0 ? undefined : displayValue)}
+          placeholder={placeholder}
           step={converting ? 1 : step}
           precision={converting ? 2 : precision}
           prefix={prefix}
           suffix={suffix}
           error={invalid}
           disabled={disabled}
+          readOnly={readOnly}
+          formatter={thousands ? (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : undefined}
           onChange={handleChange}
           style={{ width: "100%" }}
           aria-labelledby={labelId}

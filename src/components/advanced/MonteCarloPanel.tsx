@@ -45,6 +45,7 @@ import { effectiveMonteCarlo } from "../../store/effectiveInputs";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField, PathsField, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
 import { EmptyRulerArt } from "../EmptyRuler";
+import EmptyCompanion from "../EmptyCompanion";
 import { compactXInterval, useAnimatedNumber, useChartMetrics, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "../hooks";
 
 const { Text } = Typography;
@@ -182,6 +183,7 @@ export default function MonteCarloPanel() {
 
   const [result, setResult] = useState<FinanceResult<MonteCarloOutput> | null>(null);
   const [running, setRunning] = useState(false);
+  const [companionPulse, setCompanionPulse] = useState(0);
   /** P10 槽契约（§1.3 K2–K4；risk 模拟叶与 pro 分析组两宿主共用）：结果 ⇄ 参数 ⇄ 序列
    *  三态等高互换（槽 260）；超行走槽内分页——结果 3 页（耗尽概率 + 统计前 6 行 / 统计后
    *  4 行 + 策略口径 / 主图 240 D5 档）、参数 3 页（核心输入 / 均值标准差年限 / 路径种子
@@ -205,13 +207,14 @@ export default function MonteCarloPanel() {
    *  空态」同页压 200 槽——1366×768 槽 sh=320 实测裁 120（zh）、en 150–171（60/60
    *  在册格逐格复现）；四页拆分后各页 ≤ 槽预算（含 1366×620 深矮档槽 322）。页码随
    *  档位钳制；≤480 紧档四页语义零变化。 */
-  const seqPageFields = 1;
-  const seqPageChart = 2;
-  const seqPageTables = 3;
+  const splitSeqControls = isCompact && isVeryShortMc;
+  const seqPageSeries = splitSeqControls ? 1 : 0;
+  const seqPageFields = splitSeqControls ? 2 : 1;
+  const seqPageChart = splitSeqControls ? 3 : 2;
+  const seqPageTables = splitSeqControls ? 4 : 3;
   /** 第 2 轮验收 F-07：序列段可达页数随运行态收敛——未运行时读数表/命运图为空页
-   *  （E5 同类空白判据），分页器只到「控制+字段与运行」两页；运行后四页全量可达，
-   *  页码随可达数钳制（ReverseCard safeEditPage 同款）。 */
-  const seqTotal = seqState ? 4 : 2;
+   *  （E5 同类空白判据），分页器只到控制与字段运行；运行后全量可达，页码随可达数钳制。 */
+  const seqTotal = seqState ? (splitSeqControls ? 5 : 4) : (splitSeqControls ? 3 : 2);
   const safeSeqPage = Math.min(seqPage, seqTotal - 1);
   /** 第 1 轮验收 F-05/F-02 紧档补页（≤480；≥768 四页不变）：参数态 p0「模式+策略+核心
    *  字段」en 实测 436 > 375×667 槽 290（en hint 折 4 行）——紧档拆为五页（0 模式与
@@ -344,6 +347,7 @@ export default function MonteCarloPanel() {
 
   const run = () => {
     setRunning(true);
+    setCompanionPulse((v) => v + 1);
     // 收益模式分支：自助抽样仅改变收益样本来源（序列有放回重抽）；正态参数与现状一致。
     // P10 §4：提交帧解析用 effectiveInputs——锁态两均值取 baseline 现值同帧覆盖
     // （与 AccumulationPanel run() 的 effectiveTarget 同帧提交先例完全同构）；
@@ -883,7 +887,7 @@ export default function MonteCarloPanel() {
       <SlotPager label={t("advanced.mcTitle")} total={paramTotal} page={safeParamPage} onPage={setParamPage} />
           </div>
         ) : slot === "seq" ? (
-          <div className="wf-slot-body">
+          <div className="wf-slot-body wf-mc-seq-body">
 
       {/* P5 冗长治理：bootstrap 模式的独立 seriesNote 段落删除——口径全文已并入上方
           收益序列 FieldTip（出处类信息经 tooltip 承载，面板 note 收敛 ≤2） */}
@@ -922,21 +926,23 @@ export default function MonteCarloPanel() {
               { label: t("seq.directionAccumulation"), value: "accumulation" },
             ]}
           />
-          {/* 序列沿用面板既有 seriesId 选择器（同一 store 状态；面板顶层选择器仅在
-              bootstrap 模式可见，此处为序列风险子区的可见入口）；P5 冗长治理：
-              seriesNote 全文（含 P11 L3 soft 追加）经本标签 FieldTip 承载 */}
-          <Text>
-            {t("mc.seriesLabel")}
-            <FieldTip text={seriesNoteText} />
-          </Text>
-          <Select
-            size="small"
-            value={seriesId}
-            options={INDEX_ORDER.map((id) => ({ label: t(INDEX_SERIES[id].nameKey), value: id }))}
-            onChange={(v: IndexId) => setSeriesId(v)}
-            style={{ width: 190 }}
-          />
         </div>
+        ) : null}
+        {/* 紧档把收益序列选择移到字段与运行页，避免控制页在 320×568 超高。 */}
+        {safeSeqPage === seqPageSeries ? (
+          <>
+            <Text>
+              {t("mc.seriesLabel")}
+              <FieldTip text={seriesNoteText} />
+            </Text>
+            <Select
+              size="small"
+              value={seriesId}
+              options={INDEX_ORDER.map((id) => ({ label: t(INDEX_SERIES[id].nameKey), value: id }))}
+              onChange={(v: IndexId) => setSeriesId(v)}
+              style={{ width: 190 }}
+            />
+          </>
         ) : null}
         {safeSeqPage === seqPageFields ? (
         <FieldRow className="wf-slot-row">
@@ -1283,10 +1289,14 @@ export default function MonteCarloPanel() {
            （裁决 C-2：描述句兼任标题语义）。首跑完成帧 stage↔actions 行一次交换位移
            （约 52px，与 A8 播报同帧——登记预期形态）。 */
         <div className="wf-empty-stage">
-          <EmptyRulerArt size={56} />
+          <div className="wf-empty-mascot-row">
+            <EmptyRulerArt size={56} />
+            <EmptyCompanion label={t("mc.companionLabel")} follow pulse={companionPulse} />
+          </div>
           <Text type="secondary" className="wf-empty-stage-desc">
             {returnMode === "bootstrap" ? t("mc.placeholderBootstrap") : t("mc.placeholder")}
           </Text>
+          <span className="wf-empty-steps" aria-hidden="true">{t("mc.emptySteps")}</span>
           {/* P16 主会话裁决 2026-12-02（§8-C5）：空态列内加一行只读参数摘要（取自当前
               inputs，不改三点共轴架构/EmptyRulerArt 56/464 宽），让空白承载信息 */}
           <Text type="secondary" className="wf-empty-stage-summary">
@@ -1316,19 +1326,18 @@ export default function MonteCarloPanel() {
         )}
       </SlotBox>
 
-      {/* P14 案例②（IC-2）：仅结果态/重运行态渲染——空态态运行钮已迁入 .wf-empty-stage 列内 */}
-      {data ? (
-        <div className="wf-mc-actions">
-          <Button type="primary" loading={running} onClick={run} disabled={running} className="wf-pressable">
-            {t("mc.run")}
-          </Button>
-          {running ? (
-            <span className="wf-mc-running">
-              <Spin size={14} /> <Text type="secondary">{t("mc.running")}</Text>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      {/* 结果操作行恒占位：空态 visibility hidden，保证空态→结果态槽高变化 0。 */}
+      <div className="wf-mc-actions" data-hidden={data ? undefined : "true"} aria-hidden={data ? undefined : true}>
+        {data ? <EmptyCompanion label={t("mc.companionLabel")} pulse={companionPulse} /> : null}
+        <Button type="primary" loading={running} onClick={run} disabled={running} className="wf-pressable">
+          {t("mc.run")}
+        </Button>
+        {running ? (
+          <span className="wf-mc-running">
+            <Spin size={14} /> <Text type="secondary">{t("mc.running")}</Text>
+          </span>
+        ) : null}
+      </div>
 
       {error ? <Alert type="error" style={{ marginTop: 4 }} content={error} /> : null}
 

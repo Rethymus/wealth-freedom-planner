@@ -37,9 +37,11 @@ interface LifeLensTrackProps {
   depletedYear: number;
   /** 金额展示绑定（宿主同源 useMoney().money，展示币种换算同卡面口径） */
   money: (v: number) => string;
+  /** 固定两位小数的金额展示（时间透镜主读数统一精度） */
+  moneyFixed: (v: number) => string;
 }
 
-export default function LifeLensTrack({ timeline, fiFirstYear, depletedYear, money }: LifeLensTrackProps) {
+export default function LifeLensTrack({ timeline, fiFirstYear, depletedYear, money, moneyFixed }: LifeLensTrackProps) {
   const { t } = useTranslation();
   const [sel, setSel] = useState(1);
   const len = timeline.length;
@@ -56,7 +58,7 @@ export default function LifeLensTrack({ timeline, fiFirstYear, depletedYear, mon
   const frac = len > 1 ? (y - 1) / (len - 1) : 0;
   /** 逐行读法：aria-valuetext 与面板旁注同一模板（i18n 并合：lensYearNo 由本模板承载） */
   const reading = row
-    ? t("life.lensValueText", { year: row.year, age: row.age, value: money(row.closingAssets) })
+    ? t("life.lensValueText", { year: row.year, age: row.age, value: moneyFixed(row.closingAssets) })
     : "";
   /** 主刻度标签 ≤5（compactXInterval 同式：步长 = ceil(len/5)，标签数 ≤5，D5 全档适用） */
   const tickStep = compactXInterval(len) + 1;
@@ -194,9 +196,8 @@ export default function LifeLensTrack({ timeline, fiFirstYear, depletedYear, mon
         )}
       </div>
       {/* 常驻读数面板（非浮层——固定面板天然消除手指遮挡，research §1.4 适配登记） */}
-      <div className="wf-lens-panel">
+      <div className="wf-lens-panel" data-year={row?.year ?? 0}>
         <div className="wf-lens-reading">
-          <span className="wf-lens-age">{row ? row.age : "—"}</span>
           <Text type="secondary" className="wf-lens-cap">
             {reading}
           </Text>
@@ -208,25 +209,27 @@ export default function LifeLensTrack({ timeline, fiFirstYear, depletedYear, mon
           </div>
           <div>
             <div className="wf-lens-cap">{t("life.lensClosing")}</div>
-            <Text bold>{row ? money(row.closingAssets) : "—"}</Text>
+            <Text bold>{row ? moneyFixed(row.closingAssets) : "—"}</Text>
           </div>
         </div>
-        {afterDepleted ? (
-          <Text type="secondary" className="wf-lens-cap wf-lens-status">
-            {t("life.lensAfterDepleted")}
-          </Text>
-        ) : null}
-        {row?.pensionStart ? <Tag size="small">{t("life.pensionStartMark")}</Tag> : null}
-        {/* P9 逐年事件 Tag 行（pensionStart Tag 先例延伸）：选中行 events[] 逐条 mark 文案 */}
-        {row?.events.map((ev, i) => (
-          <Tag key={`${ev.kind}-${i}`} size="small">
-            {ev.kind === "homePurchase"
-              ? t("life.eventMarkHome", { year: ev.year })
-              : ev.kind === "childBirth"
-                ? t("life.eventMarkChild", { year: ev.year })
-                : t("life.eventMarkHealth", { year: ev.year })}
-          </Tag>
-        ))}
+        <div className="wf-lens-marks">
+          {afterDepleted ? (
+            <Text type="secondary" className="wf-lens-cap wf-lens-status">
+              {t("life.lensAfterDepleted")}
+            </Text>
+          ) : null}
+          {row?.pensionStart ? <Tag size="small">{t("life.pensionStartMark")}</Tag> : null}
+          {/* P9 逐年事件 Tag 行（pensionStart Tag 先例延伸）：选中行 events[] 逐条 mark 文案 */}
+          {row?.events.map((ev, i) => (
+            <Tag key={`${ev.kind}-${i}`} size="small">
+              {ev.kind === "homePurchase"
+                ? t("life.eventMarkHome", { year: ev.year })
+                : ev.kind === "childBirth"
+                  ? t("life.eventMarkChild", { year: ev.year })
+                  : t("life.eventMarkHealth", { year: ev.year })}
+            </Tag>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -70,8 +70,12 @@ type DocumentWithViewTransition = Document & {
  */
 function revealTheme(x: number, y: number, apply: () => void, reduced: boolean): void {
   const doc = document as DocumentWithViewTransition;
-  if (reduced || typeof doc.startViewTransition !== "function") {
+  if (reduced) {
     apply();
+    return;
+  }
+  if (typeof doc.startViewTransition !== "function") {
+    flushSync(apply);
     return;
   }
   const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
@@ -80,8 +84,7 @@ function revealTheme(x: number, y: number, apply: () => void, reduced: boolean):
     .then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        // 360ms = --wf-dur-slow 量级；cubic-bezier(0.2,0,0,1) = --wf-ease-standard 同曲
-        { duration: 360, easing: "cubic-bezier(0.2, 0, 0, 1)", pseudoElement: "::view-transition-new(root)" },
+        { duration: MOTION_DURATIONS.slow, easing: THEME.easeStandard, pseudoElement: "::view-transition-new(root)" },
       );
     })
     .catch(() => {
@@ -426,37 +429,6 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
     }
   }, [theme, colorBlindFriendly]);
 
-  /** 主题切换全局颜色过渡调度（设计规范第 4 节 #15）：主题变更帧给 documentElement 挂
-   * .wf-theme-switching 类、基础档时长后移除（样式见 global.css 动效区）。以 ref 记录上一
-   * 主题值：首挂载（prev 为空）与同值重跑（如 StrictMode 双调用）均不挂类——页面载入无
-   * 过渡；timer 存 ref，effect 重跑与卸载时清理。减弱动效偏好下由既有 reduced-motion 兜底
-   * 块强制瞬时切换，无需 JS 判断（设计规范 5.1）。 */
-  const switchingTimerRef = useRef<number | null>(null);
-  const prevThemeRef = useRef<ThemeMode | null>(null);
-  useEffect(() => {
-    const prev = prevThemeRef.current;
-    prevThemeRef.current = theme;
-    if (prev === null || prev === theme) {
-      return;
-    }
-    const root = document.documentElement;
-    root.classList.add("wf-theme-switching");
-    if (switchingTimerRef.current !== null) {
-      window.clearTimeout(switchingTimerRef.current);
-    }
-    switchingTimerRef.current = window.setTimeout(() => {
-      root.classList.remove("wf-theme-switching");
-      switchingTimerRef.current = null;
-    }, MOTION_DURATIONS.base);
-    return () => {
-      if (switchingTimerRef.current !== null) {
-        window.clearTimeout(switchingTimerRef.current);
-        switchingTimerRef.current = null;
-      }
-      root.classList.remove("wf-theme-switching");
-    };
-  }, [theme]);
-
   /** D2 aria-label（docs/p3-spec.md §6.2）：Select 的 combobox 根元素不接受 aria-* prop
    * （组件库 select-view.js 白名单过滤，aria-label 不经 prop 到达 DOM），以 id 定位补写
    * 可访问名称；Switch 的 aria-label 经组件库 omit(rest,...) 透传直写（见上方 JSX）。
@@ -536,6 +508,7 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
           justifyContent: "space-between",
         }}
       >
+        <div className="wf-header-inner">
         <div className="wf-header-brand" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <IconThunderbolt style={{ color: "#fff", fontSize: 20 }} />
           <Title heading={5} style={{ color: "#fff", margin: 0 }}>
@@ -568,7 +541,10 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
               }
             />
           ) : null}
-          <Text className="wf-header-label wf-header-label-cb">{t("app.colorBlindLabel")}</Text>
+          <Text className="wf-header-label wf-header-label-cb">
+            <span className="wf-header-label-full">{t("app.colorBlindLabel")}</span>
+            <span className="wf-header-label-short">{t("app.colorBlindShort")}</span>
+          </Text>
           {/* 点击区扩展包装：small 档开关本体 16px，+28px 命中区扩展达 44px 触控目标（无条件包装） */}
           <span className="wf-touch-target-sm">
             <Switch
@@ -609,6 +585,7 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
               onClick={handleThemeToggle}
             />
           </span>
+        </div>
         </div>
       </Header>
 
@@ -708,12 +685,7 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
             hidden={route.task !== "pro"}
             className="atlas-page atlas-pro"
           >
-            <div className="atlas-pro-topbar">
-              <Button size="small" onClick={() => selectTask(lastTaskRef.current)}>
-                {t("atlas.pro.backLabel")}
-              </Button>
-            </div>
-            {visitedTasks.has("pro") ? <AdvancedPanel initialPanelKey={route.panel} /> : null}
+            {visitedTasks.has("pro") ? <AdvancedPanel initialPanelKey={route.panel} onBack={() => selectTask(lastTaskRef.current)} /> : null}
           </div>
         </div>
         </ErrorBoundary>

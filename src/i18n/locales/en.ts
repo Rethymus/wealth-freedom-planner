@@ -12,6 +12,7 @@ const en = {
     title: "Financial Freedom Planner",
     currencyLabel: "Currency",
     colorBlindLabel: "Color-blind",
+    colorBlindShort: "CB",
     themeToDark: "Switch to dark theme",
     themeToLight: "Switch to light theme",
     languageLabel: "Language",
@@ -28,12 +29,21 @@ const en = {
     footerPrivacy:
       "Purely front-end local computation (Rust → WebAssembly); nothing is collected or uploaded.",
   },
+  plan: {
+    export: "Export",
+    import: "Import",
+    exported: "Plan file exported",
+    imported: "Plan file imported",
+    importFailed: "Import failed: unsupported file format or version",
+    print: "Print",
+  },
   units: {
     yuan: "yuan",
     yuanPerMonth: "/mo",
     yuanPerChild: "yuan/child",
     yuanPerYear: "yuan/year",
     yearUnit: "years",
+    ageUnit: "yrs",
     wan: "×10k",
     wanUnit: "million CNY",
     localPerYear: "(local currency)/year",
@@ -92,6 +102,8 @@ const en = {
       "Planning to rent for good? Leave this blank and count your monthly rent in the monthly expense instead.",
     // P16 §5 de-jargon rewrite (key-level list; zh-CN baseline mirrored; net key count unchanged)
     coreParams: "Return & inflation assumptions (default 4.5% / 2%)",
+    coreTab: "Return & inflation",
+    reserveTab: "Kids · Health · Major",
     nominalReturn: "Yearly investment return",
     nominalReturnTooltip:
       "The annualized return on investments before inflation is removed — the figure investment products usually advertise.",
@@ -144,6 +156,7 @@ const en = {
   },
   progress: {
     assetsLabel: "Existing assets",
+    assetsPlaceholder: "Not set",
     assetsTooltip:
       "Optional. The investable assets you have already saved up; once filled in, a progress ring relative to the reference line appears beside the big number.",
     ariaLabel: "Freedom gauge: existing assets are about {{pct}}% of the reference line",
@@ -151,6 +164,9 @@ const en = {
   },
   advanced: {
     cardTitle: "Advanced estimates and formula rationale",
+    syncSummarySynced: "{{count}} synced",
+    syncSummaryEditable: "{{count}} editable",
+    syncUnlock: "Unlock",
     groupPlan: "Life planning",
     groupHousing: "Housing & loans",
     groupAnalysis: "Analysis tools",
@@ -306,6 +322,9 @@ const en = {
     freshnessRestricted:
       "Verification restricted: latest release unverified; archived figure shown.",
     freshnessListTitle: "Data freshness",
+    modelTitle: "Model card · v0.1",
+    modelBody: "For education and scenario comparison only. Inputs: household cash flow, ages, assets, debts, return/inflation assumptions and life events. Outputs: deterministic paths, probabilities, depletion and drawdown risk.",
+    modelLimits: "Not investment, tax or legal advice; not a forecast or independently audited. Sources and dates: Data & sources. Model changes require a version and regression cases.",
   },
   pension: {
     formulaNote:
@@ -601,6 +620,8 @@ const en = {
     placeholder: "No simulation results yet — click “Run simulation” to get the depletion probability and the end-of-period wealth distribution.",
     emptySummary: "Will simulate {{paths}} paths × {{years}} yrs · mean {{mean}}% · vol {{std}}%",
     emptySummaryBootstrap: "Will simulate {{paths}} paths × {{years}} yrs · {{series}}",
+    emptySteps: "Set parameters → run → inspect risk",
+    companionLabel: "Say hello to the scale companion",
     returnMode: "Return mode",
     returnModeTooltip:
       "Normal parameters: sampling from a normal distribution of “mean ± standard deviation” (the classic approach). Historical bootstrap: random resampling with replacement (i.i.d.) from the real annual return series of the selected index, preserving the fat tails and skewness of real history while ignoring year order (serial correlation such as volatility clustering is not covered).",
@@ -936,7 +957,7 @@ const en = {
     finalAssets: "Deterministic final assets",
     depletedAt: "Depleted in year {{year}}",
     survived: "Not depleted",
-    sameSeedRef: "Same-seed reference: {{label}}",
+    sameSeedRef: "Simulation ref.: {{label}}",
     caliberNote:
       "This timeline is one optimistic reference path where markets simply follow their average; the accumulation-simulation median is the typical outcome across thousands of random markets — usually later and more conservative. Plan with the median as your floor and this line as upside; sustainability caveats in the tip (first touch ≠ sustained).",
     caliberTooltip:

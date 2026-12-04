@@ -9,6 +9,7 @@ const zhHant = {
     "title": "財富自由規劃工具",
     "currencyLabel": "幣種",
     "colorBlindLabel": "色盲友好配色",
+    "colorBlindShort": "色盲",
     "themeToDark": "切換到深色主題",
     "themeToLight": "切換到淺色主題",
     "languageLabel": "語言",
@@ -20,12 +21,21 @@ const zhHant = {
     "footerDisclaimer": "本工具基於公開統計與簡化假設，僅為規劃參考，不構成投資建議。",
     "footerPrivacy": "純前端本地計算（Rust → WebAssembly），不採集、不上傳任何數據。"
   },
+  "plan": {
+    "export": "匯出",
+    "import": "匯入",
+    "exported": "計劃文件已匯出",
+    "imported": "計劃文件已匯入",
+    "importFailed": "無法匯入：文件格式或版本不受支援",
+    "print": "列印"
+  },
   "units": {
     "yuan": "元",
     "yuanPerMonth": "元/月",
     "yuanPerChild": "元/孩",
     "yuanPerYear": "元/年",
     "yearUnit": "年",
+    "ageUnit": "歲",
     "wan": "萬",
     "wanUnit": "萬元",
     "localPerYear": "（本幣）/年"
@@ -72,6 +82,8 @@ const zhHant = {
     "majorInvestmentHint": "計劃一直租房？可不填本項，將月租金計入每月開銷。",
     // P16 §5 去術語改寫（鍵級清單；zh-CN 基準同步；淨鍵數變化 = 0）
     "coreParams": "回報與通脹假設（默認 4.5% / 2%）",
+    "coreTab": "回報與通脹",
+    "reserveTab": "子女·健康·買房",
     "nominalReturn": "年投資回報率（未扣物價上漲）",
     "nominalReturnTooltip": "投資在未剔除通貨膨脹時的年化收益率，即理財產品通常展示的數字。",
     "inflation": "通脹率（每年）",
@@ -120,12 +132,16 @@ const zhHant = {
   },
   "progress": {
     "assetsLabel": "已有資產（選填）",
+    "assetsPlaceholder": "未填寫",
     "assetsTooltip": "你目前已經攢下的可投資資產；填寫後在大字號旁展示相對參考線的進度環。",
     "ariaLabel": "自由刻度進度環：已有資產約為參考線的 {{pct}}%",
     "emptyHint": "填入已有資產，點亮第一檔刻度"
   },
   "advanced": {
     "cardTitle": "高級估算與公式原理",
+    "syncSummarySynced": "已同步 {{count}} 項",
+    "syncSummaryEditable": "{{count}} 項可編輯",
+    "syncUnlock": "解除同步",
     "groupPlan": "人生規劃",
     "groupHousing": "購房金融",
     "groupAnalysis": "分析工具",
@@ -241,7 +257,10 @@ const zhHant = {
     "freshnessSoftDetail": "本值基於 {{year}} 年度官方數據，最新發布窗口約 {{due}}；複核於 {{checked}}。",
     "freshnessHardDetail": "官方已於 {{date}} 發布 {{newValue}}，當前展示值為 {{oldValue}}（{{year}} 年度）。",
     "freshnessRestricted": "複核受限：最新官方發布未能核驗，以在案口徑展示",
-    "freshnessListTitle": "數據時效清單"
+    "freshnessListTitle": "數據時效清單",
+    "modelTitle": "模型卡 · v0.1",
+    "modelBody": "用途：個人教育性規劃與情景比較。輸入包括家庭現金流、年齡、資產負債、回報與通脹假設、人生事件；輸出包括確定性軌跡、概率分佈、耗盡與回撤風險。",
+    "modelLimits": "邊界：不構成投資、稅務或法律建議，不是收益預測，也未經過獨立精算或持牌審計。數據快照與來源見「數據與來源」；模型變更必須保留版本與回歸算例。"
   },
   "pension": {
     "formulaNote": "簡化兩層公式：基礎養老金 ≈（社平工資 + 社平工資 × 繳費基數指數）÷ 2 × 繳費年限 × 1%；個人賬戶養老金 = 個人賬戶餘額估計 ÷ 計發月數。社平工資與繳費指數不做逐年增長假設（簡化口徑，見下方免責）。",
@@ -483,6 +502,8 @@ const zhHant = {
     "placeholder": "還沒有模擬結果——點擊「運行模擬」，即可得到耗盡概率與期末財富分佈。",
     "emptySummary": "將模擬 {{paths}} 條路徑 × {{years}} 年 · 均值 {{mean}}% · 波動 {{std}}%",
     "emptySummaryBootstrap": "將模擬 {{paths}} 條路徑 × {{years}} 年 · {{series}}",
+    "emptySteps": "設定參數 → 運行模擬 → 查看風險",
+    "companionLabel": "和刻度夥伴打招呼",
     "returnMode": "收益模式",
     "returnModeTooltip": "正態參數：按「均值 ± 標準差」的正態分佈抽樣（經典口徑）。歷史自助抽樣：從所選指數的真實年度收益序列中有放回隨機重抽（i.i.d.），保留真實歷史的肥尾與偏度，但忽略年份順序（不覆蓋波動聚集等序列相關性）。",
     "modeNormal": "正態參數",
@@ -767,7 +788,7 @@ const zhHant = {
     "finalAssets": "確定性期末資產",
     "depletedAt": "第 {{year}} 年耗盡",
     "survived": "未耗盡",
-    "sameSeedRef": "同 seed 引用：{{label}}",
+    "sameSeedRef": "隨機模擬參考：{{label}}",
     "caliberNote":
       "這是「一切按市場平均走」的一條樂觀參考路；打工模擬的中位數是千次隨機市場下的多數結局，通常更晚更保守——建議以中位數為底線、本線為參考；存續口徑詳見提示（首觸 ≠ 持續）。",
     "caliberTooltip":

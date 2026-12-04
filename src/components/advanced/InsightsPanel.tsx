@@ -156,13 +156,16 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
   /** P16 主会话裁决 2026-12-02（§7-2 R1 分页律 + §8-C6）：原理档案页（page=true）
    *  全部 5 条目按各视口实际可用高度取最小页数（1 页装得下时退役分页器，卡片随内容
    *  自然增长至可用高度、不拉伸）；pro 页签槽变体（page=false）保持原槽预算零改动。 */
+  const compactEnFormula = page && isCompact && isEn;
   const formulaTotal = !page
     ? 2
-    : !isShort || (!isCompact && !isUltraShort && !isEn)
-      ? 1
-      : isEn && (isUltraShort || (isCompact && isVeryShort))
-        ? 3
-        : 2;
+    : compactEnFormula
+      ? 3
+      : !isShort || (!isCompact && !isUltraShort && !isEn)
+        ? 1
+        : isEn && (isUltraShort || (isCompact && isVeryShort))
+          ? 3
+          : 2;
   const formulaPage = Math.min(secPage, formulaTotal - 1);
   const isNarrow = true;
   void useIsNarrowViewport;
@@ -189,21 +192,22 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
     safeSecPage * chainPerPage,
     safeSecPage * chainPerPage + chainPerPage,
   );
-  const dataTotal = !page ? 3 : !isCompact && !isUltraShort ? 1 : 2;
+  const dataTotal = !page ? 3 : !isCompact && !isUltraShort && !(isVeryShort && isEn) ? 1 : 2;
   const dataPage = Math.min(secPage, dataTotal - 1);
   const evidenceTotal = !page ? 2 : isCompact && isUltraShort ? 2 : 1;
   const evidencePage = Math.min(secPage, evidenceTotal - 1);
-  const noticeOnePage = page && (!isShort || (!isCompact && isVeryShort && !isUltraShort));
+  const noticeOnePage = !page && (!isShort || (!isCompact && isVeryShort && !isUltraShort));
   const noticeSplitCompact = !page && isCompact;
   const noticeListPerPage = page ? (isCompact ? (isUltraShort ? 4 : 5) : 9) : chainPerPage;
   const listPages = Math.ceil(FILE_FRESHNESS.length / noticeListPerPage);
-  const noticeTotal = noticeOnePage ? 1 : (noticeSplitCompact ? 2 : 1) + listPages;
+  const noticeBase = noticeSplitCompact ? 2 : page ? 2 : 1;
+  const noticeTotal = noticeOnePage ? 1 : noticeBase + listPages;
   const noticePage = Math.min(secPage, noticeTotal - 1);
   const listRows = noticeOnePage
     ? FILE_FRESHNESS
     : FILE_FRESHNESS.slice(
-        Math.max(0, noticePage - (noticeSplitCompact ? 2 : 1)) * noticeListPerPage,
-        Math.max(0, noticePage - (noticeSplitCompact ? 2 : 1)) * noticeListPerPage + noticeListPerPage,
+        Math.max(0, noticePage - noticeBase) * noticeListPerPage,
+        Math.max(0, noticePage - noticeBase) * noticeListPerPage + noticeListPerPage,
       );
 
   const strictSection = (
@@ -276,6 +280,15 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
       </div>
     </div>
   );
+  const modelCardSection = (
+    <div className="wf-model-card">
+      <SectionTitle titleKey="insights.modelTitle" />
+      <div className="wf-entry-reading">
+        <Text type="secondary">{t("insights.modelBody")}</Text>
+        <Text type="secondary">{t("insights.modelLimits")}</Text>
+      </div>
+    </div>
+  );
   const freshnessSection = (
     <div className="wf-entry-sec">
       <SectionTitle titleKey="insights.freshnessListTitle" />
@@ -310,7 +323,9 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
         options={ENTRY_KEYS.map((e) => ({ value: e.id, label: t(e.labelKey) }))}
       />
 
-      {/* —— E1 公式与口径（pro 页签槽变体：2 页；原理档案页：1/2/3 最小页数，§7-2 R1） —— */}
+      {/* —— E1 公式与口径（pro 页签槽变体：2 页；原理档案页：1/2/3 最小页数，§7-2 R1；
+          2 页态两页均衡分配：页 0 = 导语+body1+body2（375 en 留 body3 于页 0 防页 1 溢出），
+          页 1 = 余段+严格/宽松口径，消除 R3 中优先级 p2 尾空 41.9–50.8%） —— */}
       <div className="wf-entry" hidden={entryId !== "formula"}>
         {formulaPage === 0 ? (
           <>
@@ -321,12 +336,14 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
                 {page ? (
                   <>
                     <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody1")}</Text>
-                    <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody2")}</Text>
-                    {formulaTotal <= 2 ? (
-                      <>
-                        <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody3")}</Text>
-                        <Text type="secondary" className="wf-insights-body">{t("insights.fisherNote")}</Text>
-                      </>
+                    {!compactEnFormula ? (
+                      <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody2")}</Text>
+                    ) : null}
+                    {formulaTotal === 1 || (formulaTotal === 2 && isCompact && isEn) ? (
+                      <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody3")}</Text>
+                    ) : null}
+                    {formulaTotal === 1 ? (
+                      <Text type="secondary" className="wf-insights-body">{t("insights.fisherNote")}</Text>
                     ) : null}
                   </>
                 ) : (
@@ -347,10 +364,33 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
           <div className="wf-entry-sec">
             <SectionTitle titleKey="insights.formulaTitle" />
             <div className="wf-entry-reading">
+              <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody2")}</Text>
               <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody3")}</Text>
-              <Text type="secondary" className="wf-insights-body">{t("insights.fisherNote")}</Text>
             </div>
           </div>
+        ) : page && formulaTotal === 3 && formulaPage === 2 ? (
+          <>
+            <div className="wf-entry-sec">
+              <SectionTitle titleKey="insights.formulaTitle" />
+              <div className="wf-entry-reading">
+                <Text type="secondary" className="wf-insights-body">{t("insights.fisherNote")}</Text>
+              </div>
+            </div>
+            {strictSection}
+          </>
+        ) : page && formulaTotal === 2 ? (
+          <>
+            <div className="wf-entry-sec">
+              <SectionTitle titleKey="insights.formulaTitle" />
+              <div className="wf-entry-reading">
+                {!(isCompact && isEn) ? (
+                  <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody3")}</Text>
+                ) : null}
+                <Text type="secondary" className="wf-insights-body">{t("insights.fisherNote")}</Text>
+              </div>
+            </div>
+            {strictSection}
+          </>
         ) : (
           strictSection
         )}
@@ -457,6 +497,8 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
               ) : null}
             </div>
           </div>
+        ) : page && noticePage === 1 ? (
+          modelCardSection
         ) : noticeSplitCompact && noticePage === 1 ? (
           <div className="wf-entry-sec">
             <SectionTitle titleKey="insights.entryNotice" />

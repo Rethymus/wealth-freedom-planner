@@ -15,7 +15,8 @@
  * - 标签悬停提示（title）显示描述副行（*Desc 键），信息不因重构丢失。
  * - 面板标题经 react-i18next 三语化。
  */
-import { Radio, Tabs } from "@arco-design/web-react";
+import { Button, Radio, Tabs } from "@arco-design/web-react";
+import { IconArrowLeft } from "@arco-design/web-react/icon";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -85,6 +86,8 @@ interface AdvancedPanelProps {
    *  GROUPS 时以该组/该面板为初始选中，越界静默落默认（routing §3.2 分级）。
    *  GROUPS 表与键盘逻辑零语义改动（§4.2 保全清单）。 */
   initialPanelKey?: string | null;
+  /** 返回最近任务；与分组段同行，避免专业模式多占一行导航。 */
+  onBack?: () => void;
 }
 
 /** 初始 key → 组/面板定位；越界返回 null（落默认首组首面板） */
@@ -94,7 +97,7 @@ function resolveInitial(panelKey?: string | null): { groupId: string; panelKey: 
   return group ? { groupId: group.id, panelKey } : null;
 }
 
-export default function AdvancedPanel({ initialPanelKey }: AdvancedPanelProps = {}) {
+export default function AdvancedPanel({ initialPanelKey, onBack }: AdvancedPanelProps = {}) {
   const { t } = useTranslation();
   const initial = resolveInitial(initialPanelKey);
   const [groupId, setGroupId] = useState<string>(initial ? initial.groupId : GROUPS[0].id);
@@ -154,14 +157,29 @@ export default function AdvancedPanel({ initialPanelKey }: AdvancedPanelProps = 
         （R1/R2 = 分段 44 + 标签 40），标题信息由本区域 aria-label 承载
         （advanced.cardTitle 键值不变，禁 title-only：aria 与读屏同源） */
     <div className="wf-pro-panel" aria-label={t("advanced.cardTitle")}>
-      <Radio.Group
-        className="wf-adv-seg"
-        type="button"
-        name="advanced-group"
-        value={groupId}
-        onChange={(v: string) => setGroupId(v)}
-        options={GROUPS.map((g) => ({ label: t(g.labelKey), value: g.id }))}
-      />
+      <div className="wf-pro-controls">
+        {onBack ? (
+          <span className="wf-touch-target">
+            <Button
+              size="small"
+              shape="circle"
+              className="wf-pressable"
+              aria-label={t("atlas.pro.backLabel")}
+              title={t("atlas.pro.backLabel")}
+              icon={<IconArrowLeft />}
+              onClick={onBack}
+            />
+          </span>
+        ) : null}
+        <Radio.Group
+          className="wf-adv-seg"
+          type="button"
+          name="advanced-group"
+          value={groupId}
+          onChange={(v: string) => setGroupId(v)}
+          options={GROUPS.map((g) => ({ label: t(g.labelKey), value: g.id }))}
+        />
+      </div>
       {/* 每组一个常驻 Tabs（hidden 隐藏而非卸载）：单 Tabs 实例随组换 children 会
           整组重挂导致已运行结果丢失（浏览器实测）；常驻 + hidden 保证跨组切换时
           面板 DOM 与组件状态（含蒙特卡洛运行结果、表单输入）完整保留。

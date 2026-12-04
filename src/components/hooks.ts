@@ -319,6 +319,8 @@ export function useAnimatedNumber(
       cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     }
+    // 每个新目标都开启新计时回合；重定向从当前显示值重新计时，不能沿用旧起点。
+    startRef.current = null;
     // 直接落值：减弱动效偏好 / 非有限数目标 / 首值 / 从空态占位 0 进入有值态 /
     // 宿主不在位或不可见（P16 1-7 反转：陈旧读数让位于动效省帧，落值即一致）
     const snapDirectly =
@@ -371,6 +373,7 @@ export function useAnimatedNumber(
     const fallbackTimer = window.setTimeout(finish, Math.max(0, duration + RAF_FALLBACK_GRACE_MS - elapsed));
     return () => {
       completed = true;
+      startRef.current = null;
       window.clearTimeout(fallbackTimer);
       if (frameRef.current !== null) {
         cancelAnimationFrame(frameRef.current);

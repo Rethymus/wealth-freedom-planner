@@ -3,8 +3,8 @@
  * 文案经 react-i18next 三语化。
  */
 import { Alert, Button, Descriptions, Message, Tooltip, Typography } from "@arco-design/web-react";
-import { IconLock } from "@arco-design/web-react/icon";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { calcReverse } from "../../services/finance";
 import { formatNumber } from "../../services/format";
@@ -12,8 +12,9 @@ import type { ReverseEstimateInput } from "../../wasm/bridge";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { effectiveReverse, reverseUnlockPatch } from "../../store/effectiveInputs";
 import { AmountField, FieldRow, FieldTip, PercentField } from "../fields";
-import { SegBar, SlotBox, SlotPager } from "../slots";
-import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, useShortViewport, useVeryShortViewport } from "../hooks";
+import { SegBar, SlotBox, SlotPages, SlotPager } from "../slots";
+import type { SlotBlock } from "../slots";
+import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useMoney, useShortViewport, useUltraShortViewport } from "../hooks";
 
 const { Text } = Typography;
 
@@ -64,34 +65,12 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
    *  非重复字段恒可编。预设联动口径（§3.3）：applyPreset 只写 baseline，锁态显示层
    *  即时跟随派生值——预设后任何宿主不再出现与预设矛盾的「子女预留 ¥580000.00」残留 */
   const reverseSynced = useCalculatorStore((s) => s.reverseSynced);
-  const setSyncFlag = useCalculatorStore((s) => s.setSyncFlag);
   const baseline = useCalculatorStore((s) => s.baselineInputs);
-  /** 锁标（解锁触发点；五字段共用同一按钮元素）——aria 三语键复用 mc.meanSync*（§11.2 降档登记） */
-  const lockButton = (
-    <Button
-      size="mini"
-      type="text"
-      className="wf-pressable"
-      aria-label={t("mc.meanSyncLockAria")}
-      icon={<IconLock />}
-      onClick={() => {
-        setSyncFlag("reverseSynced", false);
-        setInputs(reverseUnlockPatch(baseline));
-      }}
-    />
-  );
   const moneySuffix = displayCode === "CNY" ? t("units.yuan") : undefined;
-  /** 锁态显示对象：effectiveReverse 单源派生（锁态五字段 = baseline 派生值、解锁态 =
-   *  切片原值）——字段 value 直读显示对象，与 calcReverse 调用同一真源 */
   const disp = effectiveReverse(inputs, baseline, reverseSynced);
-  /** P10fix 偏差登记（§8 红线 7 口径 + 尺寸门禁降档）：五字段不渲染可见 hint——
-   *  ReverseCard 恒高 228/170（overflow:hidden、编辑分页 2 字段/页 ≤170）容不下每字段
-   *  +20px hint 行；锁 affordance 为可见 icon 锁标按钮（aria-label = mc.meanSyncLockAria，
-   *  非 title-only——可聚焦控件自带可访问名），语义与 MC 两均值字段可见 hint 同键同源。
-   *  44 命中、tab 键盘序不受影响。 */
-  /** 锁态后缀复用（金额三字段/百分比两字段各自同 suffix——锁定即锁标） */
-  const moneySuffixLocked = reverseSynced ? lockButton : moneySuffix;
-  const pctSuffix = reverseSynced ? lockButton : "%";
+  /** 锁态后缀只保留单位；同步状态在卡头聚合展示，解除同步走明确文字按钮。 */
+  const moneySuffixLocked = moneySuffix;
+  const pctSuffix = "%";
   const span = twoUp ? { xs: 12, md: 12 } : { md: 24 };
   const all = [
     <AmountField
@@ -116,6 +95,8 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       prefix={symbol}
       suffix={moneySuffixLocked}
       convertRate={rate}
+      readOnly={reverseSynced}
+      thousands
     />,
     <AmountField
       key="hr"
@@ -128,6 +109,8 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       prefix={symbol}
       suffix={moneySuffixLocked}
       convertRate={rate}
+      readOnly={reverseSynced}
+      thousands
     />,
     <AmountField
       key="mi"
@@ -140,6 +123,8 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       prefix={symbol}
       suffix={moneySuffixLocked}
       convertRate={rate}
+      readOnly={reverseSynced}
+      thousands
     />,
     <PercentField
       key="nr"
@@ -148,7 +133,7 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       tooltip={t("common.nominalReturnTooltip")}
       value={disp.nominalReturnPct}
       onChange={(v) => setInputs({ nominalReturnPct: v })}
-      disabled={reverseSynced}
+      readOnly={reverseSynced}
       suffix={pctSuffix}
     />,
     <PercentField
@@ -158,7 +143,7 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       tooltip={t("common.inflationTooltip")}
       value={disp.inflationPct}
       onChange={(v) => setInputs({ inflationPct: v })}
-      disabled={reverseSynced}
+      readOnly={reverseSynced}
       suffix={pctSuffix}
     />,
   ];
@@ -168,7 +153,7 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
 }
 
 export default function ReversePanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   /** S18 可见性闸宿主（hooks.ts useAnimatedNumber）：hidden/视口外暂停 rAF（§6 红线 2） */
   const hostRef = useRef<HTMLDivElement>(null);
   const inputs = useCalculatorStore((s) => s.reverseInputs);
@@ -191,34 +176,18 @@ export default function ReversePanel() {
     () => calcReverse(effectiveReverse(inputs, baseline, reverseSynced)),
     [inputs, baseline, reverseSynced],
   );
-  /** 窄视口下结果 Descriptions 切纵向堆叠（标签上/值下），避免长 label 挤压数值列 */
   const isNarrow = useIsNarrowViewport();
-  /** 深矮档（H<850）：桌面整叶在矮视口贴线/溢出（第 3 轮验收 1366×620 zh dark pro:init
-   *  页根 500>460 实测——整叶内容与页框等高，任何 ±1px 抖动即溢出+回退闪现）——
-   *  深矮档并入窄档分页承载（槽内四页），内容压至页框内稳定零滚动 */
-  const isShort = useShortViewport();
-  /** P16 三方验收 R2（高 §7-2）：≥768 分页态页密度——四页（字段 3+3 / 算例 / 结果）
-   *  在 1536×758（pane 503）每页仅 114–172px 内容、卡下半空白 65.8%（331px）实测；
-   *  深矮档（H<660）再降一档：1093×508 pane 243，六字段 216+分页器 24 = 240 恰容，
-   *  结果+算例+同步 ≈178+24 = 202 恰容——两档均收口为两页（页 0 = 六字段两列三行；
-   *  页 1 = 读数 + 算例 + 同步/恢复），信息路径零丢失。非深矮档页 0 并带读数表
-   *  （1536：字段 272 + 读数 88 + 分页器 28 = 388 ≤ 503，空白 23%）——编辑即见结果；
-   *  页 1 = 算例 + 同步/恢复（工具页）。<768 窄档四页承载不变（en 字段页 236 单页
-   *  已超半槽，六字段不可并页）。 */
-  const isVeryShort = useVeryShortViewport();
-  /** V2（第 1 轮视觉验收 P0）：双栏右栏容器 ~596px，viewport 级 md:3 横排内容宽
-   *  748px 溢出被 tabs 裁切层静默裁掉（「回报杠杆年限 4.8 年」整列不可见）。
-   *  ≥1200 双栏激活时切单列键值行（label|value 逐行纵排，最长 label ~250px 容得下）；
-   *  <768 行为不变（layout vertical + xs:1），768–1199 单列形态容器宽维持 md:3。 */
-  const isWorkbench = useIsWorkbenchViewport();
+  /** P16 三方验收 R3（高 §7-2 R1）：≥768 且 H≥600（1920/1536/1366/1280，pane 366–680px）
+   *  全量单页可容（六字段+算例+同步+md:3 单行结果+注 ≈275–315px），彻底消除 1536 p2
+   *  78.5% / 1366 p2-p3 60–71% 尾页空洞；仅 1093×508（isUltraShort，pane 243）与窄档
+   *  （<768）走量测装页（SlotPages，见下方分支注记）。 */
+  const isUltraShort = useUltraShortViewport();
 
   const data = result?.ok === true ? result.data : null;
   const error = result && !result.ok ? result.error : null;
   /** S18 面板主数渐近滚动（p6-spec §2）：防抖落定值经渐近收敛呈现；rAF 中间帧只进
    *  显示值、永不进 store（§6 红线 2）；reduced-motion / 首值 / 非有限数由 hook 内建短路 */
-  const animatedSustainable = useAnimatedNumber(data?.sustainableMonthly ?? 0, undefined, hostRef);
-  /** F-02 窄档槽内分页页码（仅 <768 分支消费；跨档停留页码越界由 safeRevPage 钳制） */
-  const [revPage, setRevPage] = useState(0);
+  const animatedSustainable = useAnimatedNumber(data?.sustainableMonthly ?? 0, 0, hostRef);
 
   /** 与基础模式同步预留与回报假设（数值全部来自 store，不写死） */
   const syncFromBaseline = () => {
@@ -229,6 +198,10 @@ export default function ReversePanel() {
       nominalReturnPct: baseline.nominalReturnPct,
       inflationPct: baseline.inflationPct,
     });
+  };
+  const unlockSync = () => {
+    setSyncFlag("reverseSynced", false);
+    setInputs(reverseUnlockPatch(baseline));
   };
 
   /** 共享渲染块（F-02 窄档分页与桌面整叶两分支复用，同源单一实现）：
@@ -267,7 +240,22 @@ export default function ReversePanel() {
       {t("mc.meanSyncRestore")}
     </Button>
   ) : null;
-  const resultsBlock = (
+  const syncSummary = (
+    <span className="wf-sync-summary-row">
+      <Text type="secondary" className="wf-sync-summary">
+        {reverseSynced
+          ? t("advanced.syncSummarySynced", { count: 5 })
+          : t("advanced.syncSummaryEditable", { count: 5 })}
+      </Text>
+      {reverseSynced ? (
+        <Button size="mini" onClick={unlockSync} className="wf-pressable">
+          {t("advanced.syncUnlock")}
+        </Button>
+      ) : null}
+    </span>
+  );
+  /** ④a 读数表（loading/读数/错误）——量测装页时与口径注 ④b 分属可拆单元 */
+  const resultsTable = (
     <>
       {loading ? <Text type="secondary">{t("common.computing")}</Text> : null}
       {data ? (
@@ -279,7 +267,9 @@ export default function ReversePanel() {
              nowrap 布局在 en 768 档 min-content 804 > 700 被 body 静默裁切） */
           className="wf-desc-md3"
           layout={isNarrow ? "vertical" : "horizontal"}
-          column={isNarrow || isWorkbench ? 1 : { xs: 1, md: 3 }}
+          /* 量测装页前置：断点对象 { xs: 1, md: 3 } 改等值数值（首帧 xs 量测失真，
+             PensionPanel 同注）；md 断点 768 与 isNarrow 同界 */
+          column={isNarrow ? 1 : 3}
           data={[
             { label: t("reverse.investable"), value: money(data.investableAssets) },
             {
@@ -300,10 +290,19 @@ export default function ReversePanel() {
         />
       ) : null}
       {error ? <Alert type="error" style={{ marginTop: 8 }} content={error} /> : null}
-      <Text type="secondary" className="wf-panel-note">
-        {t("reverse.note")}
-        <FieldTip text={t("reverse.perpetuityWarning")} />
-      </Text>
+    </>
+  );
+  /** ④b 口径注（P7/D 永续警示全文归 tooltip，§8.2 模板句） */
+  const resultsNote = (
+    <Text type="secondary" className="wf-panel-note">
+      {t("reverse.note")}
+      <FieldTip text={t("reverse.perpetuityWarning")} />
+    </Text>
+  );
+  const resultsBlock = (
+    <>
+      {resultsTable}
+      {resultsNote}
     </>
   );
 
@@ -313,92 +312,76 @@ export default function ReversePanel() {
    *  页 0/1 = 六字段 2 页×3（两列，ReverseFields page/perPage 既有切片）、页 2 = 算例
    *  与同步/恢复、页 3 = 读数与口径注——信息路径零丢失。≥768 整叶承载不变（桌面预算
    *  在册：1366×650 en 337 ≤ pane 343）。 */
-  if (isNarrow || isShort) {
-    /* P16 主会话裁决 2026-12-02（§7-2 R1 分页律）：
-       - ≥768 矮档（twoPage）：2 页（深矮档 3 页——1093×508 pane 243 装不下双 FieldRow+分页器
-         248，读数表上提首页「结果即见」）；
-       - <768 非深矮（narrowThree，375×667 槽 370 可用 334）：3 页（全六字段 3 行×2 列
-         246–282px / 读数 241–298px / 算例与同步 138–178px——原 4 页拆分使页 0 仅 164px、
-         空白 58.9% 属 R1 缺陷；3 页为数学最小页数）；
-       - <768 深矮（360×640 / 320×568 单列字段）：4 页原承载不变。 */
-    const twoPage = !isNarrow;
-    const narrowThree = isNarrow && !isVeryShort;
-    const revTotal = twoPage ? (isVeryShort ? 3 : 2) : narrowThree ? 3 : 4;
-    const safeRevPage = Math.min(revPage, revTotal - 1);
+  if (isNarrow || isUltraShort) {
+    /* P16 §7-2 R1 分页律（2026-12-04）：退役「1093 两页 / 375 三页 / 360·320 四页」静态
+       切页，改量测装页（SlotPages）——按该视口实际可用高度贪心并页（N 最小）。
+       - 窄档（<768）：六字段整组（放不进时按两组三字段拆分）→ 读数（表 + 口径注可拆）
+         → 算例 → 同步钮 → 恢复钮（解锁态）：375×667 三页（字段 282 / 读数 249–298 /
+         算例 + 同步 156–210），360×640 由四页各 ~180px（槽 380）收为三页；
+       - 1093×508（槽 243，两组字段 220 > 可用 215 无法并页）块序：前三字段 → 读数 →
+         后三字段 → 算例 → 同步（两页均衡，语义与原静态两页一致）。
+       walk 探针实测的裁切（375×667 en 同步钮横溢 383>321、320×568 en 读数页 324>308）
+       由装页与 .wf-reverse-action 折行钮共同收口。 */
+    const ultraTwo = !isNarrow;
+    const fieldBlock = (k: 0 | 1): SlotBlock => ({
+      key: `f${k}`,
+      content: (
+        <FieldRow className="wf-slot-row">
+          <ReverseFields twoUp page={k} perPage={3} />
+        </FieldRow>
+      ),
+    });
+    /* 六字段整组（两列三行，zh/en 同为 282px）：整组放得进即整放——拆成两组三字段时
+       en 后组标签折行 240px，375×667 en 首页只剩 168/347（52% 空白）实测 */
+    const fieldsBlock: SlotBlock = {
+      key: "fields",
+      content: (
+        <FieldRow className="wf-slot-row">
+          <ReverseFields twoUp />
+        </FieldRow>
+      ),
+      parts: [fieldBlock(0).content, fieldBlock(1).content],
+    };
+    const resultBlock: SlotBlock = {
+      key: "res",
+      content: resultsBlock,
+      parts: [
+        <Fragment key="rt">{resultsTable}</Fragment>,
+        <Fragment key="rn">{resultsNote}</Fragment>,
+      ],
+    };
+    const exampleBlock: SlotBlock = { key: "ex", content: exampleBar };
+    const actionBlock = (key: string, node: ReactNode): SlotBlock => ({
+      key,
+      content: <div className="wf-reverse-action">{node}</div>,
+    });
+    /* 块序：字段组 → 读数 → 算例 → 同步（→ 恢复）：读数整块（表 + 注）后算例与同步
+       同页收尾——375×667 zh 实测字段 282 / 读数 249 / 算例 + 同步 156（末页 42% ≥ 1/3）；
+       同步钮若前置并进字段页，算例将独占末页（110/373 = 29.5% < 1/3，R1 末页条款） */
+    const narrowBlocks: SlotBlock[] = [
+      fieldsBlock,
+      resultBlock,
+      exampleBlock,
+      actionBlock("sync", syncButton),
+      ...(reverseSynced ? [] : [actionBlock("restore", restoreButton)]),
+    ];
+    const ultraBlocks: SlotBlock[] = [
+      fieldBlock(0),
+      resultBlock,
+      fieldBlock(1),
+      exampleBlock,
+      actionBlock("sync", syncButton),
+      ...(reverseSynced ? [] : [actionBlock("restore", restoreButton)]),
+    ];
     return (
-      /* P14 案例④（IC-4）：分页态槽盒定格致密——wf-reverse-paged 标记 ≥768 档
-         .wf-slot 定格（flex: 0 0 auto，恢复 SlotBox 请求高 200 下限语义，勿被
-         .wf-slot flex:1 1 0 拉满；<768 窄档零触碰，F-02 修复语义保值）。
-         P16 R2：≥768 两页态挂 wf-reverse-paged-2 标记——样式层撤定格（槽吃 pane
-         真实剩余高，六字段+读数页填充；四页窄档定格语义保值） */
-      <div ref={hostRef} className={twoPage ? "wf-reverse-paged wf-reverse-paged-2" : "wf-reverse-paged"}>
-        <SlotBox height={twoPage ? 0 : 200}>
-          <div className="wf-slot-body">
-            {twoPage ? (
-              safeRevPage === 0 ? (
-                <>
-                  <FieldRow className="wf-slot-row">
-                    <ReverseFields twoUp page={0} perPage={3} />
-                  </FieldRow>
-                  {isVeryShort ? (
-                    /* R2 深矮档：读数表上提首页（结果即见） */
-                    resultsBlock
-                  ) : (
-                    <FieldRow className="wf-slot-row">
-                      <ReverseFields twoUp page={1} perPage={3} />
-                    </FieldRow>
-                  )}
-                  {/* 非深矮档：编辑即见结果（读数表 md:3 单行 88px） */}
-                  {isVeryShort ? null : resultsBlock}
-                </>
-              ) : safeRevPage === 1 ? (
-                isVeryShort ? (
-                  <FieldRow className="wf-slot-row">
-                    <ReverseFields twoUp page={1} perPage={3} />
-                  </FieldRow>
-                ) : (
-                  <>
-                    {exampleBar}
-                    {syncButton}
-                    {restoreButton}
-                  </>
-                )
-              ) : (
-                <>
-                  {exampleBar}
-                  {syncButton}
-                  {restoreButton}
-                </>
-              )
-            ) : narrowThree ? (
-              safeRevPage === 0 ? (
-                <FieldRow className="wf-slot-row">
-                  <ReverseFields twoUp />
-                </FieldRow>
-              ) : safeRevPage === 1 ? (
-                resultsBlock
-              ) : (
-                <>
-                  {exampleBar}
-                  {syncButton}
-                  {restoreButton}
-                </>
-              )
-            ) : safeRevPage <= 1 ? (
-              <FieldRow className="wf-slot-row">
-                <ReverseFields twoUp page={safeRevPage} perPage={3} />
-              </FieldRow>
-            ) : safeRevPage === 2 ? (
-              <>
-                {exampleBar}
-                {syncButton}
-                {restoreButton}
-              </>
-            ) : (
-              resultsBlock
-            )}
-            <SlotPager label={t("advanced.reverseTitle")} total={revTotal} page={safeRevPage} onPage={setRevPage} />
-          </div>
+      <div ref={hostRef} className="wf-reverse-paged wf-reverse-paged-2">
+        {syncSummary}
+        <SlotBox height={ultraTwo ? 0 : 200}>
+          <SlotPages
+            label={t("advanced.reverseTitle")}
+            remeasureKey={`${loading ? 1 : 0}${data ? 1 : 0}${error ? 1 : 0}|${i18n.language}|${reverseSynced ? 1 : 0}|${animatedSustainable}`}
+            blocks={ultraTwo ? ultraBlocks : narrowBlocks}
+          />
         </SlotBox>
       </div>
     );
@@ -406,6 +389,7 @@ export default function ReversePanel() {
 
   return (
     <div ref={hostRef}>
+      {syncSummary}
       <FieldRow>
         {/* P10 §8：字段组共享（pro 叶槽化后同为两列紧凑口径，单列旧形态退役登记） */}
         <ReverseFields twoUp />
@@ -456,7 +440,7 @@ export function ReverseCard() {
   );
   const data = result?.ok === true ? result.data : null;
   const error = result && !result.ok ? result.error : null;
-  const animatedSustainable = useAnimatedNumber(data?.sustainableMonthly ?? 0, undefined, hostRef);
+  const animatedSustainable = useAnimatedNumber(data?.sustainableMonthly ?? 0, 0, hostRef);
   const [view, setView] = useState<"result" | "edit">("result");
   const [editPage, setEditPage] = useState(0);
   /** ≤480 紧档：口径注全文下沉 FieldTip（P5 口径；槽 260 内与 Descriptions 共存） */
@@ -480,6 +464,10 @@ export function ReverseCard() {
       inflationPct: baseline.inflationPct,
     });
   };
+  const unlockSync = () => {
+    setSyncFlag("reverseSynced", false);
+    setInputs(reverseUnlockPatch(baseline));
+  };
 
   return (
     <div
@@ -494,16 +482,28 @@ export function ReverseCard() {
           : { height: isShort ? REVERSE_CARD_HEIGHT_SHORT : REVERSE_CARD_HEIGHT }
       }
     >
-      <SegBar
-        name="wf-reverse-card-view"
-        ariaLabel={t("advanced.reverseTitle")}
-        value={view}
-        onChange={(v: string) => setView(v as "result" | "edit")}
-        options={[
-          { value: "result", label: t("reverse.viewResult") },
-          { value: "edit", label: t("reverse.editParams") },
-        ]}
-      />
+      <div className="wf-reverse-head">
+        <SegBar
+          name="wf-reverse-card-view"
+          ariaLabel={t("advanced.reverseTitle")}
+          value={view}
+          onChange={(v: string) => setView(v as "result" | "edit")}
+          options={[
+            { value: "result", label: t("reverse.viewResult") },
+            { value: "edit", label: t("reverse.editParams") },
+          ]}
+        />
+        <Text type="secondary" className="wf-sync-summary">
+          {reverseSynced
+            ? t("advanced.syncSummarySynced", { count: 5 })
+            : t("advanced.syncSummaryEditable", { count: 5 })}
+        </Text>
+        {reverseSynced ? (
+          <Button size="mini" onClick={unlockSync} className="wf-pressable">
+            {t("advanced.syncUnlock")}
+          </Button>
+        ) : null}
+      </div>
       {view === "result" ? (
         <div className="wf-reverse-card-body">
           {/* P16 三方验收 R1（高）：结果态首帧空窗收口——useFinanceCall 防抖 300ms 内

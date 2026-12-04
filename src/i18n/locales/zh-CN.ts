@@ -11,6 +11,7 @@ const zhCN = {
     title: "财富自由规划工具",
     currencyLabel: "币种",
     colorBlindLabel: "色盲友好配色",
+    colorBlindShort: "色盲",
     themeToDark: "切换到深色主题",
     themeToLight: "切换到浅色主题",
     languageLabel: "语言",
@@ -25,12 +26,21 @@ const zhCN = {
     footerDisclaimer: "本工具基于公开统计与简化假设，仅为规划参考，不构成投资建议。",
     footerPrivacy: "纯前端本地计算（Rust → WebAssembly），不采集、不上传任何数据。",
   },
+  plan: {
+    export: "导出",
+    import: "导入",
+    exported: "计划文件已导出",
+    imported: "计划文件已导入",
+    importFailed: "无法导入：文件格式或版本不受支持",
+    print: "打印",
+  },
   units: {
     yuan: "元",
     yuanPerMonth: "元/月",
     yuanPerChild: "元/孩",
     yuanPerYear: "元/年",
     yearUnit: "年",
+    ageUnit: "岁",
     wan: "万",
     wanUnit: "万元",
     localPerYear: "（本币）/年",
@@ -79,6 +89,8 @@ const zhCN = {
     // P16 §5 去术语改写（键级清单 zh-CN 基准；en / zh-Hant 同步；净键数变化 = 0）：
     // 核心页只说人话，术语（名义/实际/费雪/公式式）与完整口径归 principles 原理档案页
     coreParams: "回报与通胀假设（默认 4.5% / 2%）",
+    coreTab: "回报与通胀",
+    reserveTab: "子女·健康·买房",
     nominalReturn: "年投资回报率（未扣物价上涨）",
     nominalReturnTooltip: "投资在未剔除通货膨胀时的年化收益率，即理财产品通常展示的数字。",
     inflation: "通胀率（每年）",
@@ -129,12 +141,16 @@ const zhCN = {
   },
   progress: {
     assetsLabel: "已有资产（选填）",
+    assetsPlaceholder: "未填写",
     assetsTooltip: "你目前已经攒下的可投资资产；填写后在大字号旁展示相对参考线的进度环。",
     ariaLabel: "自由刻度进度环：已有资产约为参考线的 {{pct}}%",
     emptyHint: "填入已有资产，点亮第一档刻度",
   },
   advanced: {
     cardTitle: "高级估算与公式原理",
+    syncSummarySynced: "已同步 {{count}} 项",
+    syncSummaryEditable: "{{count}} 项可编辑",
+    syncUnlock: "解除同步",
     groupPlan: "人生规划",
     groupHousing: "购房金融",
     groupAnalysis: "分析工具",
@@ -270,6 +286,9 @@ const zhCN = {
     freshnessHardDetail: "官方已于 {{date}} 发布 {{newValue}}，当前展示值为 {{oldValue}}（{{year}} 年度）。",
     freshnessRestricted: "复核受限：最新官方发布未能核验，以在案口径展示",
     freshnessListTitle: "数据时效清单",
+    modelTitle: "模型卡 · v0.1",
+    modelBody: "用途：个人教育性规划与情景比较。输入包括家庭现金流、年龄、资产负债、回报与通胀假设、人生事件；输出包括确定性轨迹、概率分布、耗尽与回撤风险。",
+    modelLimits: "边界：不构成投资、税务或法律建议，不是收益预测，也未经过独立精算或持牌审计。数据快照与来源见「数据与来源」；模型变更必须保留版本与回归算例。",
   },
   pension: {
     formulaNote:
@@ -528,6 +547,8 @@ const zhCN = {
     placeholder: "还没有模拟结果——点击「运行模拟」，即可得到耗尽概率与期末财富分布。",
     emptySummary: "将模拟 {{paths}} 条路径 × {{years}} 年 · 均值 {{mean}}% · 波动 {{std}}%",
     emptySummaryBootstrap: "将模拟 {{paths}} 条路径 × {{years}} 年 · {{series}}",
+    emptySteps: "设置参数 → 运行模拟 → 查看风险",
+    companionLabel: "和刻度伙伴打招呼",
     returnMode: "收益模式",
     returnModeTooltip:
       "正态参数：按「均值 ± 标准差」的正态分布抽样（经典口径）。历史自助抽样：从所选指数的真实年度收益序列中有放回随机重抽（i.i.d.），保留真实历史的肥尾与偏度，但忽略年份顺序（不覆盖波动聚集等序列相关性）。",
@@ -837,7 +858,7 @@ const zhCN = {
     finalAssets: "确定性期末资产",
     depletedAt: "第 {{year}} 年耗尽",
     survived: "未耗尽",
-    sameSeedRef: "同 seed 引用：{{label}}",
+    sameSeedRef: "随机模拟参考：{{label}}",
     caliberNote:
       "这是「一切按市场平均走」的一条乐观参考路；打工模拟的中位数是千次随机市场下的多数结局，通常更晚更保守——建议以中位数为底线、本线为参考；存续口径详见提示（首触 ≠ 持续）。",
     caliberTooltip:

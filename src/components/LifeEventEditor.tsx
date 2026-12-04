@@ -45,8 +45,8 @@ function EventReadRow({ ev, money, onEdit, onRemove, editing }: {
       <Tag style={{ margin: 0 }}>{kindLabel}</Tag>
       <Text className="wf-nowrap" style={{ fontVariantNumeric: "tabular-nums" }}>
         {ev.kind === "healthPhase"
-          ? `${formatNumber(ev.age, 0)}–${formatNumber(ev.endAge, 0)} ${t("units.yearUnit")} · ${money(ev.annualAmount)}`
-          : `${formatNumber(ev.age, 0)} ${t("units.yearUnit")}${ev.kind === "homePurchase" ? ` · ${money(ev.amount)}` : ""}`}
+          ? `${formatNumber(ev.age, 0)}–${formatNumber(ev.endAge, 0)} ${t("units.ageUnit")} · ${money(ev.annualAmount)}`
+          : `${formatNumber(ev.age, 0)} ${t("units.ageUnit")}${ev.kind === "homePurchase" ? ` · ${money(ev.amount)}` : ""}`}
       </Text>
       <span className="wf-touch-target-sm">
         <Button size="mini" type="text" aria-pressed={editing} onClick={onEdit}>

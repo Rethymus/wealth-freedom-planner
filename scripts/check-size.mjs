@@ -18,7 +18,7 @@
  *
  * 用法：先 npm run build，再 node scripts/check-size.mjs（或 npm run check:size）。
  */
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const DIST_DIR = "dist";
@@ -60,6 +60,22 @@ if (files.length === 0) {
   console.error(`[check-size] ${DIST_DIR}/ 目录为空：请先执行 npm run build`);
   process.exit(1);
 }
+const relPaths = files.map((f) => relative(process.cwd(), f).split(sep).join("/"));
+const integrityErrors = [];
+for (const required of ["dist/index.html", "dist/sw.js"]) {
+  if (!relPaths.includes(required)) integrityErrors.push(`缺少 ${required}`);
+}
+for (const [label, pattern] of [
+  ["JS", /^dist\/assets\/.*\.js$/],
+  ["CSS", /^dist\/assets\/.*\.css$/],
+  ["WASM", /^dist\/assets\/.*\.wasm$/],
+]) {
+  if (!relPaths.some((p) => pattern.test(p))) integrityErrors.push(`缺少 dist/assets/${label} 产物`);
+}
+const cssAsset = files.find((f) => f.endsWith(".css"));
+if (cssAsset && !readFileSync(cssAsset, "utf8").includes(".arco-select-size-mini")) {
+  integrityErrors.push("Select mini 样式被误删（ScenarioPanel 仍在使用）");
+}
 
 let totalBytes = 0;
 let wasmMaxBytes = 0;
@@ -96,7 +112,7 @@ console.log(`DIST_TOTAL_KB=${totalKb}`);
 console.log(`WASM_MAX_KB=${wasmKb}`);
 
 // 超标判定
-const offenders = [];
+const offenders = [...integrityErrors];
 if (totalBytes > TOTAL_LIMIT_BYTES) {
   offenders.push(
     `dist 总和超标：${totalBytes.toLocaleString("en-US")} bytes > 限额 ${TOTAL_LIMIT_BYTES.toLocaleString("en-US")} bytes；占用最大的文件：`,

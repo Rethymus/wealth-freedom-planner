@@ -11,7 +11,7 @@
  * - 描述副行走 atlas.nav.*Desc / atlas.pro.desc（§6 既有新键）；样式挂既有令牌
  *   （.wf-adv-seg 语义先例 global.css），禁直写色值。
  */
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ATLAS_TASK_IDS } from "../services/routeState";
 import type { AtlasTaskId } from "../services/routeState";
@@ -35,6 +35,35 @@ interface TaskSwitcherProps {
 export default function TaskSwitcher({ active, onSelect }: TaskSwitcherProps) {
   const { t } = useTranslation();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  const indicatorReadyRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const indicator = indicatorRef.current;
+    const tab = tabRefs.current[ATLAS_TASK_IDS.indexOf(active)];
+    if (!list || !indicator || !tab) return;
+    const place = () => {
+      const listRect = list.getBoundingClientRect();
+      const tabRect = tab.getBoundingClientRect();
+      if (listRect.width <= 0 || tabRect.width <= 0) return;
+      indicator.style.transform = `translate3d(${tabRect.left - listRect.left}px,0,0) scaleX(${tabRect.width / listRect.width})`;
+    };
+    if (!indicatorReadyRef.current) {
+      indicator.dataset.ready = "false";
+      place();
+      void indicator.offsetWidth;
+      indicator.dataset.ready = "true";
+      indicatorReadyRef.current = true;
+    } else {
+      place();
+    }
+    if (typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [active]);
 
   /** ←/→ 漫游：以「聚焦的标签」为基准（WAI-ARIA tabs 惯例；聚焦项通常即活动项，
    *  但用户点选其他标签后再按方向键时以聚焦项为准），循环移动焦点不激活 */
@@ -49,7 +78,7 @@ export default function TaskSwitcher({ active, onSelect }: TaskSwitcherProps) {
   };
 
   return (
-    <div className="atlas-switch" role="tablist" aria-label={t("atlas.nav.label")} onKeyDown={handleKeyDown}>
+    <div ref={listRef} className="atlas-switch" role="tablist" aria-label={t("atlas.nav.label")} onKeyDown={handleKeyDown}>
       {ATLAS_TASK_IDS.map((id, i) => {
         const meta = TASK_NAV_KEYS[id];
         const isActive = id === active;
@@ -78,6 +107,7 @@ export default function TaskSwitcher({ active, onSelect }: TaskSwitcherProps) {
           </button>
         );
       })}
+      <span ref={indicatorRef} className="atlas-switch-indicator" data-ready="false" aria-hidden />
     </div>
   );
 }
