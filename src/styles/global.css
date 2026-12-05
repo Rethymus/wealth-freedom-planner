@@ -2609,6 +2609,8 @@ body {
 
 .wf-scenario-table-outer { position: relative; }
 .wf-scenario-table-wrap { margin-top: 8px; overflow-x: auto; overflow-y: hidden; }
+/* 情景库标签行（ScenarioPanel 原内联样式迁类，基础档逐值等价；≤480 档单行横滚见下方） */
+.wf-scenario-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
 /* 对比表行压缩（骨架修复轮：槽内 9 行在 320/1024 档超槽的收口面之一——行距 padding-only） */
 .wf-scenario-table .arco-table-td,
@@ -2633,6 +2635,31 @@ body {
 }
 .wf-scenario-table table {
   min-width: 560px;
+}
+/* M-17（2026-12-05）：组件库 .arco-table-cell 默认 word-break: break-all——英文指标名在
+   指标列里被逐词断开（Financial freedo/m …）。同「中英混排段落断行策略」的既有覆盖口径：
+   按词换行，超长不可断 token 仍可断行防溢出 */
+.wf-scenario-table .arco-table-cell {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+/* H-07（2026-12-05）窄档两处：① 滑动提示一律隐藏——首列定宽 150，哪怕单情景表格也会横溢出
+   一截（右缘被切的列本身就是提示），这行字等于恒真，却要在最紧的槽里占掉每页一行（21px）；
+   双类名写法是为了压过文件后方的放行规则 .wf-swipe-hint { display: block }（同特异性、源序在后）。
+   ② 情景库标签行改单行横滚——折行时每多一个情景就把槽压矮一行，存到第 3 个槽里就一行都放
+   不下（320×568 × 4 情景实测槽 129px）。横滚是表格列已有的 D7 同款交互 */
+@media (max-width: 479.9px) {
+  .wf-swipe-hint.wf-scenario-hint {
+    display: none;
+  }
+  .wf-scenario-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px;
+  }
+  .wf-scenario-list > .arco-tag {
+    flex: none;
+  }
 }
 
 /* P16 §2.2 深紧档（≤480）场景表解除 min-width（320 档槽横向裁切 504>266 实测收口）：

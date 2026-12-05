@@ -9,7 +9,7 @@
  * 文案经 react-i18next 三语化。
  */
 import { Button, Empty, Input, Message, Popconfirm, Select, Switch, Table, Tag, Typography } from "@arco-design/web-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { decodeShareState, encodeShareState } from "../../services/share";
 import type { ShareState } from "../../services/share";
@@ -145,7 +145,7 @@ async function computeColumn(
 }
 
 export default function ScenarioPanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   /** 第 1 轮验收复测补档：紧档档位（≤480 空态插图降档 32，见下方 compare 表空态） */
   const isCompact = useIsCompactViewport();
   const displayCode = useCalculatorStore((s) => s.currency.display);
@@ -196,7 +196,64 @@ export default function ScenarioPanel() {
    *  320 档表高 427>槽 312 的静默裁切收口；≥768 单页 9 行；表头逐页重复，列不切分） */
   const [comparePage, setComparePage] = useState(0);
   const isNarrowCmp = useIsNarrowViewport();
-  const compareRowsPerPage = isNarrowCmp ? 2 : 9;
+  /** H-07（2026-12-05）：每页行数按槽的可用高度量测，不再固定 9 行（≥768）/ 2 行（<768）。
+   *  固定行数时，矮视口（1366×635、1093×508）与英文（行更高）多出的行被槽的
+   *  overflow:hidden 静默裁掉、够不着；窄档的「2 行一页」也只在存档行不占位时成立，
+   *  而表格恰恰只在存了情景之后才出现（320×568 槽只剩 225px）。零滚动矩阵从不保存
+   *  情景，所以从没量到过。量测态（rowsPerPage = 0）先渲染全部行，useLayoutEffect 里量
+   *  槽体、非表格子块、表头与各行高度，回填「最长的 k 行也放得下」的 k，同步重渲染、
+   *  不落画；槽体尺寸变化（ResizeObserver）或列 / 语言 / 币种变化时回到量测态重量。 */
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const colsRef = useRef(cols);
+  const dataSig = `${i18n.language}|${display.code}`;
+  const dataSigRef = useRef(dataSig);
+  const [rowsPerPage, setRowsPerPage] = useState(0);
+  const [hScroll, setHScroll] = useState(false);
+  /** 对比表是否在渲染（下方 validCols 的同义前置——它声明在本段之后，这里不能引用） */
+  const hasTable = cols.some((c) => c.valid && c.id !== BASE_COL_ID);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body || !hasTable) return;
+    const stale = colsRef.current !== cols || dataSigRef.current !== dataSig;
+    colsRef.current = cols;
+    dataSigRef.current = dataSig;
+    if (rowsPerPage > 0) {
+      if (stale) setRowsPerPage(0);
+      return;
+    }
+    const table = body.querySelector("table");
+    const head = table?.tHead;
+    const rows = table?.tBodies[0]?.rows;
+    if (!table || !head || !rows || rows.length === 0) return;
+    const box = table.getBoundingClientRect().height;
+    let cap =
+      body.clientHeight - (parseFloat(getComputedStyle(body).rowGap) || 0) * (body.children.length - 1) - head.getBoundingClientRect().height;
+    for (const el of Array.from(body.children)) cap -= el.getBoundingClientRect().height - (el.contains(table) ? box : 0);
+    const heights = Array.from(rows, (r) => r.getBoundingClientRect().height).sort((a, b) => b - a);
+    let k = 0;
+    for (const h of heights) {
+      if (h > cap) break;
+      cap -= h;
+      k += 1;
+    }
+    // 滑动提示按「表格此刻是否真的横向溢出」显隐（多情景时窄档确有横滚；单情景时没有）。
+    // 显隐会改可用高度：先落提示态并回量测态，下一帧带着提示再量行数
+    const wrap = body.querySelector(".wf-scenario-table-wrap");
+    const scrollX = !!wrap && wrap.scrollWidth > wrap.clientWidth + 1;
+    if (scrollX !== hScroll) {
+      setHScroll(scrollX);
+      return;
+    }
+    setRowsPerPage(Math.max(1, k));
+  }, [rowsPerPage, cols, dataSig, hasTable, hScroll]);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setRowsPerPage(0));
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, []);
+  const compareRowsPerPage = rowsPerPage || 9;
   const compareTotal = Math.ceil(9 / compareRowsPerPage);
   const safeComparePage = Math.min(comparePage, compareTotal - 1);
   // P6 S23 已按 §8 降档顺序裁撤（docs/p6-spec.md §8；dist 原始字节门禁实测回写）
@@ -370,7 +427,11 @@ export default function ScenarioPanel() {
   const baseCol = cols.find((c) => c.id === BASE_COL_ID && c.valid) ?? null;
   const shownCols = baseCol ? [baseCol, ...validCols] : validCols;
   const tableColumns = [
-    { title: "", dataIndex: "metric", width: 150 },
+    // M-17：≥768 档指标列 150 → 英文 296 / 中文 230。150 只够 6 个汉字：「月储蓄（打工口径）」在
+    // 118px 的内容宽里折成两行（行高 31 → 53），专业模式页签 1093×508 的末页因此放不下；
+    // 英文更长的指标名则被逐词断开。英文 296 = 内容宽 264，最长的 "Financial freedom
+    // reference line" 约 253px，一行放得下；中文 230 = 内容宽 198 > 9 个汉字。窄档维持 150
+    { title: "", dataIndex: "metric", width: isNarrowCmp ? 150 : i18n.language === "en" ? 296 : 230 },
     ...shownCols.map((c) => ({
       title: (
         <Text style={{ color: c.failed ? themeTokens.fall : undefined }} bold={!c.failed}>
@@ -411,7 +472,9 @@ export default function ScenarioPanel() {
           placeholder={t("scenario.namePlaceholder")}
           aria-label={t("scenario.nameLabel")}
           onChange={(v) => setName(v)}
-          style={{ width: 240 }}
+          // L-16：240 装不下英文占位符（"Scenario name, e.g. Frugal editio" 被截）；上限 300、
+          // 窄档不超出容器（保存行本就 flex-wrap）
+          style={{ width: "min(300px, 100%)" }}
           onPressEnter={onSave}
         />
         <Button type="primary" size="small" onClick={onSave} className="wf-pressable">
@@ -423,7 +486,7 @@ export default function ScenarioPanel() {
       <div style={{ marginTop: 6 }}>
         <Text type="secondary">{t("scenario.listTitle", { count: entries.length })}</Text>
         {entries.length > 0 ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          <div className="wf-scenario-list">
             {entries.map((entry, idx) => {
               const valid = decodeShareState(entry.payload) !== null;
               return (
@@ -521,7 +584,7 @@ export default function ScenarioPanel() {
         ) : null}
           </div>
         ) : (
-          <div className="wf-slot-body">
+          <div className="wf-slot-body" ref={bodyRef}>
         {/* 并排对比表：行 = 指标、列 = 情景（≤12 列横向滚动；窄屏同口径滚动）。
             骨架修复轮：标题/导出/口径注合一行（槽内 flex 纵排使三行独立占行，320 档
             335>312 的收口面）。
@@ -556,8 +619,13 @@ export default function ScenarioPanel() {
           />
         ) : (
           <>
-            {/* D7 滑动提示：仅非空分支渲染（无表可滚不虚示）；<675.9 档由样式层放行 */}
-            <Text type="secondary" className="wf-swipe-hint">{t("common.swipeHint")}</Text>
+            {/* D7 滑动提示：仅表格真的横向溢出时渲染（无表可滚不虚示）；<675.9 档由样式层放行。
+                H-07：此前只要非空就渲染——单情景时并不横滚，提示是假的还占 21px；多情景时又确有
+                横滚。现随量测结果显隐。≤480 档再由样式层一律隐藏（见 .wf-scenario-hint）：
+                那里首列定宽 150，哪怕单情景也会横溢出一截，提示等于恒真，却要占掉每页一行 */}
+            {hScroll ? (
+              <Text type="secondary" className="wf-swipe-hint wf-scenario-hint">{t("common.swipeHint")}</Text>
+            ) : null}
             {/* D7 两层结构：渐隐 ::after 挂在不滚动的外层上（挂在内层滚动容器会随内容滚走）。
                 骨架修复轮：行分页（5 行/页 × 2 页）——320 档 9 行表高 390>槽静默裁切收口 */}
             <div className="wf-scenario-table-outer">
@@ -565,6 +633,9 @@ export default function ScenarioPanel() {
                 <Table
                   size="small"
                   border
+                  // 组件库在 pagination 为 undefined 时默认渲染分页槽：这里是一个空的、看不见的
+                  // 44px 容器（.arco-table-pagination），每个状态都白占一行半的高度
+                  pagination={false}
                   columns={tableColumns}
                   data={tableData.slice(safeComparePage * compareRowsPerPage, safeComparePage * compareRowsPerPage + compareRowsPerPage)}
                   className="wf-scenario-table"

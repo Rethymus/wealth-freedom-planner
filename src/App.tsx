@@ -176,6 +176,10 @@ function useZeroScrollFallback(activeTask: string, wasmReady: boolean): boolean 
       // bannerH 占流修正仅 H<508 档启用（防横幅插入自持）；哨兵档按裸溢出判。
       const pageOver = page.scrollHeight > page.clientHeight + (belowFloorNow ? 1 : bannerH + 1);
       const over = slotOver || pageOver || docOver;
+      // M-16（2026-12-05）：可观测信号。生产构建的 terser 配了 drop_console，下面那条
+      // console.error 在线上与所有基于 dist 的门禁里都不存在——哨兵等于没有。检出与否
+      // 同步写到 <html data-wf-leak>，探针 / 门禁 / 用户反馈的 DOM 快照都读得到。
+      docEl.toggleAttribute("data-wf-leak", over);
       if (belowFloorNow) {
         // H<508 清单外通道：即检即回退（横幅 + 放行滚动，禁静默裁切原语义）
         engaged = true;

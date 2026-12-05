@@ -124,6 +124,12 @@ export default defineConfig({
     // 现代浏览器目标：lightningcss 据此决定特性降级与回退生成量（PWA 产物
     // 本身要求现代浏览器，SW/manifest 即门槛），较默认目标再省少量字节
     cssTarget: ["chrome100", "firefox100", "safari15", "edge100"],
+    // JS 目标对齐 CSS 目标（P19 ⓪，2026-12-05）：此前未设，走 Vite 缺省 `modules`
+    // （es2020 / Safari 14 一代）——类字段、私有方法、逻辑赋值等被逐个降级成 helper，
+    // 实测多占 3,446 B。与 cssTarget 同代后不再降级；JS 产物的最低要求因此与 CSS
+    // 一致：Safari 15 / Chrome 90 / Firefox 90（2021 年起）。更老的浏览器此前也过不了
+    // CSS 这关，支持面实际不变；回退只需删掉这一行。
+    target: ["chrome100", "firefox100", "safari15", "edge100"],
     terserOptions: {
       compress: {
         passes: 3,

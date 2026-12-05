@@ -32,6 +32,8 @@
  * 接管复核 H-06（2026-12-05）两段页级断言：人生轨迹页 FI 首达年 == 对照引擎（esbuild
  * 打包 finance.ts + 真实 wasm，吃表单实读值 + defaults.ts 产品默认值）两点；情景对比表
  * 基准列跟随核心参数、已存情景列冻结两点（独立算式对照）。对照引擎未就绪 → 显式判挂。
+ * P19 ⓪ H-07（2026-12-05）一段几何断言：情景对比表在矮视口 / 320 / 英文四个状态逐页翻到底，
+ * 9 行都可达且每页槽不溢出，应用溢出哨兵（<html data-wf-leak>）保持安静。
  *
  * 用法：node scripts/check-functional.mjs（不新增 npm scripts 条目，§8-C1）
  */
@@ -917,6 +919,106 @@ async function main() {
     console.log(`  [H-06] 情景对比联动：${log.join("；")}（基准列跟随、已存情景列冻结；${failures.some((f) => f.step === "H-06 情景对比联动") ? "不一致，已判挂" : "一致"}）`);
   }
 
+  // —— P19 ⓪ H-07（2026-12-05）：情景对比表不得静默裁切——逐页翻到底，9 行都要完整落在槽内 ——
+  // 修复前 ≥768 档固定 9 行一页：1366×635 末行被切、1093×508 只看得到 4 行；零滚动矩阵从不
+  // 保存情景，所以没量过。现在每页行数按槽的可用高度量测。四个状态（矮视口中文 ×2、320 中文、
+  // 1536 英文）各断言两条：翻到底可达 9 行且每页槽不溢出；应用自己的溢出哨兵（<html
+  // data-wf-leak>——M-16 之前它在生产包里被 drop_console 抹掉）保持安静。
+  phase("情景对比裁切复测（H-07）");
+  {
+    const STEP = "H-07 情景对比裁切";
+    const state = async () =>
+      page.evaluate(() => {
+        const head = [...document.querySelectorAll(".wf-scenario-head")].find((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0);
+        if (!head) return null;
+        const slot = head.closest(".wf-slot");
+        const table = slot.querySelector(".wf-scenario-table");
+        const s = slot.getBoundingClientRect();
+        const t = table ? table.getBoundingClientRect() : null;
+        const btns = [...slot.querySelectorAll(".wf-slot-pager button")];
+        return {
+          labels: table ? [...table.querySelectorAll("tbody tr")].map((tr) => (tr.querySelector("td")?.textContent || "").replace(/\s+/g, "")) : [],
+          over: slot.scrollHeight > slot.clientHeight + 1 || !t || t.bottom > s.bottom + 1 || t.top < s.top - 1,
+          nextDisabled: btns.length === 0 || btns[btns.length - 1].disabled,
+          prevDisabled: btns.length === 0 || btns[0].disabled,
+          leak: document.documentElement.hasAttribute("data-wf-leak"),
+        };
+      });
+    const clicker = (idx) => () =>
+      page.evaluate((i) => {
+        const head = [...document.querySelectorAll(".wf-scenario-head")].find((el) => el.getClientRects().length > 0);
+        const btns = [...head.closest(".wf-slot").querySelectorAll(".wf-slot-pager button")];
+        btns[i].click();
+      }, idx);
+    /** 翻回第 1 页：换视口后页码被保留（上一档走查停在末页），不走这步前几行根本读不到 */
+    const toFirst = async () => {
+      for (let i = 0; i < 12; i += 1) {
+        const s = await state();
+        if (!s || s.prevDisabled) return;
+        await clicker(0)();
+        await page.waitForTimeout(220);
+      }
+    };
+    const walk = async () => {
+      const labels = new Set();
+      const perPage = [];
+      let over = false;
+      let leak = false;
+      for (let i = 0; i < 12; i += 1) {
+        await page.waitForTimeout(220);
+        const s = await state();
+        if (!s) return null;
+        perPage.push(s.labels.length);
+        s.labels.forEach((l) => labels.add(l));
+        over = over || s.over;
+        leak = leak || s.leak;
+        if (s.nextDisabled) {
+          await page.waitForTimeout(800); // 哨兵 600ms 轮询一拍后再读一次
+          leak = leak || (await state()).leak;
+          break;
+        }
+        await clicker(1)();
+      }
+      return { rows: labels.size, over, leak, perPage };
+    };
+    let lang = "zh-CN";
+    for (const [w, h, l] of [
+      [1366, 635, "zh-CN"],
+      [1093, 508, "zh-CN"],
+      [320, 568, "zh-CN"],
+      [1536, 758, "en"],
+    ]) {
+      const tag = `${w}×${h} ${l}`;
+      await page.setViewportSize({ width: w, height: h });
+      if (l !== lang) {
+        // 语言切换走持久化偏好 + 重载（情景库在 localStorage，重载不丢）
+        await page.evaluate((v) => localStorage.setItem("wf-lang", v), l);
+        await page.goto(`${base}?task=risk`, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await page.waitForSelector(".atlas-switch-tab", { timeout: 20000 });
+        await page.waitForTimeout(1500);
+        lang = l;
+      }
+      // 进情景叶（标签点击：Arco 按钮式单选的 input 本身不可见）
+      await page.locator(".atlas-switch-tab").nth(2).click();
+      await page.waitForTimeout(500);
+      const opt = page.locator(".atlas-risk .wf-segbar input").nth(1);
+      if (!(await opt.isChecked())) await page.locator(".atlas-risk .wf-segbar label").nth(1).click();
+      await page.locator(".atlas-risk .wf-scenario-table").first().waitFor({ state: "visible", timeout: 10000 });
+      await page.waitForTimeout(900);
+      await toFirst();
+      const r = await walk();
+      const got = r
+        ? `可达 ${r.rows} 行（各页 ${r.perPage.join("+")}）${r.over ? "，有页面槽溢出" : "，各页槽不溢出"}${r.leak ? "，哨兵报溢出" : "，哨兵安静"}`
+        : "未读到对比表";
+      console.log(`  [H-07] ${tag}：${got}`);
+      checks += 2;
+      if (!r || r.rows !== 9 || r.over) {
+        fail(tag, STEP, `${tag}：${got}（应可达 9 行且各页槽不溢出；修复前矮视口末行被静默裁掉）`);
+      }
+      if (!r || r.leak) fail(tag, STEP, `${tag}：应用溢出哨兵报溢出（修复前哨兵在生产包里不存在，无从判断）`);
+    }
+  }
+
     clearTimeout(watchdog);
   } finally {
     // 退出即关（P16 §6.2 铁律）：异常/看门狗路径同样收口，零残留进程
@@ -933,7 +1035,7 @@ async function main() {
     console.error(`[check-functional] 静态服务 stderr：${serveErr.trim().slice(0, 400)}`);
   }
   console.log(
-    `[check-functional] 汇总：断言 ${checks} 项、失败 ${failures.length} 项（视口 1536×758 双栏全轮 + 1093×508 堆叠跨界复测 + 1536 回切 + 320×568 紧凑复测 + 人生轨迹联动 H-06 + 情景对比联动 H-06；1.5s 窗语义 = 窗内达到一致即通过，轮询 10×150ms）。`,
+    `[check-functional] 汇总：断言 ${checks} 项、失败 ${failures.length} 项（视口 1536×758 双栏全轮 + 1093×508 堆叠跨界复测 + 1536 回切 + 320×568 紧凑复测 + 人生轨迹联动 H-06 + 情景对比联动 H-06 + 情景对比裁切 H-07；1.5s 窗语义 = 窗内达到一致即通过，轮询 10×150ms）。`,
   );
   console.log(
     `[check-functional] 摘要 JSON：${JSON.stringify({ checks, failures: failures.length })}`,
