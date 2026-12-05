@@ -266,10 +266,10 @@ Gate list (each runnable as `npm run check:<name>`; `check:all` runs them serial
 | `check:size` | dist total ≤ 2MB and largest .wasm ≤ 800KB (incl. build-output integrity) |
 | `check:currency` / `check:share` / `check:data` | currency-conversion samples, share-link v8 round trip (incl. rejection of old versions) + three-locale key-set parity, data-layer calibration assertions |
 | `check:a11y` | token-level text contrast audit (body ≥ 4.5:1) |
-| `check:lifecycle` | lifecycle engine worked examples L1–L13 (incl. the purchasing-power caliber and its floating-point tolerance, plus a 50 ms performance ceiling — must run serially) |
-| `check:paramsync` / `check:i18n` | shared-parameter single source of truth; three-locale length budgets for single-line key copy |
+| `check:lifecycle` | lifecycle engine worked examples L1–L13 (incl. the purchasing-power caliber, its floating-point tolerance, the depleting-plan contrast, the target-independence of timeline rows and a 50 ms performance ceiling — must run serially) |
+| `check:paramsync` / `check:i18n` | shared-parameter single source of truth (incl. wiring anchors for cross-panel consumers); three-locale length budgets for single-line key copy |
 | `check:naming` | forbidden-word scan over `src/` |
-| `check:functional` / `check:motion` | functional correctness (about 70 assertions, including polling assertions whose count varies with convergence speed), P17 motion & interaction (46 assertions) — need a browser driver |
+| `check:functional` / `check:motion` | functional correctness (about 76 assertions, including polling assertions whose count varies with convergence speed and two parameter-linkage contrasts — life trajectory and scenario comparison), P17 motion & interaction (46 assertions) — need a browser driver |
 | `check:zeroscroll` | zero-scroll matrix (ten verdicts: page root / inner scroll / slot clipping / text intersection / occlusion / bubble pass-through …) — needs a browser driver |
 
 > [!NOTE]
@@ -344,7 +344,8 @@ What this project **cannot do today, or simplifies on purpose** — please read 
 - [ ] More tax jurisdictions and city parameters, with an annual review mechanism — tax tables now cover 8 jurisdictions and city parameters are grouped by tier; the **annual review mechanism is still pending** (roadmap P23)
 - [x] Result export (the scenario comparison table exports to PNG) — done
 - [x] Optional historical-series calibration (a complementary view beyond the pure normal assumption) — done (historical bootstrap + sequence-risk comparison)
-- Next directions P18–P23 (correct & connect → free up size headroom → freedom ruler → honest uncertainty → China retirement actuarial → verifiable trust), plus 9 decisions awaiting the owner, are in the [handover document](docs/handover.md) §9 (Chinese)
+- [ ] **Known defect**: once a scenario has been saved, the scenario comparison table silently clips its last rows on short viewports (roughly under 760px high, including 1366×635 laptops) with no way to reach them, and its English metric labels break mid-word — registered (H-07 / M-17), first item of the next phase
+- Next directions P18–P24 (correct & connect → free up size headroom → trust & portability → real-user validation → China retirement actuarial → deeper, explained models → verifiable trust), plus 10 decisions awaiting the owner, are in the [handover document](docs/handover.md) §9 (Chinese)
 
 ## 🧱 Project Structure
 
