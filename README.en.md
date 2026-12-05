@@ -344,7 +344,7 @@ What this project **cannot do today, or simplifies on purpose** — please read 
 - [ ] More tax jurisdictions and city parameters, with an annual review mechanism — tax tables now cover 8 jurisdictions and city parameters are grouped by tier; the **annual review mechanism is still pending** (roadmap P23)
 - [x] Result export (the scenario comparison table exports to PNG) — done
 - [x] Optional historical-series calibration (a complementary view beyond the pure normal assumption) — done (historical bootstrap + sequence-risk comparison)
-- Next directions P18–P23 (correct & connect → free up size headroom → freedom ruler → honest uncertainty → China retirement actuarial → verifiable trust), plus 8 decisions awaiting the owner, are in the [handover document](docs/handover.md) §9 (Chinese)
+- Next directions P18–P23 (correct & connect → free up size headroom → freedom ruler → honest uncertainty → China retirement actuarial → verifiable trust), plus 9 decisions awaiting the owner, are in the [handover document](docs/handover.md) §9 (Chinese)
 
 ## 🧱 Project Structure
 
