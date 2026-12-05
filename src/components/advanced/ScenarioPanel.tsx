@@ -32,6 +32,7 @@ import {
 } from "../../services/exportScenarios";
 import { resolveThemeTokens } from "../../data/defaults";
 import { effectiveMonthsDivisor } from "../../data/pensionParams";
+import { effectiveAccumulationSim, effectiveMonteCarlo, effectiveReverse } from "../../store/effectiveInputs";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { FieldTip } from "../fields";
 import { EmptyRulerArt } from "../EmptyRuler";
@@ -40,6 +41,13 @@ import ScenarioOverlayChart from "./ScenarioOverlayChart";
 import { useIsCompactViewport, useIsNarrowViewport, useMoney, usePrefersReducedMotion } from "../hooks";
 
 const { Text } = Typography;
+
+/** 接管复核 H-06（2026-12-05）：对比列与叠影此前直接用切片原值，绕过了默认锁定的单源
+ *  同步（与人生轨迹页同一个病根）——锁定键必须取各自 baseline 的派生值，与三个面板同口径。
+ *  分享载荷只带切片与五个同步标志（锁态派生值「随 baseline 切片入链」），所以已存情景
+ *  也走同一组函数。 */
+const accOf = (src: ShareState) =>
+  effectiveAccumulationSim(src.accumulation, src.baseline, { expense: src.accExpenseSynced, means: src.accMeansSynced });
 
 /** WF-04 T3 叠影重算独立防抖（300ms，DEBOUNCE_MS 先例 BasicCalculator.tsx:38 同值；
  *  不与读数卡 useFinanceCall 共用实例——wf04-spec §3 红线 2） */
@@ -96,12 +104,19 @@ async function computeColumn(
   const decoded = decodeShareState(entry.payload);
   if (!decoded) return invalid;
   const shared = decoded.state;
+  // H-06：有效输入（锁定键取 baseline 派生值）；「年支出（基期）」档案行取用户保存时
+  // 在蒙特卡洛面板看到的值（月开销锁定时 = 每月开销 × 12），而不是切片里的旧值
+  const acc = accOf(shared);
+  const spend = effectiveMonteCarlo(shared.monteCarlo, shared.baseline, {
+    means: shared.mcMeansSynced,
+    spend: shared.mcSpendSynced,
+  }).annualSpend;
   const [baselineR, rentalR, pensionR, taxR, reverseR] = await Promise.all([
     calcBaseline(shared.baseline),
     calcRental(shared.rental),
     calcPension({ ...shared.baseline, ...shared.pension }),
     calcTax(shared.tax),
-    calcReverse(shared.reverse),
+    calcReverse(effectiveReverse(shared.reverse, shared.baseline, shared.reverseSynced)),
   ]);
   const failedCol: CompareCol = {
     id: entry.id,
@@ -110,10 +125,10 @@ async function computeColumn(
     failed: true,
     values: [],
     // 档案值与确定性复算解耦：复算失败列仍展示保存的年支出输入值
-    spend: money(shared.monteCarlo.annualSpend),
+    spend: money(spend),
   };
   if (!baselineR.ok || !rentalR.ok || !pensionR.ok || !taxR.ok || !reverseR.ok) return failedCol;
-  const saving = shared.accumulation.monthlyIncome - shared.accumulation.monthlyExpense;
+  const saving = acc.monthlyIncome - acc.monthlyExpense;
   const payback = rentalR.data.paybackYears;
   const values: string[] = [
     money(baselineR.data.criticalValue),
@@ -126,7 +141,7 @@ async function computeColumn(
     // 月储蓄（打工口径）：TS 显示算术，可负（列内固定两位小数与其他金额列对齐）
     moneyFixed(saving),
   ];
-  return { id: entry.id, name: entry.name, valid: true, failed: false, values, spend: money(shared.monteCarlo.annualSpend) };
+  return { id: entry.id, name: entry.name, valid: true, failed: false, values, spend: money(spend) };
 }
 
 export default function ScenarioPanel() {
@@ -157,6 +172,11 @@ export default function ScenarioPanel() {
   const reverse = useCalculatorStore((s) => s.reverseInputs);
   const taxInputs = useCalculatorStore((s) => s.taxInputs);
   const monteCarloInputs = useCalculatorStore((s) => s.monteCarloInputs);
+  /** H-06：五个同步标志压成一个整数（按位加权，值是稳定的基本类型）——任一翻转都要
+   *  重算对比表与叠影：只改标志不写切片，单靠切片 deps 不会触发 */
+  const syncSig = useCalculatorStore(
+    (s) => +s.reverseSynced + 2 * +s.mcSpendSynced + 4 * +s.mcMeansSynced + 8 * +s.accExpenseSynced + 16 * +s.accMeansSynced,
+  );
   const reducedMotion = usePrefersReducedMotion();
   /** CNY → 展示币种数值（叠影图数据同源一次换算；rate 不可用恒等） */
   const convert = (v: number): number => (display.rate !== null ? cnyToDisplay(v, display.rate) : v);
@@ -211,7 +231,7 @@ export default function ScenarioPanel() {
     return () => {
       stale = true;
     };
-  }, [entries, money, moneyFixed, t, baseline, accumulation, pension, monthsSynced, loan, rental, lifeEvents, reverse, taxInputs, monteCarloInputs]);
+  }, [entries, money, moneyFixed, t, baseline, accumulation, pension, monthsSynced, loan, rental, lifeEvents, reverse, taxInputs, monteCarloInputs, syncSig]);
 
   /** WF-04 T3 叠影重算（wf04-spec §1-T3 / research §2.3 八裁定）：触发源仅三种——开关
    *  置位 / 情景选中变更 / 基准六切片落定帧；独立 300ms 防抖 + stale 布尔闭包丢弃过期
@@ -248,7 +268,11 @@ export default function ScenarioPanel() {
       const [baseR, scenR] = await Promise.all([
         calcLifecycle({
           base: s.baselineInputs,
-          accum: s.accumulationInputs,
+          // H-06：月开销 / 两均值取有效输入。目标值仍是切片原值、未按 accumulationTargetSynced
+          // 解析（人生轨迹页解析了——两处差这一项）：叠影只消费时间线行与耗尽年，二者不依赖
+          // 目标值（check-lifecycle L11-H 钉住），故无可见差异；将来叠影若展示 FI 首达年 /
+          // 达成概率，须先接通再上
+          accum: accOf(s.buildShareState()),
           pension: { ...s.pensionInputs, monthsDivisor: effMonths },
           loan: s.loanInputs,
           rental: s.rentalInputs,
@@ -256,7 +280,7 @@ export default function ScenarioPanel() {
         }),
         calcLifecycle({
           base: shared.baseline,
-          accum: shared.accumulation,
+          accum: accOf(shared), // H-06：情景侧同样取有效输入（锁态派生值随 baseline 入链）
           pension: shared.pension,
           loan: shared.loan,
           rental: shared.rental,
@@ -279,7 +303,7 @@ export default function ScenarioPanel() {
       stale = true;
       window.clearTimeout(timer);
     };
-  }, [overlayOn, overlayId, entries, baseline, accumulation, pension, monthsSynced, loan, rental, lifeEvents]);
+  }, [overlayOn, overlayId, entries, baseline, accumulation, pension, monthsSynced, loan, rental, lifeEvents, syncSig]);
 
   const onSave = () => {
     const trimmed = Array.from(name.trim())

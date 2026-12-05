@@ -70,11 +70,12 @@ const BUDGET = [
   // §11.1 行 4：F3/F7/K1/L4/R4 槽条段（硬门禁；CJK ≤8 = ⌊120/14⌋、EN ≤16 = ⌊120/7⌋。
   // 现值超标键 = 行内四键（sensitivity.title/mcTitle/scenarioTitle/stepAssumption，
   // 键值变更③④⑤⑥）；reverseTitle en 18 为既有省略＋aria 机制承载、不在缩短清单，
-  // 归软行不判挂——§11 前言「既有键值变更恰 8 键」红线）
+  // 归软行不判挂——§11 前言「既有键值变更恰 8 键」红线。
+  // 接管复核 2026-12-05：basic.stepAssumption（F7 段）随步骤条退役已无任何引用，三语键
+  // 与本表登记一并删除——登记表守着一个不存在的键，正是「只查登记键、不查实际渲染」的写照）
   { key: "sensitivity.title", limits: [8, 8, 16], hard: true, why: "行4 槽条段 ⌊120/14⌋=8 / ⌊120/7⌋=16" },
   { key: "advanced.mcTitle", limits: [8, 8, 16], hard: true, why: "行4 槽条段" },
   { key: "advanced.scenarioTitle", limits: [8, 8, 16], hard: true, why: "行4 槽条段" },
-  { key: "basic.stepAssumption", limits: [8, 8, 16], hard: true, why: "行4 槽条段（F7 段）" },
   { key: "advanced.reverseTitle", limits: [8, 8, 16], hard: false, why: "行4 同槽位段（软——不在缩短清单，既有省略＋aria 承载）" },
   // §11.1 行 5：预设 chips（4 格栅格 ≈56px；CJK ≤4 = ⌊56/14⌋、EN ≤7 = ⌊56/7⌋。
   // 处置列「保持 ≤7」为 EN 守成硬档；CJK 现值 5（佛系低欲望）以既有单行省略承载归软）

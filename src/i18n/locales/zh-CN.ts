@@ -99,9 +99,6 @@ const zhCN = {
       "按默认假设（回报 {{nominal}}、通胀 {{inflation}}），每 480 元本金支撑 1 元月开销——「480 法则」由此得名。",
     multiplierExactLabel: "更精确的乘数",
     criticalExactLabel: "按精确公式的参考线",
-    // P10 §7 新键（F7 叶B 步骤条两步标签；docs/p10-spec.md §1.1）
-    stepDesire: "欲望",
-    stepAssumption: "假设与资产",
     // P16 §5：fisherNote 随「渲染点出核心页」迁 principles 区（键随迁，净 0）；
     // formulaRow 去术语改写
     formulaRow: "公式怎么算",
@@ -886,7 +883,7 @@ const zhCN = {
     eventMarkHome: "第 {{year}} 年购房",
     eventMarkChild: "第 {{year}} 年 · 育儿支出",
     eventMarkHealth: "第 {{year}} 年 · 医疗支出",
-    ppMetLabel: "购买力达标率（{{count}} 个支取年）",
+    ppMetLabel: "购买力达标率（{{count}} 个退休年）",
     ppGapLabel: "购买力累计缺口（按当前物价）",
     ppNotMeasured: "未度量",
     eventsAxisLabel: "人生事件标记",

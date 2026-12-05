@@ -64,9 +64,10 @@ const en = {
     summaryPartMajor: "incl. major-investment reserve",
     summarySuffixNone: ".",
     // 接管复核 L-02（2026-12-04）：旧句 "…buys 1 more of monthly spending." 缺货币单位
-    // （中文原文「每多攒 480 元，每月可多花 1 元」），与中文同样显式带符号
+    // （中文原文「每多攒 480 元，每月可多花 1 元」），与中文同样显式带符号。
+    // L-13（2026-12-05）：符号后留空格，与应用的金额写法（¥ 2,990.00）及前半句 ¥ 480 一致
     savePrefix: "Every additional ¥",
-    saveSuffix: " saved buys ¥1 more per month.",
+    saveSuffix: " saved buys ¥ 1 more per month.",
     rowMultiplier: "Expense × mult.",
     rowChildren: "Child reserve ({{children}})",
     rowHealth: "Health",
@@ -116,10 +117,6 @@ const en = {
       "With the default assumptions (return {{nominal}}, inflation {{inflation}}), every 480 of savings funds 1 of monthly spending — hence “480 Rule”.",
     multiplierExactLabel: "Exact multiplier",
     criticalExactLabel: "By exact formula",
-    // P10 §7 新键（F7 叶B 步骤条两步标签；docs/p10-spec.md §1.1）
-    stepDesire: "Desires",
-    // P10fix E6 键值变更⑥：F3/F7/K1/L4/R4 槽条段 en ≤16（§11.1 行 4）
-    stepAssumption: "Assumptions",
     // P16 §5: fisherNote migrated to the insights block (render point out of the core page)
     formulaRow: "How the formula works",
   },
@@ -989,7 +986,7 @@ const en = {
     eventMarkHome: "Home purchase in year {{year}}",
     eventMarkChild: "Year {{year}} · child costs",
     eventMarkHealth: "Year {{year}} · health costs",
-    ppMetLabel: "Purchasing-power met share ({{count}} withdrawal years)",
+    ppMetLabel: "Purchasing-power met share ({{count}} retirement years)",
     ppGapLabel: "Purchasing-power cumulative gap (at today's prices)",
     ppNotMeasured: "Not measured",
     eventsAxisLabel: "Life event marks",

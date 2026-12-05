@@ -29,14 +29,19 @@
  * 复测一轮。明细读数在堆叠档经入口行切「构成明细」槽页读取（明细分页逐页收集），
  * 读毕切回「基础参数」；窗内轮询对象为 hero + 说明句（明细数据与 hero 同源
  * data.criticalValue/criticalValueExact 同帧更新，读数窗语义登记于实施报告）。
+ * 接管复核 H-06（2026-12-05）两段页级断言：人生轨迹页 FI 首达年 == 对照引擎（esbuild
+ * 打包 finance.ts + 真实 wasm，吃表单实读值 + defaults.ts 产品默认值）两点；情景对比表
+ * 基准列跟随核心参数、已存情景列冻结两点（独立算式对照）。对照引擎未就绪 → 显式判挂。
  *
  * 用法：node scripts/check-functional.mjs（不新增 npm scripts 条目，§8-C1）
  */
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import net from "node:net";
+import { build } from "esbuild";
 
 /** 驱动目录（env 可覆盖；缺省仓库外 scratch） */
 const DRV_DIR = process.env.WF_SWEEP_DRV || "F:/ZCodeData/tmp-sweepdrv";
@@ -190,6 +195,41 @@ async function main() {
     console.error("[check-functional] 未找到 dist/——请先 npm run build");
     process.exitCode = 1;
     return;
+  }
+
+  // ---- 接管复核 H-06（2026-12-05）：人生轨迹联动的对照引擎。与 check-lifecycle 同款——
+  //      esbuild 打包 finance.ts（glue external）与 defaults.ts，注入真实 wasm 二进制。
+  //      期望值 = 同一份引擎吃「表单实读值 + 产品默认值（直接取 defaults.ts，不手抄）」的
+  //      结果：对照的是页面有没有把核心参数接到人生轨迹页；公式本身由 check-lifecycle
+  //      的独立算例承载。临时包落在 src/ 内以保持 glue 的相对导入，finally 删除。 ----
+  const ROOT = fileURLToPath(new URL("../", import.meta.url));
+  const ENGINE_TMP = join(ROOT, "src", "services", ".tmp-check-functional-finance.mjs");
+  const DEFAULTS_TMP = join(ROOT, "src", "data", ".tmp-check-functional-defaults.mjs");
+  let lifeEngine = null;
+  let productDefaults = null;
+  try {
+    for (const [entry, outfile] of [
+      [join(ROOT, "src", "services", "finance.ts"), ENGINE_TMP],
+      [join(ROOT, "src", "data", "defaults.ts"), DEFAULTS_TMP],
+    ]) {
+      await build({
+        entryPoints: [entry],
+        bundle: true,
+        format: "esm",
+        platform: "node",
+        target: "node18",
+        external: ["../wasm/pkg/finance_core.js"],
+        legalComments: "none",
+        logLevel: "silent",
+        outfile,
+      });
+    }
+    const glue = await import(pathToFileURL(join(ROOT, "src", "wasm", "pkg", "finance_core.js")).href);
+    await glue.default({ module_or_path: new Uint8Array(readFileSync(join(ROOT, "src", "wasm", "pkg", "finance_core_bg.wasm"))) });
+    lifeEngine = await import(pathToFileURL(ENGINE_TMP).href);
+    productDefaults = await import(pathToFileURL(DEFAULTS_TMP).href);
+  } catch (e) {
+    console.error(`[check-functional] H-06 对照引擎未就绪：${e instanceof Error ? e.message : String(e)}`);
   }
   const port = await probeFreePort(4210);
   const serve = spawn(process.execPath, [join(DRV_DIR, "serve-dist.mjs"), distDir, String(port)], {
@@ -682,9 +722,206 @@ async function main() {
     }
   }
 
+  // —— 接管复核 H-06（2026-12-05）：人生轨迹页必须跟随核心参数 ——
+  // 修复前该页直接读「打工积累」面板的原始切片，绕过默认锁定的单源同步：在自由刻度改
+  // 月开销 / 回报 / 通胀，它仍按 2990 / 4.5 / 2.0 与旧目标值算，FI 首达年恒为 14。
+  // 对照：页面 FI 首达年 == 对照引擎吃「表单实读值 + 产品默认值」的结果；取两个点
+  // （当前态、月开销再改 5000），两点都必须相等。
+  phase("人生轨迹联动复测（H-06）");
+  await page.setViewportSize({ width: 1536, height: 758 });
+  await page.waitForTimeout(700);
+  {
+    mergeCache(await snap());
+    if (!lifeEngine || !productDefaults) {
+      fail(V1536, "H-06 人生轨迹联动", "对照引擎未就绪，无法判定（见上方「H-06 对照引擎未就绪」）");
+    } else {
+      const D = productDefaults;
+      /** 对照引擎：吃表单实读值（base 七字段 + 积累面板的月开销 / 两均值）与产品默认值；
+       *  目标值 = 自由刻度参考线实时值（目标值锁定时的人生轨迹目标，与页面同口径） */
+      const lifeExpect = async (f) => {
+        const base = {
+          monthlyExpense: f.expense,
+          childCount: f.childCount ?? 0,
+          costPerChild: f.childCost ?? 0,
+          healthReserve: f.health ?? 0,
+          majorInvestment: f.major ?? 0,
+          nominalReturnPct: f.nominal,
+          inflationPct: f.inflation,
+        };
+        const ref = await lifeEngine.calcBaseline(base);
+        const res = await lifeEngine.calcLifecycle({
+          base,
+          accum: {
+            ...D.ACCUMULATION_DEFAULTS,
+            monthlyExpense: f.expense,
+            nominalReturnMeanPct: f.nominal,
+            inflationMeanPct: f.inflation,
+            targetValue: ref.ok ? ref.data.criticalValue : D.ACCUMULATION_DEFAULTS.targetValue,
+          },
+          pension: { ...D.PENSION_DEFAULTS },
+          loan: { ...D.LOAN_DEFAULTS },
+          rental: { ...D.RENTAL_DEFAULTS },
+          lifeEvents: [],
+        });
+        return res.ok ? res.data.summary : null;
+      };
+      const readLifeFi = async () => {
+        await page.locator(".atlas-switch-tab", { hasText: "人生轨迹" }).first().click();
+        await page.waitForTimeout(1800); // 防抖 300ms + calcBaseline + calcLifecycle
+        return page.evaluate(() => {
+          const m = (document.body.innerText || "").replace(/\s+/g, " ").match(/FI 首达年（均值路径）\s*(\S+)/);
+          return m ? m[1] : null;
+        });
+      };
+      const seen = [];
+      const shown = [];
+      for (const expense of [null, 5000]) {
+        if (expense !== null) {
+          await page.locator(".atlas-switch-tab", { hasText: "自由刻度" }).first().click();
+          await page.waitForTimeout(500);
+          if (!(await setField(V1536, "H-06 月开销→5000", FIELD_LABELS.expense, expense))) break;
+          mergeCache(await snap());
+        }
+        const f = {
+          expense: fieldCache.expense,
+          nominal: fieldCache.nominal,
+          inflation: fieldCache.inflation,
+          childCount: fieldCache.childCount,
+          childCost: fieldCache.childCost,
+          health: fieldCache.health,
+          major: fieldCache.major,
+        };
+        const exp = await lifeExpect(f);
+        const got = await readLifeFi();
+        const want = exp ? (exp.fiFirstYear < 0 ? "未达成" : exp.fiFirstYear === 0 ? "期初已达标" : String(exp.fiFirstYear)) : null;
+        seen.push(want ?? "?");
+        shown.push(got ?? "未读到");
+        checks += 1;
+        if (got === null || want === null || got !== want) {
+          fail(V1536, "H-06 人生轨迹联动", `月开销 ${f.expense} / 回报 ${f.nominal} / 通胀 ${f.inflation}：页面 FI 首达年 "${got}"，对照引擎 ${want}（修复前恒为 14）`);
+        }
+      }
+      console.log(`  [H-06] 人生轨迹联动：对照引擎两点 FI 首达年 ${seen.join(" → ")}；页面读到 ${shown.join(" → ")}${seen.join("|") === shown.join("|") ? "（一致）" : "（不一致，已判挂）"}`);
+    }
+  }
+
+  // —— 接管复核 H-06（2026-12-05）：情景对比表——基准列跟随核心参数、已存情景列冻结 ——
+  // 修复前对比列直接读「蒙特卡洛 / 打工积累」面板的原始切片，绕过默认锁定的单源同步：
+  // 在自由刻度改月开销后，基准列「年支出（基期）」仍是 35,880、「月储蓄」仍是 5,010.00。
+  // 对照 = 独立算式（不走页面的 effectiveInputs）：年支出 = 月开销 × 12；月储蓄 =
+  // 打工积累月收入默认值（defaults.ts）− 月开销。流程：月开销 5000 时存一个情景并读表
+  // → 月开销改 3500 再读表。基准列两点都必须跟着变；已存情景列两点都必须不动（存档
+  // 保存的是存下那一刻的输入，冻结是它的本义）。读数窗同 1.5s 轮询语义。
+  phase("情景对比联动复测（H-06）");
+  {
+    const LEAF = ".atlas-risk .wf-risk-leaf:not([hidden])";
+    const openRisk = async () => {
+      await page.locator(".atlas-switch-tab", { hasText: "风险实验室" }).first().click();
+      await page.waitForTimeout(500);
+      return page.evaluate(() => {
+        const norm = (s) => String(s).replace(/\s+/g, "");
+        for (const input of document.querySelectorAll(".atlas-risk .wf-segbar input")) {
+          const label = input.closest("label") || input;
+          if (norm(label.textContent || "") === "多情景对比") {
+            if (!input.checked) input.click();
+            return true;
+          }
+        }
+        return false;
+      });
+    };
+    const readTable = async () =>
+      page.evaluate((sel) => {
+        const table = document.querySelector(`${sel} .wf-scenario-table`);
+        if (!table) return null;
+        const norm = (s) => String(s).replace(/\s+/g, "");
+        const headers = [...table.querySelectorAll("thead th")].map((th) => norm(th.textContent || ""));
+        const rows = {};
+        for (const tr of table.querySelectorAll("tbody tr")) {
+          const cells = [...tr.querySelectorAll("td")].map((td) => norm(td.textContent || ""));
+          if (cells.length >= 2) rows[cells[0]] = cells.slice(1);
+        }
+        return { headers, rows };
+      }, LEAF);
+    /** 行数组不含指标列（表头数组含）——列下标要减 1 */
+    const cell = (tab, rowLabel, colName) => {
+      const idx = tab ? tab.headers.indexOf(colName) : -1;
+      return tab && idx >= 1 && tab.rows[rowLabel] ? tab.rows[rowLabel][idx - 1] : undefined;
+    };
+    const toNum = (text) => {
+      const m = text === undefined ? null : String(text).match(/[-+]?\d[\d,]*(?:\.\d+)?/);
+      return m ? parseFloat(m[0].replace(/,/g, "")) : NaN;
+    };
+    const nearCell = (got, want) => Number.isFinite(got) && Math.abs(got - want) < 0.005;
+    const income = productDefaults ? productDefaults.ACCUMULATION_DEFAULTS.monthlyIncome : NaN;
+    const wantOf = (expense) => ({ spend: expense * 12, saving: income - expense });
+    let frozen = null; // 第 1 点的期望值：已存情景列此后必须冻结在这一组
+    const log = [];
+    for (const [i, expense] of [5000, 3500].entries()) {
+      await page.locator(".atlas-switch-tab", { hasText: "自由刻度" }).first().click();
+      await page.waitForTimeout(400);
+      if (!(await setField(V1536, `H-06 情景 月开销→${expense}`, FIELD_LABELS.expense, expense))) break;
+      mergeCache(await snap());
+      if (!(await openRisk())) {
+        fail(V1536, "H-06 情景对比联动", "风险实验室页未找到「多情景对比」叶切换项");
+        break;
+      }
+      if (i === 0) {
+        const nameInput = page.locator(`${LEAF} input[aria-label="情景名称"]`);
+        try {
+          await nameInput.fill("门禁情景");
+          await nameInput.press("Enter");
+        } catch (e) {
+          fail(V1536, "H-06 情景对比联动", `情景名称输入框不可用：${e instanceof Error ? e.message : String(e)}`);
+          break;
+        }
+      }
+      const want = wantOf(fieldCache.expense);
+      let tab = null;
+      for (let k = 0; k < 10; k += 1) {
+        await page.waitForTimeout(150);
+        tab = await readTable();
+        if (
+          tab &&
+          nearCell(toNum(cell(tab, "年支出（基期）", "当前参数")), want.spend) &&
+          nearCell(toNum(cell(tab, "月储蓄（打工口径）", "当前参数")), want.saving)
+        ) {
+          break;
+        }
+      }
+      const read = {
+        baseSpend: toNum(cell(tab, "年支出（基期）", "当前参数")),
+        baseSaving: toNum(cell(tab, "月储蓄（打工口径）", "当前参数")),
+        savedSpend: toNum(cell(tab, "年支出（基期）", "门禁情景")),
+        savedSaving: toNum(cell(tab, "月储蓄（打工口径）", "门禁情景")),
+      };
+      if (i === 0) frozen = { ...want };
+      const shown = `${read.baseSpend} / ${read.baseSaving.toFixed(2)} ＋ 已存 ${read.savedSpend} / ${read.savedSaving.toFixed(2)}`;
+      log.push(`月开销 ${fieldCache.expense}：${shown}`);
+      checks += 2;
+      if (!(nearCell(read.baseSpend, want.spend) && nearCell(read.baseSaving, want.saving))) {
+        fail(
+          V1536,
+          "H-06 情景对比联动",
+          `月开销 ${fieldCache.expense}：基准列 年支出 / 月储蓄 读到 "${shown}"，对照 ${want.spend} / ${want.saving.toFixed(2)}（修复前恒为 35,880 / 5,010.00）`,
+        );
+      }
+      if (!(nearCell(read.savedSpend, frozen.spend) && nearCell(read.savedSaving, frozen.saving))) {
+        fail(
+          V1536,
+          "H-06 情景对比联动",
+          `月开销 ${fieldCache.expense}：已存情景列应冻结在第 1 点的 ${frozen.spend} / ${frozen.saving.toFixed(2)}，读到 "${shown}"`,
+        );
+      }
+    }
+    console.log(`  [H-06] 情景对比联动：${log.join("；")}（基准列跟随、已存情景列冻结；${failures.some((f) => f.step === "H-06 情景对比联动") ? "不一致，已判挂" : "一致"}）`);
+  }
+
     clearTimeout(watchdog);
   } finally {
     // 退出即关（P16 §6.2 铁律）：异常/看门狗路径同样收口，零残留进程
+    rmSync(ENGINE_TMP, { force: true });
+    rmSync(DEFAULTS_TMP, { force: true });
     try {
       await browser.close();
     } catch {
@@ -696,7 +933,7 @@ async function main() {
     console.error(`[check-functional] 静态服务 stderr：${serveErr.trim().slice(0, 400)}`);
   }
   console.log(
-    `[check-functional] 汇总：断言 ${checks} 项、失败 ${failures.length} 项（视口 1536×758 双栏全轮 + 1093×508 堆叠跨界复测 + 1536 回切 + 320×568 紧凑复测；1.5s 窗语义 = 窗内达到一致即通过，轮询 10×150ms）。`,
+    `[check-functional] 汇总：断言 ${checks} 项、失败 ${failures.length} 项（视口 1536×758 双栏全轮 + 1093×508 堆叠跨界复测 + 1536 回切 + 320×568 紧凑复测 + 人生轨迹联动 H-06 + 情景对比联动 H-06；1.5s 窗语义 = 窗内达到一致即通过，轮询 10×150ms）。`,
   );
   console.log(
     `[check-functional] 摘要 JSON：${JSON.stringify({ checks, failures: failures.length })}`,

@@ -91,9 +91,6 @@ const zhHant = {
     "ruleOrigin": "按默認假設（回報 {{nominal}}、通脹 {{inflation}}），每 480 元本金支撐 1 元月開銷——「480 法則」由此得名。",
     "multiplierExactLabel": "更精確的乘數",
     "criticalExactLabel": "按精確公式的參考線",
-    // P10 §7 新鍵（F7 葉B 步驟條兩步標籤；docs/p10-spec.md §1.1）
-    "stepDesire": "欲望",
-    "stepAssumption": "假設與資產",
     // P16 §5：fisherNote 遷 principles 區（鍵隨遷，淨 0）
     "formulaRow": "公式怎麼算"
   },
@@ -815,7 +812,7 @@ const zhHant = {
     "eventMarkHome": "第 {{year}} 年購房",
     "eventMarkChild": "第 {{year}} 年 · 育兒支出",
     "eventMarkHealth": "第 {{year}} 年 · 醫療支出",
-    "ppMetLabel": "購買力達標率（{{count}} 個支取年）",
+    "ppMetLabel": "購買力達標率（{{count}} 個退休年）",
     "ppGapLabel": "購買力累計缺口（按當前物價）",
     "ppNotMeasured": "未度量",
     "eventsAxisLabel": "人生事件標記"

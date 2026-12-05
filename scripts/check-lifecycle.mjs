@@ -764,6 +764,12 @@ try {
   // C（域空哨兵）：targetRetireAge 75 → workEnd 45 ＞ horizon 40 → 全行 t ≤ workEnd
   //   → 支取域空 → withdrawalYears = 0、metShare = −1、gap = 0。
   // 变体 i = 0：cumInfl ≡ 1、实 = 名、底线退化为名义恒值（合法输入无除零）。
+  // F（耗尽计划，H-05）：统计域 = 整个停工后窗口、比较量 = 实际可负担购买力 realFunded
+  //   （耗尽当行按可动用资金封顶、其后年份只剩养老金）；纯函数闭式锚 + G 真实引擎对照
+  //   「计划从存活改到耗尽，读数必须变差」。修复前读数对任何输入恒为 100%。
+  // H（行不依赖目标值，H-06 残留登记的承重前提）：叠影基准路径的目标值未按同步标志解析，
+  //   之所以无可见差异，全靠时间线行与耗尽年不依赖目标值——纯函数 + 真实引擎各钉一条，
+  //   并以「换目标值 fiFirstYear 必变、达成概率必变」防空测。
   // =========================================================================
   {
     const loan = { principal: 1000000, annualRatePct: 3.9, years: 30, method: "equal_payment" };
@@ -898,7 +904,7 @@ try {
         const realPension = P / f;
         const realWithdrawal = (E * f - P) / f;
         if (realWithdrawal + realPension < E) noiseFlips += 1;
-        rowsE.push({ year: t, closingAssets: 1, realWithdrawal, realPension });
+        rowsE.push({ year: t, closingAssets: 1, realWithdrawal, realPension, realFunded: realWithdrawal + realPension });
       }
       ok(noiseFlips >= 1, `L11-E 构造前提：至少一行存在浮点噪声翻转（实测 ${noiseFlips} 行）`);
       const ppE = derivePurchasingPower(rowsE, E, 0);
@@ -909,7 +915,180 @@ try {
       assert.equal(ppE1k.metShare, 0, "L11-E 真实缺口：底线抬高 1,000 → metShare 应 = 0");
       near(ppE1k.cumulativeGap, 10000, 1e-6, "L11-E 真实缺口：gap = 10 × 1,000");
     }
-    console.log("[check-lifecycle] L11 通过：fi 19 ＋ 行 13 名义错觉反例、R_t 工作段线性、恒值域 metShare 1/0 ＋ gap 164,800、域空哨兵 −1、i=0 实=名、领取段计入养老金 metShare 1 / gap 0（修复前 0% / 175,465.53）＋ 浮点噪声容差");
+    // ---- L11-F 耗尽计划必须读出低于 100%（H-05，纯函数直测；统计域 = 整个停工后窗口）----
+    // 修复前的读数对任何输入都是 100%：未耗尽年的支取按定义 = 生活费（恒达标）、耗尽当行
+    // 按公式全额记支取（也恒达标）、耗尽后的年份又不在统计域。独立推导（r = i = 2% →
+    // 实口径线性；年支出 E = 35,880、资产 10 万、已停工）：
+    //   无养老金：R_t = 100,000 − 35,880t → R₁ = 64,120、R₂ = 28,240；第 3 年可动用
+    //   28,240 ＜ 35,880 → 缺口 7,640；其后 37 年各缺 35,880（= 1,327,560）。
+    //   年养老金 20,000（第 1 年起领）：w_t = 35,880 − 20,000/1.02^t → 第 5 年末 14,869.19，
+    //   第 6 年 w = 18,120.57 ＞ 14,869.19 → 耗尽；可负担 = 14,869.19 ＋ 17,759.43 = 32,628.62
+    //   （缺口 3,251.38）；其后 34 年各缺 35,880 − 20,000/1.02^t。
+    // 期望（闭式值，另行用 node 闭式脚本复核后写定）：无养老金 2/40 = 5%、缺口 1,335,200；
+    // 带养老金 5/40 = 12.5%、缺口 788,090.42。耗尽行 withdrawal 仍按公式记值（与 Rust
+    // 对齐的契约不动），封顶只发生在 realFunded。
+    {
+      const E = 35880;
+      const mkF = (pensionAnnual) => ({
+        currentAge: 30,
+        horizon: 40,
+        targetValue: 0,
+        currentAssets: 100000,
+        monthlyIncome: 0,
+        monthlyExpense: 2990,
+        rMeanPct: 2,
+        iMeanPct: 2,
+        workEnd: 0,
+        yearsToRetire: 0,
+        pensionAnnual,
+      });
+      const rowsF = assembleTimeline(mkF(0));
+      assert.equal(rowsF.length, 40, "L11-F 前置：40 行在位");
+      assert.equal(rowsF.findIndex((r) => r.closingAssets <= 0), 2, "L11-F 耗尽落在第 3 行（R₂ = 28,240 ＜ 35,880）");
+      near(rowsF[1].closingAssets / Math.pow(1.02, 2), 28240, 0.01, "L11-F 第 2 年末实口径 28,240");
+      near(rowsF[2].withdrawal, E * Math.pow(1.02, 3), 0.01, "L11-F 耗尽行 withdrawal 仍按公式记值（Rust 对齐契约不动）");
+      near(rowsF[2].realFunded, 28240, 0.01, "L11-F 耗尽行 realFunded = 可动用 28,240（按付得起的封顶）");
+      ok(
+        rowsF.slice(3).every((r) => r.realFunded === 0 && r.realPension === 0 && r.withdrawal === 0 && r.closingAssets === 0),
+        "L11-F 其后 37 行名义字段恒 0、无养老金则 realFunded 恒 0",
+      );
+      const ppF = derivePurchasingPower(rowsF, E, 0);
+      assert.equal(ppF.withdrawalYears, 40, "L11-F withdrawalYears 应 = 40（整个停工后窗口，不再截到耗尽前）");
+      assert.equal(ppF.metShare, 0.05, "L11-F metShare 应 = 2/40 = 5%（修复前 100%）");
+      near(ppF.cumulativeGap, 7640 + 37 * E, 0.01, "L11-F gap 应 = 7,640 ＋ 37 × 35,880 = 1,335,200（修复前 0）");
+      // 闭式（实口径线性递推，pow 直算——与引擎的名义域连乘是两条独立算路）
+      const closedForm = (A0, g, P, t0, t1) => {
+        let R = A0;
+        let gap = 0;
+        let met = 0;
+        let dep = 0;
+        for (let t = t0; t <= t1; t += 1) {
+          const pensionReal = P / Math.pow(1.02, t);
+          const w = E - pensionReal;
+          if (dep === 0) {
+            const avail = R * g;
+            if (avail >= w) {
+              met += 1;
+              R = avail - w;
+            } else {
+              dep = t;
+              gap += E - (avail + pensionReal);
+              R = 0;
+            }
+          } else gap += E - pensionReal;
+        }
+        return { dep, met, gap };
+      };
+      near(closedForm(100000, 1, 0, 1, 40).gap, 1335200, 1e-6, "L11-F 闭式 gap = 1,335,200");
+      const rowsP = assembleTimeline(mkF(20000));
+      assert.equal(rowsP.findIndex((r) => r.closingAssets <= 0), 5, "L11-F 变体：耗尽落在第 6 行");
+      near(rowsP[5].realFunded, 32628.62, 0.01, "L11-F 变体：耗尽行 realFunded = 14,869.19 ＋ 17,759.43 = 32,628.62");
+      near(rowsP[6].realPension, 20000 / Math.pow(1.02, 7), 0.01, "L11-F 变体：尾行 realPension = 20,000 ÷ 1.02^7（资产已尽、养老金照领）");
+      assert.equal(rowsP[6].realFunded, rowsP[6].realPension, "L11-F 变体：尾行 realFunded = realPension");
+      near(rowsP[39].realPension, 20000 / Math.pow(1.02, 40), 0.01, "L11-F 变体：尾行通胀链累积到第 40 年");
+      ok(rowsP.slice(6).every((r) => r.withdrawal === 0 && r.closingAssets === 0), "L11-F 变体：尾行名义字段仍恒 0");
+      const cfP = closedForm(100000, 1, 20000, 1, 40);
+      assert.equal(cfP.dep, 6, "L11-F 变体：闭式耗尽年 = 6");
+      assert.equal(cfP.met, 5, "L11-F 变体：闭式达标年数 = 5");
+      near(cfP.gap, 788090.42, 0.005, "L11-F 变体：闭式缺口与锚 788,090.42 一致");
+      const ppP = derivePurchasingPower(rowsP, E, 0);
+      assert.equal(ppP.withdrawalYears, 40, "L11-F 变体：withdrawalYears 应 = 40");
+      assert.equal(ppP.metShare, 0.125, "L11-F 变体：metShare 应 = 5/40 = 12.5%");
+      near(ppP.cumulativeGap, cfP.gap, 0.01, "L11-F 变体：gap = 闭式值（耗尽当年按可动用封顶 ＋ 其后只剩养老金）");
+    }
+    // ---- L11-G 真实引擎对照「输入恶化 → 读数变差」（H-05；wasm 真二进制）----
+    // 默认输入读 100% / 0（L11-D）；把计划改到会耗尽：资产 5 万、月收入 = 月开销（30 年零
+    // 储蓄，资产只按 1.045/1.02 的实口径增长）。独立推导（实口径）：R₃₀ = 50,000 ×
+    // (1.045/1.02)^30 = 103,384.06；领取段 w_t = 35,880 − 35,383.08/1.02^t → 第 31–36 年
+    // 付得起，第 37 年可动用 7,323.69 ＋ 养老金实际值 17,005.50 = 24,329.18 ＜ 35,880 →
+    // 耗尽于第 37 年；其后 3 年只剩养老金。闭式锚：达标 6/10 = 60%、缺口 70,148.96。
+    {
+      const resG = await calcLifecycle(
+        mkInput({ accum: { ...productDefaults.ACCUMULATION_DEFAULTS, currentAssets: 50000, monthlyIncome: 2990 }, pension: productDefaults.PENSION_DEFAULTS }),
+      );
+      assert.equal(resG.ok, true, "L11-G 前置：耗尽计划应成功");
+      const PG = resG.data.summary.pensionMonthly * 12;
+      assert.equal(resG.data.summary.depletedYear, 37, "L11-G 耗尽年应 = 37");
+      const g = 1.045 / 1.02;
+      let R = 50000 * Math.pow(g, 30);
+      let gapExp = 0;
+      let metExp = 0;
+      let depExp = 0;
+      for (let t = 31; t <= 40; t += 1) {
+        const pensionReal = PG / Math.pow(1.02, t);
+        const w = 35880 - pensionReal;
+        if (depExp === 0) {
+          const avail = R * g;
+          if (avail >= w) {
+            metExp += 1;
+            R = avail - w;
+          } else {
+            depExp = t;
+            gapExp += 35880 - (avail + pensionReal);
+          }
+        } else gapExp += 35880 - pensionReal;
+      }
+      assert.equal(depExp, 37, "L11-G 闭式耗尽年 = 37");
+      assert.equal(metExp, 6, "L11-G 闭式达标年数 = 6");
+      near(gapExp, 70148.96, 0.005, "L11-G 闭式缺口与锚 70,148.96 一致");
+      const rowsG = resG.data.timeline;
+      near(rowsG[36].realFunded, 24329.18, 0.01, "L11-G 耗尽行 realFunded = 7,323.69 ＋ 17,005.50");
+      ok(rowsG.slice(37).every((r, k) => Math.abs(r.realFunded - PG / Math.pow(1.02, 38 + k)) < 0.01), "L11-G 其后 3 行 realFunded = 养老金实际值");
+      const ppG = resG.data.summary.purchasingPower;
+      assert.equal(ppG.withdrawalYears, 10, "L11-G withdrawalYears 应 = 10（第 31–40 行）");
+      assert.equal(ppG.metShare, 0.6, "L11-G metShare 应 = 6/10 = 60%（修复前 100%）");
+      near(ppG.cumulativeGap, gapExp, 0.01, "L11-G gap = 闭式值（修复前 0）");
+      const resG0 = await calcLifecycle(mkInput({ pension: productDefaults.PENSION_DEFAULTS, accum: productDefaults.ACCUMULATION_DEFAULTS }));
+      const ppG0 = resG0.data.summary.purchasingPower;
+      ok(
+        ppG.metShare < ppG0.metShare && ppG.cumulativeGap > ppG0.cumulativeGap,
+        `L11-G 对照：计划从存活改到耗尽，读数必须变差（${(ppG0.metShare * 100).toFixed(0)}% / ${ppG0.cumulativeGap.toFixed(2)} → ${(ppG.metShare * 100).toFixed(0)}% / ${ppG.cumulativeGap.toFixed(2)}）`,
+      );
+    }
+    // ---- L11-H 时间线行与耗尽年不依赖目标值（H-06 残留登记的承重前提；纯函数 + 真实引擎）----
+    // 情景叠影基准路径的积累入参只解析了月开销 / 两均值（accOf），目标值仍是切片原值、
+    // 未按 accumulationTargetSynced 取参考线实时值（人生轨迹页解析了——两处差这一项）。
+    // 之所以没有可见差异：叠影只消费时间线行与耗尽年，而目标值只进 FI 首达年
+    // （deriveTimelineSummary）与达成概率（calcAccumulation）。本条把「行不依赖目标值」
+    // 钉成断言——引擎若改到目标值影响资产行（如达标即停储），叠影基准路径会悄悄偏离
+    // 人生轨迹页，这条先挂。反向对照（防前半是空测）：同一组行换目标值，fiFirstYear
+    // 必须变；引擎换目标值，达成概率必须变。
+    // 独立推导（r = i = 2% → 实口径线性，与 L11① 同组）：实口径 R_t ÷ f_t = 500,000 ＋
+    //   60,120t → 目标 1,000,000 在 t = 9 首达（980,960 ＜ 1,000,000 ≤ 1,041,080）；
+    //   目标 1,635,200 在 t = 19 首达（1,582,160 ＜ 1,635,200 ≤ 1,642,280）。
+    {
+      const mkH = (targetValue) => ({
+        currentAge: 30,
+        horizon: 40,
+        targetValue,
+        currentAssets: 500000,
+        monthlyIncome: 8000,
+        monthlyExpense: 2990,
+        rMeanPct: 2,
+        iMeanPct: 2,
+        workEnd: 30,
+        yearsToRetire: 30,
+        pensionAnnual: 35383.08,
+      });
+      const rowsH1 = assembleTimeline(mkH(1000000));
+      const rowsH2 = assembleTimeline(mkH(1635200));
+      assert.deepEqual(rowsH2, rowsH1, "L11-H 纯函数：目标值 1,000,000 ↔ 1,635,200，时间线行逐字段相同");
+      assert.equal(deriveTimelineSummary(rowsH2, mkH(1635200)).depletedYear, deriveTimelineSummary(rowsH1, mkH(1000000)).depletedYear, "L11-H 纯函数：耗尽年与目标值无关");
+      assert.equal(deriveTimelineSummary(rowsH1, mkH(1000000)).fiFirstYear, 9, "L11-H 反向对照：目标值 1,000,000 → fiFirstYear = 9");
+      assert.equal(deriveTimelineSummary(rowsH2, mkH(1635200)).fiFirstYear, 19, "L11-H 反向对照：目标值 1,635,200 → fiFirstYear = 19（与 L11① 同锚）");
+      const runH = async (targetValue) => calcLifecycle(mkInput({ accum: { ...ACCUMULATION_DEFAULTS, nominalReturnMeanPct: 2, targetValue } }));
+      const resH1 = await runH(1000000);
+      const resH2 = await runH(1635200);
+      assert.equal(resH1.ok && resH2.ok, true, "L11-H 前置：两次 calcLifecycle 应成功");
+      assert.deepEqual(resH2.data.timeline, resH1.data.timeline, "L11-H 真实引擎：仅目标值不同，时间线行逐字段相同");
+      assert.equal(resH2.data.summary.depletedYear, resH1.data.summary.depletedYear, "L11-H 真实引擎：耗尽年与目标值无关");
+      ok(resH2.data.summary.fiFirstYear > resH1.data.summary.fiFirstYear, `L11-H 反向对照：引擎 FI 首达年随目标值抬高而后移（${resH1.data.summary.fiFirstYear} → ${resH2.data.summary.fiFirstYear}）`);
+      ok(
+        resH2.data.summary.survival.fiProbability < resH1.data.summary.survival.fiProbability,
+        `L11-H 反向对照：目标值抬高 → 达成概率下降（${resH1.data.summary.survival.fiProbability.toFixed(4)} → ${resH2.data.summary.survival.fiProbability.toFixed(4)}）`,
+      );
+    }
+    console.log("[check-lifecycle] L11 通过：fi 19 ＋ 行 13 名义错觉反例、R_t 工作段线性、恒值域 metShare 1/0 ＋ gap 164,800、域空哨兵 −1、i=0 实=名、领取段计入养老金 metShare 1 / gap 0（修复前 0% / 175,465.53）＋ 浮点噪声容差 ＋ 耗尽计划 5% / 12.5% / 60%（修复前恒 100%）＋ 时间线行 / 耗尽年不依赖目标值");
   }
 
   // =========================================================================

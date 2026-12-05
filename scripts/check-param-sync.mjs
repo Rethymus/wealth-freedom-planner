@@ -24,6 +24,8 @@
  *    calcReverse(effectiveReverse(  两调用点、calcMonteCarlo(effectiveInputs) 提交帧、
  *    value={reverseSynced ? / value={mcMeansSynced ? / value={mcSpendSynced ? /
  *    value={accExpenseSynced ? / value={accMeansSynced ? 锁态派生直显在位。
+ *    扩展（接管复核 H-06，2026-12-05）：跨面板消费方（人生轨迹页、情景对比 / 叠影）同样
+ *    经 effectiveInputs 派生，旧的「切片原值直传 calc*」写法不得回潮。
  *  机制 C（E5 回归）——读 global.css 文本：margin-left: 0 !important 规则在
  *    .wf-adv-tabs .arco-tabs-content-inner 选择器块内、全文零 .arco-tabs-tabpane 残留。
  *
@@ -294,6 +296,41 @@ try {
       reversePanelSrc.includes("setInputs(reverseUnlockPatch(baseline))"),
     "B 失败：五处解锁快照（当刻核心值落切片）应在位（消除解锁即见旧值错位）",
   );
+  // 机制 B 扩展（接管复核 H-06，2026-12-05）：跨面板消费方的接线。P10fix 的接线存在性只覆盖
+  // 了三个面板；人生轨迹页与情景对比（基准列 / 已存情景列 / 叠影两路）直接读切片原值，绕过
+  // 了默认锁定的单源同步——在自由刻度改月开销，人生轨迹页仍按旧值算（FI 首达年恒为 14）。
+  // 存在性：两处消费方都经 effectiveInputs 派生；缺席性：旧的「原值直传」写法不得回潮。
+  // （页面级行为由 check-functional 的「人生轨迹联动复测（H-06）」承载；本处是源码接线锚。）
+  const lifeCardSrc = readSrc("../src/components/LifeTrajectoryCard.tsx");
+  const scenarioSrc = readSrc("../src/components/advanced/ScenarioPanel.tsx");
+  assert.ok(
+    /effectiveAccumulationSim\(accSlice, baseline, \{ expense: accExpenseSynced, means: accMeansSynced \}\)/.test(lifeCardSrc) &&
+      lifeCardSrc.includes("accum: { ...accumulation, targetValue }") &&
+      lifeCardSrc.includes("await calcBaseline(baseline)"),
+    "B 失败：人生轨迹页应经 effectiveAccumulationSim 取有效积累输入，且目标值锁定时取自由刻度参考线（LifeTrajectoryCard.tsx，H-06）",
+  );
+  assert.ok(
+    !/accum: accumulation,/.test(lifeCardSrc),
+    "B 失败：人生轨迹页不得把积累切片原值直接传给 calcLifecycle（H-06 旧接线）",
+  );
+  assert.ok(
+    scenarioSrc.includes("const acc = accOf(shared);") &&
+      scenarioSrc.includes("calcReverse(effectiveReverse(shared.reverse, shared.baseline, shared.reverseSynced))") &&
+      scenarioSrc.includes("effectiveMonteCarlo(shared.monteCarlo, shared.baseline, {") &&
+      scenarioSrc.includes("accum: accOf(s.buildShareState()),") &&
+      scenarioSrc.includes("accum: accOf(shared),") &&
+      (scenarioSrc.match(/syncSig\]/g) ?? []).length >= 2,
+    "B 失败：情景对比 / 叠影应取有效输入（基准列、已存情景列、叠影两路），并把同步标志纳入两处重算依赖（ScenarioPanel.tsx，H-06）",
+  );
+  assert.ok(
+    !/calcReverse\(shared\.reverse\)/.test(scenarioSrc) &&
+      !/accum: s\.accumulationInputs,/.test(scenarioSrc) &&
+      !/accum: shared\.accumulation,/.test(scenarioSrc) &&
+      !/shared\.monteCarlo\.annualSpend/.test(scenarioSrc) &&
+      !/shared\.accumulation\.monthly/.test(scenarioSrc),
+    "B 失败：情景对比不得把切片原值直接传给 calc*（H-06 旧接线）",
+  );
+
   // 机制 A ⑥ 补充：reverseUnlockPatch 快照函数返回当刻核心值（unlockMeans 语义同构；
   // MC/Acc 快照内联于面板 handler，由上方机制 B 断言承载）
   {
@@ -334,7 +371,7 @@ try {
   cleanup();
   passRows.sort((a, b) => a[0] - b[0]);
   assert.equal(passRows.length, 14, "对账失败：PASS 表应为 14 行（§3.1 普查 #1–#14 逐行）");
-  console.log("[check-param-sync] 机制 A 行为断言六组 + 机制 B 接线存在性 + 机制 C E5 回归全部通过；");
+  console.log("[check-param-sync] 机制 A 行为断言六组 + 机制 B 接线存在性（含跨面板消费方扩展，H-06）+ 机制 C E5 回归全部通过；");
   console.log("[check-param-sync] 14 行普查对账表（p10fix-spec §3.1 逐行）：");
   for (const row of passRows) console.log(row[1]);
 } catch (e) {

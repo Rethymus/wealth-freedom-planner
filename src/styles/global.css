@@ -2247,13 +2247,9 @@ body {
 }
 
 /* 主会话裁决 2026-12-03 #6 字段盒验收口径：单位紧随数值、锁标贴字段盒右缘（≤8px）——
-   后缀容器 inline-flex（单位 ⇄ 锁标 间距 4px）；桌面档 wrapper 右内距 12→6，锁标右缘
-   距盒外缘 7px（盒边框 1px + 内距 6px）。窄档维持组件库内距（触控 44 命中不动）。 */
-.wf-suffix-lock {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
+   桌面档 wrapper 右内距 12→6，锁标右缘距盒外缘 7px（盒边框 1px + 内距 6px）。窄档维持
+   组件库内距（触控 44 命中不动）。（接管复核 2026-12-05：此处曾有 .wf-suffix-lock
+   规则，源码零引用，已删。） */
 
 @media (min-width: 768px) {
   .wf-adv-tabs .wf-field .arco-input-inner-wrapper {
@@ -3145,11 +3141,6 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
   gap: var(--wf-space-2);
   flex-wrap: wrap;
 }
-.wf-lens-age {
-  font-size: var(--wf-text-title);
-  font-weight: bold;
-  font-variant-numeric: tabular-nums;
-}
 .wf-lens-fields {
   display: grid;
   /* 骨架修复轮：2 列全档（原 <768 单列在 320 档使透镜页 287>266——两列后透镜面板
@@ -3431,10 +3422,6 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
 
   .wf-slot-pager {
     padding-top: 0;
-  }
-
-  .wf-lens-age {
-    font-size: var(--wf-text-body);
   }
 
   .wf-lens-fields {

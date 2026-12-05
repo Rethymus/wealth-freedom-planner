@@ -12,11 +12,12 @@
  * 时间透镜（WF-04 T1）经同一 timeline 数组引用嵌入——零新增调用点。
  */
 import { Alert, Descriptions, Spin, Tag, Tooltip, Typography } from "@arco-design/web-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { calcLifecycle } from "../services/finance";
+import { calcBaseline, calcLifecycle } from "../services/finance";
 import { formatNumber } from "../services/format";
 import { effectiveMonthsDivisor } from "../data/pensionParams";
+import { effectiveAccumulationSim } from "../store/effectiveInputs";
 import { useCalculatorStore } from "../store/useCalculatorStore";
 import LifeLensTrack from "./lens/LifeLensTrack";
 import { SlotBox, SlotPages, SlotPager } from "./slots";
@@ -27,7 +28,18 @@ const { Text } = Typography;
 export default function LifeTrajectoryCard() {
   const { t, i18n } = useTranslation();
   const baseline = useCalculatorStore((s) => s.baselineInputs);
-  const accumulation = useCalculatorStore((s) => s.accumulationInputs);
+  const accSlice = useCalculatorStore((s) => s.accumulationInputs);
+  const accExpenseSynced = useCalculatorStore((s) => s.accExpenseSynced);
+  const accMeansSynced = useCalculatorStore((s) => s.accMeansSynced);
+  const accTargetSynced = useCalculatorStore((s) => s.accumulationTargetSynced);
+  /** 接管复核 H-06（2026-12-05）：此前本页直接读 accumulationInputs 原始切片，绕过了默认
+   *  锁定的单源同步——在自由刻度改每月开销 / 回报 / 通胀，本页仍按面板旧值算（默认态
+   *  两边数值恰好相等，所以一直没暴露）。现与打工积累面板「显示 / 运行同源」：锁定键取
+   *  核心参数，解锁后取面板值。useMemo 保持引用稳定——useFinanceCall 的 deps 按引用比较。 */
+  const accumulation = useMemo(
+    () => effectiveAccumulationSim(accSlice, baseline, { expense: accExpenseSynced, means: accMeansSynced }),
+    [accSlice, baseline, accExpenseSynced, accMeansSynced],
+  );
   const pension = useCalculatorStore((s) => s.pensionInputs);
   const monthsSynced = useCalculatorStore((s) => s.pensionMonthsSynced);
   const loan = useCalculatorStore((s) => s.loanInputs);
@@ -44,18 +56,23 @@ export default function LifeTrajectoryCard() {
 
   /** P8 唯一新增调用点（§4.4：hook 调用 8 → 9 处；防抖口径与既有面板一致 300 ms；
    *  P9：deps 六 → 七项 + lifeEvents，calcLifecycle 入参携事件切片——opts 不传（缺省
-   *  = 现状口径逐位一致，p9-spec §2.2-1） */
+   *  = 现状口径逐位一致，p9-spec §2.2-1）。
+   *  H-06：目标值联动——accumulationTargetSynced（默认锁定）时取自由刻度参考线的实时值，
+   *  与 AccumulationPanel 的 effectiveTarget 同口径；此前 FI 首达年按面板旧目标值判定。 */
   const { loading, result } = useFinanceCall(
-    () =>
-      calcLifecycle({
+    async () => {
+      const ref = accTargetSynced ? await calcBaseline(baseline) : null;
+      const targetValue = ref?.ok ? ref.data.criticalValue : accumulation.targetValue;
+      return calcLifecycle({
         base: baseline,
-        accum: accumulation,
+        accum: { ...accumulation, targetValue },
         pension: { ...pension, monthsDivisor: effectiveMonths },
         loan,
         rental,
         lifeEvents,
-      }),
-    [baseline, accumulation, pension, monthsSynced, loan, rental, lifeEvents],
+      });
+    },
+    [baseline, accumulation, accTargetSynced, pension, monthsSynced, loan, rental, lifeEvents],
     { debounceMs: 300 },
   );
 

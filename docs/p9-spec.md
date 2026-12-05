@@ -172,6 +172,16 @@ purchasingPower: {
 
 5. **派生落点**：新纯函数 `derivePurchasingPower(rows, minLivingAnnual, workEnd)`（零 wasm 依赖、与 `deriveTimelineSummary` 同层测试缝，finance.ts:785-798 先例）；展示层金额经 money() 币种换算（LifeTrajectoryCard.tsx:35 既有绑定）。
 
+> **勘误（接管复核，2026-12-04 / 2026-12-05；以本段为准，上文第 2–4 条保留原文）**
+>
+> 1. **H-01（2026-12-04）**：达标判定必须计入养老金——领取段的 `withdrawal` 是「生活费 − 养老金」的净额，只比 `realWithdrawal_t` 会把养老金整体计为缺口（默认输入读「达标率 0%、缺口 ¥175,465.53」，恰等于养老金实际值）。更正：达标行 ⇔ `realWithdrawal_t + realPension_t ≥ minLivingAnnual`，并加浮点容差 `max(1e-6 元, 底线 × 1e-9)`。
+> 2. **H-05（2026-12-05）**：上条修完之后，读数对任何输入都是 100%——① 未耗尽年的支取按定义就是生活费，缺省底线按定义也是同一个生活费，逐年恒达标；② 耗尽当行按公式全额记支取，也恒达标；③ 耗尽后的年份被第 3 条排除在统计域外。实测：恶化输入第 34 年耗尽，仍读「达标率 100%、缺口 ¥0」。更正：
+>    - 统计域 = 停工后全部行（`t > workEnd`，含耗尽当行与其后年份）；重叠年份不计（E9）与域空哨兵 −1 不变；
+>    - 比较量 = 行级新字段 **`realFunded`**（当年实际可负担的基期购买力）：未耗尽行 = `realWithdrawal + realPension`；耗尽当行 = `max(0, opening × (1+r) + contribution) ÷ cumInfl + realPension`；其后各行 = 养老金实际值（通胀链在尾部继续累积，`realPension` 在尾行不再恒 0）；
+>    - `withdrawal` / `closingAssets` 等名义字段的耗尽行语义不变（与 `sequence.rs` 对齐）；YearRow 9 → 11 字段（`realPension`、`realFunded`）；
+>    - 展示标签「{{count}} 个支取年」改「{{count}} 个退休年」（三语）；
+>    - 断言：`check-lifecycle` L11-D / L11-E / L11-F / L11-G——耗尽计划读 5% / 12.5% / 60%，存活计划不变 100%。
+
 ### 3.3 FI 判定的实口径确认（零改动、硬断言锁定）
 
 现有 FI 判定 `closing_t ≥ targetValue × cumInfl_t`（finance.ts:794）**已是实口径底线**：`closing_t ≥ targetValue×cumInfl_t ⟺ closing_t ÷ cumInfl_t ≥ targetValue`。cumInfl_t ≥ 0.99^t ＞ 0（LIFECYCLE_SAMPLE_FLOOR = −0.99 防御，finance.ts:543/:747-748 同源）——实口径换算**无除零路径**；i = 0 ⇒ cumInfl ≡ 1、实 = 名。**禁用「名义资产 ≥ 基期名义目标」错觉判定**（算例⑤ 行 13 反例硬断言：A₁₃ = 1,657,834.51 ≥ 1,635,200 但判定必须未达标——实际购买力 1,281,560 仅达底线 78.4%，误用将提前 6 行误报）。本节零代码改动，以 L11 断言组锁定。
