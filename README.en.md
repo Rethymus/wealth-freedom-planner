@@ -344,7 +344,7 @@ What this project **cannot do today, or simplifies on purpose** — please read 
 - [ ] More tax jurisdictions and city parameters, with an annual review mechanism — tax tables now cover 8 jurisdictions and city parameters are grouped by tier; the **annual review mechanism is still pending** (roadmap P23)
 - [x] Result export (the scenario comparison table exports to PNG) — done
 - [x] Optional historical-series calibration (a complementary view beyond the pure normal assumption) — done (historical bootstrap + sequence-risk comparison)
-- [ ] **Known defect**: once a scenario has been saved, the scenario comparison table silently clips its last rows on short viewports (roughly under 760px high, including 1366×635 laptops) with no way to reach them, and its English metric labels break mid-word — registered (H-07 / M-17), first item of the next phase
+- [x] **Scenario table short-viewport clipping & English word-break fix (H-07 / M-16 / M-17 / L-16)**: shipped in P19 ⓪ — height-measured pagination, full narrow/mid/ultra-short/desktop-short lower-bound layout tuning, proper English word wrapping with single-line headers, DOM-attribute overflow sentinel, and 9-state automated regression gate (see [handover doc](docs/handover.md) §6.4)
 - Next directions P18–P24 (correct & connect → free up size headroom → trust & portability → real-user validation → China retirement actuarial → deeper, explained models → verifiable trust), plus 10 decisions awaiting the owner, are in the [handover document](docs/handover.md) §9 (Chinese)
 
 ## 🧱 Project Structure
