@@ -226,9 +226,17 @@ export default function ScenarioPanel() {
     const rows = table?.tBodies[0]?.rows;
     if (!table || !head || !rows || rows.length === 0) return;
     const box = table.getBoundingClientRect().height;
-    let cap =
-      body.clientHeight - (parseFloat(getComputedStyle(body).rowGap) || 0) * (body.children.length - 1) - head.getBoundingClientRect().height;
-    for (const el of Array.from(body.children)) cap -= el.getBoundingClientRect().height - (el.contains(table) ? box : 0);
+    const bodyGap = parseFloat(getComputedStyle(body).rowGap) || 0;
+    let cap = body.clientHeight - bodyGap * (body.children.length - 1) - head.getBoundingClientRect().height;
+    // 子块的外边距不占 getBoundingClientRect().height（表格上方 8、滑动提示上下各 4）：按实际排布位置补上。
+    // 不补的话量测比真实可用多出这些像素，页尾那一行正好差几像素时整页溢出（480×759 中文实测溢 3）
+    let prevBottom = body.getBoundingClientRect().top + body.clientTop;
+    for (const el of Array.from(body.children)) {
+      const rect = el.getBoundingClientRect();
+      if (!el.getClientRects().length) continue;
+      cap -= rect.height - (el.contains(table) ? box : 0) + Math.max(0, rect.top - prevBottom - bodyGap);
+      prevBottom = rect.bottom;
+    }
     const heights = Array.from(rows, (r) => r.getBoundingClientRect().height).sort((a, b) => b - a);
     let k = 0;
     for (const h of heights) {
@@ -463,8 +471,8 @@ export default function ScenarioPanel() {
 
   return (
     <div>
-      {/* 保存当前参数：复用分享编码（store.buildShareState → encodeShareState） */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      {/* 保存当前参数：复用分享编码（store.buildShareState → encodeShareState）；样式迁类 .wf-scenario-save（global.css），窄档规则按档覆盖 */}
+      <div className="wf-scenario-save">
         <Input
           allowClear
           value={name}
@@ -482,8 +490,8 @@ export default function ScenarioPanel() {
         </Button>
       </div>
 
-      {/* 场景库列表：名称 + 保存序号；版本不符条目标记 scenario.versionMismatch 并禁用载入 */}
-      <div style={{ marginTop: 6 }}>
+      {/* 场景库列表：名称 + 保存序号；版本不符条目标记 scenario.versionMismatch 并禁用载入；容器样式迁类 .wf-scenario-lib */}
+      <div className="wf-scenario-lib">
         <Text type="secondary">{t("scenario.listTitle", { count: entries.length })}</Text>
         {entries.length > 0 ? (
           <div className="wf-scenario-list">
