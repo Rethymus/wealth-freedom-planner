@@ -12,17 +12,7 @@
 import {Alert, Button, Descriptions, Empty, Grid, Progress, Radio, Select, Spin, Switch, Typography} from "@arco-design/web-react";
 import { IconLock } from "@arco-design/web-react/icon";
 import { useMemo, useRef, useState } from "react";
-import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   calcMonteCarlo,
   calcMonteCarloBootstrap,
@@ -35,18 +25,19 @@ import type { FateWindow } from "../../services/finance";
 import type { FinanceResult } from "../../services/finance";
 import { formatNumber, formatCompactAxis, formatMoney } from "../../services/format";
 import { cnyToDisplay } from "../../services/currency";
-import { LIMITS, MONTE_CARLO_STRATEGY_DEFAULTS, MOTION_DURATIONS, resolveThemeTokens } from "../../data/defaults";
+import { LIMITS, MONTE_CARLO_STRATEGY_DEFAULTS, resolveThemeTokens } from "../../data/defaults";
 import { INDEX_ORDER, INDEX_SERIES, seriesRange } from "../../data/indexSeries";
 import type { IndexId, MonteCarloReturnMode } from "../../data/indexSeries";
 import { seriesFreshnessHint } from "../../data/freshness";
 import type { MonteCarloOutput, SequenceDirection, SequenceSimOutput, WithdrawalStrategy } from "../../wasm/bridge";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { effectiveMonteCarlo } from "../../store/effectiveInputs";
+import { SvgLineChart } from "../charts/SvgCharts";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField, PathsField, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
 import { EmptyRulerArt } from "../EmptyRuler";
 import EmptyCompanion from "../EmptyCompanion";
-import { compactXInterval, useAnimatedNumber, useChartMetrics, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "../hooks";
+import { useAnimatedNumber, useChartMetrics, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "../hooks";
 
 const { Text } = Typography;
 const { Col } = Grid;
@@ -241,12 +232,6 @@ export default function MonteCarloPanel() {
 
   /** 系统「减弱动态效果」偏好：命中时图表入场动画停用（与历史关闭行为等价） */
   const reducedMotion = usePrefersReducedMotion();
-  /** 折线入场动画（规范第 8 节）：慢档时长令牌数值 + 渐近族最近预设 easing */
-  const lineAnimationProps = {
-    isAnimationActive: !reducedMotion,
-    animationDuration: MOTION_DURATIONS.slow,
-    animationEasing: "ease-out",
-  } as const;
 
   // ---------------------------------------------------------------------------
   // P2-F1 支取策略（docs/p2-spec.md §2.4 ①）：切换即按需物化嵌套参数对象，
@@ -470,49 +455,7 @@ export default function MonteCarloPanel() {
     const window = seqState.windows[index];
     return window ? `${window.startYear}` : "—";
   };
-  const renderFateTip = (): ReactElement => (
-    <Tooltip
-      cursor={{ stroke: themeTokens.textTertiary, strokeDasharray: "3 3" }}
-      content={({ active, payload, label }) => {
-        if (!active || !payload?.length) return null;
-        const names: Record<string, string> = {
-          best: t("seq.fateBest", { year: fateYearOf("best") }),
-          median: t("seq.fateMedian"),
-          worst: t("seq.fateWorst", { year: fateYearOf("worst") }),
-        };
-        return (
-          <div className="wf-chart-tip">
-            <div className="wf-chart-tip-label">{label}</div>
-            {payload.map((p) => (
-              <div key={String(p.dataKey)} className="wf-chart-tip-row">
-                <span>{names[String(p.dataKey)] ?? String(p.dataKey)}</span>
-                <span className="wf-chart-tip-value">{formatMoney(Number(p.value), symbol)}</span>
-              </div>
-            ))}
-          </div>
-        );
-      }}
-    />
-  );
-  const renderMainTip = (): ReactElement => (
-    <Tooltip
-      cursor={{ stroke: themeTokens.textTertiary, strokeDasharray: "3 3" }}
-      content={({ active, payload, label }) => {
-        if (!active || !payload?.length) return null;
-        const median = payload.find((p) => p.dataKey === "median");
-        if (!median) return null;
-        return (
-          <div className="wf-chart-tip">
-            <div className="wf-chart-tip-label">{label}</div>
-            <div className="wf-chart-tip-row">
-              <span>{t("seq.fateMedian")}</span>
-              <span className="wf-chart-tip-value">{formatMoney(Number(median.value), symbol)}</span>
-            </div>
-          </div>
-        );
-      }}
-    />
-  );
+  const bgPathKeys = useMemo(() => Array.from({ length: chartPathCount }, (_, i) => `p${i}`), [chartPathCount]);
   /** 命运行数值：期末倍数 + 耗尽年标注 */
   const fateValue = (w: FateWindow): string => {
     const multiple = `${formatNumber(w.terminalMultiple, 2)}×`;
@@ -1019,55 +962,42 @@ export default function MonteCarloPanel() {
               >
                 {/* P10 槽档：命运曲线图紧档 180→∧深矮档 150（复测补档，见 mcChartH 注），
                     其余 240 */}
-                <ResponsiveContainer width="100%" height={mcChartH}>
-                  {/* S25：与主线图同 syncId 联动（value 按年份值对齐） */}
-                  <LineChart data={seqChartData} syncId="wf-mc" syncMethod="value" margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
-                    {/* S25 读数气泡 */}
-                    {renderFateTip()}
-                    {/* §6 图表质感：仅水平 1px 实线网格，去轴框与刻度短线 */}
-                    <CartesianGrid stroke={themeTokens.chartGrid} vertical={false} />
-                    {/* 紧凑档（<640）X 刻度 ≤5：interval 按刻度总数（= 窗长）推导，非紧凑档不干预 */}
-                    <XAxis
-                      dataKey="year"
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                      interval={isCompact ? compactXInterval(seqWindowYears) : undefined}
-                    />
-                    <YAxis
-                      width={yAxisWidth}
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                      tickFormatter={(v: number) => formatCompactAxis(v)}
-                    />
-                    <Line
-                      dataKey="best"
-                      stroke={themeTokens.rise}
-                      strokeWidth={2}
-                      dot={false}
-                      {...lineAnimationProps}
-                      connectNulls
-                    />
-                    <Line
-                      dataKey="median"
-                      stroke={themeTokens.primary}
-                      strokeWidth={2.5}
-                      dot={false}
-                      {...lineAnimationProps}
-                      connectNulls
-                    />
-                    <Line
-                      dataKey="worst"
-                      stroke={themeTokens.fall}
-                      strokeWidth={2}
-                      dot={false}
-                      {...lineAnimationProps}
-                      connectNulls
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
+                <SvgLineChart
+                  data={seqChartData}
+                  xKey="year"
+                  series={[
+                    { key: "best", color: themeTokens.rise, width: 2, connectNulls: true },
+                    { key: "median", color: themeTokens.primary, width: 2.5, connectNulls: true },
+                    { key: "worst", color: themeTokens.fall, width: 2, connectNulls: true },
+                  ]}
+                  height={mcChartH}
+                  yAxisWidth={yAxisWidth}
+                  gridColor={themeTokens.chartGrid}
+                  tickColor={themeTokens.chartTick}
+                  cursorColor={themeTokens.textTertiary}
+                  formatY={formatCompactAxis}
+                  compactX={isCompact}
+                  syncKey="wf-mc"
+                  reducedMotion={reducedMotion}
+                  renderTip={(row, label) => {
+                    const items: { key: string; name: string; val: number }[] = [];
+                    if (typeof row.best === "number") items.push({ key: "best", name: t("seq.fateBest", { year: fateYearOf("best") }), val: row.best });
+                    if (typeof row.median === "number") items.push({ key: "median", name: t("seq.fateMedian"), val: row.median });
+                    if (typeof row.worst === "number") items.push({ key: "worst", name: t("seq.fateWorst", { year: fateYearOf("worst") }), val: row.worst });
+                    if (items.length === 0) return null;
+                    return (
+                      <div className="wf-chart-tip">
+                        <div className="wf-chart-tip-label">{label}</div>
+                        {items.map((item) => (
+                          <div key={item.key} className="wf-chart-tip-row">
+                            <span>{item.name}</span>
+                            <span className="wf-chart-tip-value">{formatMoney(item.val, symbol)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  }}
+                />
               </div>
             ) : null}
             {/* 三联数行（数据表替代，C5 口径）+ 窗口数标注——序列态读数表页 */}
@@ -1206,50 +1136,35 @@ export default function MonteCarloPanel() {
               })}
             >
               {/* P10 槽档：主图紧档 180→∧深矮档 150（复测补档，见 mcChartH 注），其余 240 */}
-              <ResponsiveContainer width="100%" height={mcChartH}>
-                <LineChart data={chartData} syncId="wf-mc" syncMethod="value" margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
-                  {/* S25 读数气泡 */}
-                  {renderMainTip()}
-                  {/* §6 图表质感：仅水平 1px 实线网格，去轴框与刻度短线 */}
-                  <CartesianGrid stroke={themeTokens.chartGrid} vertical={false} />
-                  {/* 紧凑档（<640）X 刻度 ≤5：interval 按刻度总数（= 年数）推导，非紧凑档不干预 */}
-                  <XAxis
-                    dataKey="year"
-                    allowDecimals={false}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                    interval={isCompact ? compactXInterval(inputs.years) : undefined}
-                  />
-                  <YAxis
-                    width={yAxisWidth}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                    tickFormatter={(v: number) => formatCompactAxis(v)}
-                  />
-                  {Array.from({ length: chartPathCount }, (_, i) => (
-                    <Line
-                      key={`path-${i}`}
-                      dataKey={`p${i}`}
-                      stroke={pathColor}
-                      strokeWidth={1}
-                      strokeOpacity={0.12}
-                      dot={false}
-                      {...lineAnimationProps}
-                      connectNulls
-                    />
-                  ))}
-                  <Line
-                    dataKey="median"
-                    stroke={medianColor}
-                    strokeWidth={2.5}
-                    dot={false}
-                    {...lineAnimationProps}
-                    connectNulls
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <SvgLineChart
+                data={chartData}
+                xKey="year"
+                bgKeys={bgPathKeys}
+                bgColor={pathColor}
+                bgOpacity={0.12}
+                series={[{ key: "median", color: medianColor, width: 2.5, connectNulls: true }]}
+                height={mcChartH}
+                yAxisWidth={yAxisWidth}
+                gridColor={themeTokens.chartGrid}
+                tickColor={themeTokens.chartTick}
+                cursorColor={themeTokens.textTertiary}
+                formatY={formatCompactAxis}
+                compactX={isCompact}
+                syncKey="wf-mc"
+                reducedMotion={reducedMotion}
+                renderTip={(row, label) => {
+                  if (typeof row.median !== "number") return null;
+                  return (
+                    <div className="wf-chart-tip">
+                      <div className="wf-chart-tip-label">{label}</div>
+                      <div className="wf-chart-tip-row">
+                        <span>{t("seq.fateMedian")}</span>
+                        <span className="wf-chart-tip-value">{formatMoney(row.median, symbol)}</span>
+                      </div>
+                    </div>
+                  );
+                }}
+              />
               <Text type="secondary" className="wf-panel-note">
                 {returnMode === "bootstrap"
                   ? t("mc.chartNoteBootstrap", { count: chartPathCount })

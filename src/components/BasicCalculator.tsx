@@ -27,18 +27,8 @@ import { Alert, Button, Card, Divider, Grid, Message, Spin, Switch, Tag, Typogra
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  LabelList,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { SvgTornadoChart } from "./charts/SvgCharts";
+import type { TornadoItem } from "./charts/SvgCharts";
 import { calcBaseline } from "../services/finance";
 import { buildShareUrl, copyShareUrl, encodeShareState } from "../services/share";
 import { formatMultiplier, formatNumber, formatPercent, formatCompactAxis, toWan } from "../services/format";
@@ -114,27 +104,6 @@ interface SensitivityRow {
   pct: number;
   /** 该档临界值（元；档位计算失败为 null） */
   critical: number | null;
-}
-
-/** 龙卷风图数据行：档位标签 + 透明底段长度 + 偏离段长度与方向（docs/p2-spec.md §6.1 C1） */
-interface TornadoRow {
-  /** 档位标签（复用 sensitivity.plusRow / minusRow 键） */
-  name: string;
-  /** 透明底段长度 = min(档位临界值, 基准临界值) */
-  base: number;
-  /** 彩色段长度 = |档位临界值 − 基准临界值| */
-  delta: number;
-  /** 临界值高于基准（更难，跌色）；低于为 false（更易，涨色） */
-  up: boolean;
-}
-
-/** LabelList content 回调的形状（recharts 未导出精确类型，此处窄化已知字段） */
-interface BarLabelShape {
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  index?: number;
 }
 
 /** C1 ⑧ 敏感性数值兜底行两列网格（S25 触屏通道）：六档 ±10/20/30% 临界值，正向前置 ▲ /
@@ -215,8 +184,8 @@ function SensitivitySlotContent(props: {
   /** C1 ②：按 |档位临界值 − 基准临界值| 降序（layout="vertical" 下数据首行渲染在顶部，
    *  降序数组即「最大在顶」）；档位临界值 null（该档计算失败）不渲染该行。
    *  图表数据换算到展示币种（rate > 0 为线性缩放，方向判定不变；p4-spec §3.5） */
-  const tornadoRows: TornadoRow[] =
-    baseline === null || !Number.isFinite(baseline)
+  const tornadoRows: TornadoItem[] =
+    baseline === null
       ? []
       : rows
           .filter((r): r is SensitivityRow & { critical: number } => r.critical !== null)
@@ -234,56 +203,6 @@ function SensitivitySlotContent(props: {
             };
           })
           .sort((a, b) => b.delta - a.delta);
-
-  /** C1 ⑨：入场动画三参数与两既有折线图同口径 */
-  const barAnimationProps = {
-    isAnimationActive: !reducedMotion,
-    animationDuration: MOTION_DURATIONS.slow,
-    animationEasing: "ease-out",
-  } as const;
-
-  /** S25 图表 hover 读数（p6-spec §2）：十字虚线 + 读数气泡（读数窗隐喻延伸到图形）。
-   *  cursor 描边取 resolveThemeTokens 解析值；系列名复用既有方向图例键；
-   *  触屏无 hover 无气泡，数值信息由 F4 槽第二页兜底行承载（页内可达） */
-  const renderTornadoTip = (): ReactElement => (
-    <Tooltip
-      cursor={{ stroke: tokens.textTertiary, strokeDasharray: "3 3" }}
-      content={({ active, payload }) => {
-        if (!active || !payload?.length) return null;
-        const row = payload[0]?.payload as TornadoRow | undefined;
-        if (!row) return null;
-        return (
-          <div className="wf-chart-tip">
-            <div className="wf-chart-tip-label">{row.name}</div>
-            <div className="wf-chart-tip-row">
-              <span>{row.up ? t("sensitivity.legendHigher") : t("sensitivity.legendLower")}</span>
-              <span className="wf-chart-tip-value">{`${row.up ? "+" : "−"}${money(row.delta)}`}</span>
-            </div>
-          </div>
-        );
-      }}
-    />
-  );
-
-  /** C1 ⑦：数值标签带符号金额（正 + / 负 −），up 标在段右、down 标在段左（12px chartTick 色） */
-  const renderTornadoLabel = (shape: unknown): ReactElement => {
-    const p = shape as BarLabelShape;
-    const row = tornadoRows[p.index ?? -1];
-    if (!row || typeof p.x !== "number" || typeof p.y !== "number" || typeof p.width !== "number" || typeof p.height !== "number") {
-      return <g />;
-    }
-    return (
-      <text
-        x={row.up ? p.x + p.width + 4 : p.x - 4}
-        y={p.y + p.height / 2 + 4}
-        textAnchor={row.up ? "start" : "end"}
-        fontSize={12}
-        fill={tokens.chartTick}
-      >
-        {`${row.up ? "+" : "−"}${money(row.delta)}`}
-      </text>
-    );
-  };
 
   if (unavailable) {
     return <Alert type="info" content={t("sensitivity.unavailable")} />;
@@ -304,54 +223,32 @@ function SensitivitySlotContent(props: {
         <>
           {tornadoRows.length > 0 && baseline !== null ? (
             <div className="wf-sens-chart" role="img" aria-label={t("sensitivity.chartAria")}>
-              <ResponsiveContainer width="100%" height={chartHeight ?? (deep ? 150 : compact ? 200 : short ? 180 : 240)}>
-{/* C1 ①：layout="vertical" + 类目 Y 轴（档位标签）+ 数值 X 轴；高 240（≤480 紧档 200） */}
-                <BarChart data={tornadoRows} layout="vertical" margin={{ top: 16, right: 56, bottom: 0, left: 0 }} barSize={16}>
-                  {/* §6 图表质感：1px 实线网格挂图表网格令牌；横向条形图保持 horizontal={false} */}
-                  <CartesianGrid stroke={tokens.chartGrid} horizontal={false} />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={56}
-                    tickLine={false}
-                    axisLine={false}
-                    /* P16 三方验收 R1：紧矮档图高 150/180 时组件库自动跳号隐藏正向档标签，
-                       红柱涨幅不可直读（1536/1093 实测仅剩 −30/−20/−10）——档位轴恒显
-                       全部 6 档（interval=0）+ 标签降 10px 保行距 */
-                    interval={0}
-                    tick={{ fontSize: deep || compact ? 10 : 12, fill: tokens.chartTick }}
-                  />
-                  <XAxis
-                    type="number"
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: tokens.chartTick }}
-                    tickFormatter={(v: number) => formatCompactAxis(v)}
-                  />
-                  {/* C1 ④：基准参考线（6 4 虚线同打工模拟目标虚线口径），线顶标注基准值 */}
-                  <ReferenceLine
-                    x={convert(baseline)}
-                    strokeDasharray="6 4"
-                    stroke={tokens.textTertiary}
-                    label={{
-                      value: `${t("sensitivity.baseRefLabel")} ${money(baseline)}`,
-                      position: "top",
-                      fontSize: 12,
-                      fill: tokens.textTertiary,
-                    }}
-                  />
-                  {/* S25 读数气泡 */}
-                  {renderTornadoTip()}
-                  {/* C1 ③：每档两段堆叠——透明底段 + 彩色偏离段（Cell 按方向取色） */}
-                  <Bar dataKey="base" stackId="tornado" fill="transparent" isAnimationActive={false} />
-                  <Bar dataKey="delta" stackId="tornado" {...barAnimationProps}>
-                    {tornadoRows.map((row) => (
-                      <Cell key={row.name} fill={row.up ? tokens.fall : tokens.rise} />
-                    ))}
-                    <LabelList content={renderTornadoLabel} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              <SvgTornadoChart
+                rows={tornadoRows}
+                baseline={convert(baseline)}
+                baselineLabel={`${t("sensitivity.baseRefLabel")} ${money(baseline)}`}
+                height={chartHeight ?? (deep ? 150 : compact ? 200 : short ? 180 : 240)}
+                gridColor={tokens.chartGrid}
+                tickColor={tokens.chartTick}
+                refColor={tokens.textTertiary}
+                riseColor={tokens.rise}
+                fallColor={tokens.fall}
+                cursorColor={tokens.textTertiary}
+                compact={compact}
+                deep={deep}
+                formatAxis={formatCompactAxis}
+                formatDelta={(row) => `${row.up ? "+" : "−"}${money(row.delta)}`}
+                reducedMotion={reducedMotion}
+                renderTip={(row) => (
+                  <div className="wf-chart-tip">
+                    <div className="wf-chart-tip-label">{row.name}</div>
+                    <div className="wf-chart-tip-row">
+                      <span>{row.up ? t("sensitivity.legendHigher") : t("sensitivity.legendLower")}</span>
+                      <span className="wf-chart-tip-value">{`${row.up ? "+" : "−"}${money(row.delta)}`}</span>
+                    </div>
+                  </div>
+                )}
+              />
             </div>
           ) : null}
         </>

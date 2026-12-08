@@ -695,6 +695,7 @@ body {
 .wf-fallback-scroll
   :is(
     .wf-slot,
+    .wf-ov-root,
     .wf-risk-leaf,
     .wf-pro-panel,
     .wf-adv-tabs-wrap,
@@ -2766,10 +2767,42 @@ body {
 /* S3 图表轴刻度等宽字排（SVG text 支持该特性；不支持的字体无害）。
    V1（p6-spec §3，宪法 S3 扩展变更）：刻度文字追加系统 mono 字族——与 tabular-nums
    同位的「非数值精密位」延伸；纯 font-family 声明，无 mono 栈字体回退 sans-serif 无害 */
-.wf-mc-chart .recharts-text,
-.wf-acc-chart .recharts-text,
-.wf-sens-chart .recharts-text,
-.wf-waterfall-chart .recharts-text {
+.wf-svg-chart-box {
+  position: relative;
+  width: 100%;
+  outline: none;
+}
+
+.wf-svg-chart-box:focus-visible {
+  outline: 2px solid var(--wf-primary);
+  outline-offset: 2px;
+  border-radius: var(--wf-radius-s);
+}
+
+.wf-svg-chart {
+  display: block;
+}
+
+.wf-svg-tip-anchor {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+@keyframes wf-chart-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.wf-chart-enter {
+  animation: wf-chart-fade var(--wf-dur-base) var(--wf-ease-standard);
+}
+
+.wf-chart-text {
   font-variant-numeric: tabular-nums;
   font-family: var(--wf-font-mono);
 }
@@ -3023,6 +3056,7 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  white-space: nowrap;
 }
 
 .wf-chart-tip-value {
@@ -3225,7 +3259,14 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
 /* T3 情景叠影（§1-T3）：图例。零新令牌键（线色经 resolveThemeTokens 解析值入 SVG 属性）；
    D2③④ 降档：差异表与 Area 区间已裁（§6-4 首验 Area 未在 vendor chunk，+10,472B）——
    S25 兜底由气泡 + ▲▼图例（含 depletedAt 复用标注）承担 */
+.wf-ov-root {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .wf-ov-legend {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   gap: var(--wf-space-2) var(--wf-space-4);
@@ -4286,6 +4327,8 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
 }
 .wf-companion svg { display: block; width: 100%; height: 100%; overflow: visible; animation: wf-companion-wake var(--wf-dur-slow) var(--wf-ease-standard) both; }
 .wf-companion::after { content: ""; position: absolute; inset: -6px; }
+/* 操作行底部外距在矮视口缩至 2px：命中区向上挪 6px 仍保 44×44，底缘与伙伴齐平零外溢 */
+.wf-mc-actions .wf-companion::after { inset: -12px -6px 0; }
 @keyframes wf-companion-wake {
   from { transform: scale(0.96) rotate(-2deg); }
   to { transform: scale(1) rotate(0deg); }

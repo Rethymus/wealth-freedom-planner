@@ -217,7 +217,7 @@ export function useChartMetrics(): ChartMetrics {
   };
 }
 
-/** 紧凑档 X 轴刻度上限 5：按刻度总数返回 recharts XAxis 的 interval 值（非紧凑档不调用） */
+/** 紧凑档 X 轴刻度上限 5：按刻度总数返回刻度抽取步长（LifeLensTrack 刻度轨消费） */
 export function compactXInterval(totalTicks: number): number {
   return Math.max(0, Math.ceil(totalTicks / 5) - 1);
 }

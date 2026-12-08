@@ -5,29 +5,18 @@
  */
 import {Alert, Descriptions, Select, Tag, Typography} from "@arco-design/web-react";
 import { useRef, useState } from "react";
-import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Customized,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { calcRental } from "../../services/finance";
 import { formatNumber, formatCompactAxis } from "../../services/format";
 import { cnyToDisplay } from "../../services/currency";
-import { LIMITS, MOTION_DURATIONS, resolveThemeTokens } from "../../data/defaults";
+import { LIMITS, resolveThemeTokens } from "../../data/defaults";
 import { CITY_RENT_PARAMS } from "../../data/rentParams";
 import type { CityGroup, CityName, CityRentParams } from "../../data/types";
 import type { NumberInputLimit } from "../../data/types";
 import type { RentalBreakdown } from "../../wasm/bridge";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
+import { SvgWaterfallChart } from "../charts/SvgCharts";
+import type { WaterfallItem } from "../charts/SvgCharts";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
 import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport } from "../hooks";
@@ -48,28 +37,16 @@ const RENT_TAX_LIMIT: NumberInputLimit = {
   precision: LIMITS.percent.precision,
 };
 
-/**
- * 瀑布图数据行（docs/p2-spec.md §6.3 C3：堆叠透明底段法——透明定位段 + 彩色变动段；
- * recharts/d3 的 stackOffsetNone 为单累加器口径：同列内正负值共用一条累计线，
- * 故每列至多一个定位段 + 一个彩色段，跨零列以负定位段 + 正彩色段表达）。
- */
+/** 瀑布图数据行（P19 ① 迁至 SvgWaterfallChart：直接以 start/end 表达柱体起止，无堆叠 hack） */
 interface WaterfallRow {
   key: string;
   /** 列名（i18n，复用 rental.breakdown.* 键） */
   name: string;
-  /** 透明定位段·正侧（≥ 0） */
-  basePos: number;
-  /** 透明定位段·负侧（≤ 0） */
-  baseNeg: number;
-  /** 彩色段·涨色系列（增加柱 / 从零起合计柱） */
-  riseSeg: number;
-  /** 彩色段·跌色系列（扣减柱 / 负值合计柱） */
-  fallSeg: number;
-  /** 该列彩色段所在系列（标签渲染位；null = 无彩色段不渲染标签） */
-  carrier: "riseSeg" | "fallSeg" | null;
-  /** 合计柱 = 主色、扣减柱 = 跌色（C3 ②三角色配色；本图无增加柱，涨色系列保留通用性） */
+  start: number;
+  end: number;
+  /** 合计柱 = 主色、扣减柱 = 跌色 */
   color: "primary" | "fall";
-  /** 标签位置：柱顶（上） / 柱底（下）自适应（C3 ④） */
+  /** 标签位置：柱顶 / 柱底自适应 */
   labelSide: "top" | "bottom";
   /** 标签文本：变动柱带符号金额 / 合计柱累计值 */
   labelText: string;
@@ -77,35 +54,9 @@ interface WaterfallRow {
   endLevel: number;
 }
 
-/** LabelList content 回调的形状（recharts 未导出精确类型，此处窄化已知字段） */
-interface BarLabelShape {
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  index?: number;
-}
-
-/** Customized 注入的图表坐标形状（窄化本图用到的字段；scale 为 d3 刻度函数） */
-interface WfBandScale {
-  (value: string): number;
-  bandwidth?: () => number;
-}
-interface WfLinearScale {
-  (value: number): number;
-}
-interface WfChartFrame {
-  xAxisMap?: Record<string, { scale?: unknown }>;
-  yAxisMap?: Record<string, { scale?: unknown }>;
-}
-
 /**
  * 瀑布图列序（C3 ①）：毛租金（起，从零起）→ −空置 → 有效租金（小计，从零起）→
  * −租金税 → −维护 → −物业 → −其他（值为 0 不渲染）→ −年供款 → 净现金流（终，从零起）。
- * 合计 / 起 / 终不参与累计；首付 / 贷款金额为一次性金额，不入年度现金流瀑布。
- * breakdown 契约类型为 Record<string, number>（键集以 RentalBreakdown 接口为准），
- * 读取按「不信任 JSON 解析结果」纪律防御取值（缺键 / 非有限数按 0）。
- * ⑤ 数值与标签经 convert / fmt（展示币种换算）——率 > 0 为线性缩放，几何形状不变。
  */
 function buildWaterfallRows(
   b: Record<string, number>,
@@ -120,61 +71,34 @@ function buildWaterfallRows(
   };
   const rows: WaterfallRow[] = [];
   let cum = 0;
-  const blank = (key: string, name: string): WaterfallRow => ({
-    key,
-    name,
-    basePos: 0,
-    baseNeg: 0,
-    riseSeg: 0,
-    fallSeg: 0,
-    carrier: null,
-    color: "primary",
-    labelSide: "top",
-    labelText: "",
-    endLevel: cum,
-  });
 
-  // 合计柱（从零起）：值 > 0 走涨色系列，< 0 走跌色系列；标签 = 累计值
   const pushTotal = (key: string, name: string, value: number, endLevel: number): void => {
-    const row = blank(key, name);
-    row.endLevel = endLevel;
-    row.labelText = fmt(value);
-    if (value > 0) {
-      row.riseSeg = value;
-      row.carrier = "riseSeg";
-      row.color = "primary";
-      row.labelSide = "top";
-    } else if (value < 0) {
-      row.fallSeg = value;
-      row.carrier = "fallSeg";
-      row.color = "primary";
-      row.labelSide = "bottom";
-    }
-    rows.push(row);
+    rows.push({
+      key,
+      name,
+      start: 0,
+      end: value,
+      color: "primary",
+      labelSide: value >= 0 ? "top" : "bottom",
+      labelText: fmt(value),
+      endLevel,
+    });
   };
-  // 扣减柱：值 = 0 该列不渲染（C3 ①）；跨零列（累计转负）以负定位段 + 正彩色段表达
   const pushDec = (key: string, name: string, amount: number): void => {
     if (amount === 0) return;
     const start = cum;
     const end = cum - amount;
     cum = end;
-    const row = blank(key, name);
-    row.endLevel = end;
-    row.color = "fall";
-    row.labelSide = "bottom";
-    row.labelText = `−${fmt(amount)}`;
-    row.carrier = "fallSeg";
-    if (end >= 0) {
-      row.basePos = end;
-      row.fallSeg = amount;
-    } else if (start <= 0) {
-      row.baseNeg = start;
-      row.fallSeg = end - start;
-    } else {
-      row.baseNeg = end;
-      row.fallSeg = start - end;
-    }
-    rows.push(row);
+    rows.push({
+      key,
+      name,
+      start,
+      end,
+      color: "fall",
+      labelSide: "bottom",
+      labelText: `−${fmt(amount)}`,
+      endLevel: end,
+    });
   };
 
   pushTotal("gross", label("rental.breakdown.annualGrossRent"), convert(numOf("annualGrossRent")), convert(numOf("annualGrossRent")));
@@ -287,99 +211,13 @@ export default function RentalPanel() {
   const reducedMotion = usePrefersReducedMotion();
 
   /** C3 瀑布图数据（md+ 桌面渲染；窄屏不渲染，保留明细表信息无损） */
-  const waterfallRows =
+  const waterfallItems: WaterfallItem[] | null =
     data && !isNarrow
-      ? buildWaterfallRows(data.breakdown, netCashFlow, convert, money, (key) => t(key))
+      ? buildWaterfallRows(data.breakdown, netCashFlow, convert, money, (key) => t(key)).map((row) => ({
+          ...row,
+          color: themeTokens[row.color],
+        }))
       : null;
-
-  /** C3 ④：标签渲染——变动柱带符号金额 / 合计柱累计值，柱顶 / 柱底自适应（12px chartTick） */
-  const renderWaterfallLabel = (carrier: "riseSeg" | "fallSeg") => (shape: unknown): ReactElement => {
-    const p = shape as BarLabelShape;
-    const row = waterfallRows?.[p.index ?? -1];
-    if (
-      !row ||
-      row.carrier !== carrier ||
-      row.labelText === "" ||
-      typeof p.x !== "number" ||
-      typeof p.y !== "number" ||
-      typeof p.width !== "number" ||
-      typeof p.height !== "number"
-    ) {
-      return <g />;
-    }
-    const x = p.x + p.width / 2;
-    const y = row.labelSide === "top" ? p.y - 6 : p.y + p.height + 14;
-    return (
-      <text x={x} y={y} textAnchor="middle" fontSize={12} fill={themeTokens.chartTick}>
-        {row.labelText}
-      </text>
-    );
-  };
-
-  /** C3 ③：连接线——虚线 4 4、chartGrid 色、1px，连接前后柱的累计位（Customized 读取
-   *  图表坐标状态计算柱缘位置；柱宽显式 barSize 保证几何确定性） */
-  const renderWaterfallConnectors = (frame: unknown): ReactElement => {
-    const p = frame as WfChartFrame;
-    const xAxisEntry = Object.values(p.xAxisMap ?? {})[0];
-    const yAxisEntry = Object.values(p.yAxisMap ?? {})[0];
-    if (!waterfallRows || !xAxisEntry || !yAxisEntry) return <g />;
-    const xScale = xAxisEntry.scale as WfBandScale | undefined;
-    const yScale = yAxisEntry.scale as WfLinearScale | undefined;
-    if (typeof xScale !== "function" || typeof yScale !== "function") return <g />;
-    const bandWidth = typeof xScale.bandwidth === "function" ? xScale.bandwidth() : 0;
-    const barSize = 28;
-    const lines: ReactElement[] = [];
-    for (let i = 0; i < waterfallRows.length - 1; i += 1) {
-      const level = waterfallRows[i].endLevel;
-      const x1 = xScale(waterfallRows[i].name) + (bandWidth - barSize) / 2 + barSize;
-      const x2 = xScale(waterfallRows[i + 1].name) + (bandWidth - barSize) / 2;
-      const y = yScale(level);
-      if (![x1, x2, y].every(Number.isFinite)) continue;
-      lines.push(
-        <line
-          key={waterfallRows[i].key}
-          x1={x1}
-          y1={y}
-          x2={x2}
-          y2={y}
-          stroke={themeTokens.chartGrid}
-          strokeWidth={1}
-          strokeDasharray="4 4"
-        />,
-      );
-    }
-    return <g>{lines}</g>;
-  };
-
-  /** C3 ⑧：入场动画三参数与既有折线图同口径 */
-  const waterfallAnimationProps = {
-    isAnimationActive: !reducedMotion,
-    animationDuration: MOTION_DURATIONS.slow,
-    animationEasing: "ease-out",
-  } as const;
-
-  /** S25 图表 hover 读数（p6-spec §2）：十字虚线 + 读数气泡。瀑布列为堆叠定位段结构，
-   *  气泡取该列彩色承载段的既有标签值（labelText 已带符号金额，与柱上标签同源一致）；
-   *  cursor 描边取解析值（仓库取色纪律：SVG 属性经 resolveThemeTokens，不传 CSS 变量
-   *  字符串）。触屏无 hover 无气泡，年度明细 Descriptions 承载全部数值 */
-  const renderWaterfallTip = (): ReactElement => (
-    <Tooltip
-      cursor={{ stroke: themeTokens.textTertiary, strokeDasharray: "3 3" }}
-      content={({ active, payload, label }) => {
-        if (!active || !payload?.length) return null;
-        const row = payload[0]?.payload as WaterfallRow | undefined;
-        if (!row || row.labelText === "") return null;
-        return (
-          <div className="wf-chart-tip">
-            <div className="wf-chart-tip-label">{label}</div>
-            <div className="wf-chart-tip-row">
-              <span className="wf-chart-tip-value">{row.labelText}</span>
-            </div>
-          </div>
-        );
-      }}
-    />
-  );
 
   /** 选中分组即填充该组代表城市的持有成本默认值（代表城市由数据层 representative 标记）；
    *  房价 / 租金保留用户输入，组内其他城市口径可经提示行参考后手动微调 */
@@ -756,57 +594,28 @@ export default function RentalPanel() {
           md+ 桌面图表 + 明细表并存（数据表替代即该明细表，C5 口径）。
           P10 L5 槽：瀑布图 280 并入 240 档（p10-spec §1.2 L5 有意变更登记）；
           矮档 H<850 210（第 4 轮复测 F1：650·en 4/4 页 334>316 落页裁切 18px——图位 -30 收口） */}
-      {data && outPage === 3 && waterfallRows && waterfallRows.length > 0 ? (
+      {data && outPage === 3 && waterfallItems && waterfallItems.length > 0 ? (
             <div className="wf-waterfall-chart" role="img" aria-label={t("rental.waterfallAria")}>
-              <ResponsiveContainer width="100%" height={isCompact ? 180 : isShort ? 210 : 240}>
-                <BarChart
-                  data={waterfallRows}
-                  margin={{ top: 24, right: 16, bottom: 0, left: 0 }}
-                  barSize={28}
-                >
-                  {/* S25 读数气泡 */}
-                  {renderWaterfallTip()}
-                  {/* §6 图表质感：仅水平 1px 实线网格（去虚线），去轴框与刻度短线 */}
-                  <CartesianGrid stroke={themeTokens.chartGrid} vertical={false} />
-                  <XAxis
-                    dataKey="name"
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                    interval={0}
-                  />
-                  <YAxis
-                    width={72}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                    tickFormatter={(v: number) => formatCompactAxis(v)}
-                  />
-                  {/* C3 ⑤ 堆叠透明底段法：透明定位段（正 / 负侧）+ 彩色变动段 */}
-                  <Bar dataKey="basePos" stackId="wf" fill="transparent" isAnimationActive={false} />
-                  <Bar dataKey="baseNeg" stackId="wf" fill="transparent" isAnimationActive={false} />
-                  <Bar dataKey="riseSeg" stackId="wf" {...waterfallAnimationProps}>
-                    {waterfallRows.map((row) => (
-                      <Cell
-                        key={row.key}
-                        fill={row.carrier === "riseSeg" ? themeTokens[row.color] : "transparent"}
-                      />
-                    ))}
-                    <LabelList content={renderWaterfallLabel("riseSeg")} />
-                  </Bar>
-                  <Bar dataKey="fallSeg" stackId="wf" {...waterfallAnimationProps}>
-                    {waterfallRows.map((row) => (
-                      <Cell
-                        key={row.key}
-                        fill={row.carrier === "fallSeg" ? themeTokens[row.color] : "transparent"}
-                      />
-                    ))}
-                    <LabelList content={renderWaterfallLabel("fallSeg")} />
-                  </Bar>
-                  {/* C3 ③ 连接线：累计位虚线（几何经 Customized 读图表刻度状态计算） */}
-                  <Customized component={renderWaterfallConnectors} />
-                </BarChart>
-              </ResponsiveContainer>
+              <SvgWaterfallChart
+                rows={waterfallItems}
+                height={isCompact ? 180 : isShort ? 210 : 240}
+                yAxisWidth={72}
+                gridColor={themeTokens.chartGrid}
+                tickColor={themeTokens.chartTick}
+                cursorColor={themeTokens.textTertiary}
+                formatY={formatCompactAxis}
+                reducedMotion={reducedMotion}
+                renderTip={(row) =>
+                  row.labelText ? (
+                    <div className="wf-chart-tip">
+                      <div className="wf-chart-tip-label">{row.name}</div>
+                      <div className="wf-chart-tip-row">
+                        <span className="wf-chart-tip-value">{row.labelText}</span>
+                      </div>
+                    </div>
+                  ) : null
+                }
+              />
               {/* C3 ⑦ 图注：三角色配色与连接线含义（≤480 紧档下沉 FieldTip——P5 口径） */}
               <Text type="secondary" className="wf-panel-note">
                 {t("rental.waterfallNote")}

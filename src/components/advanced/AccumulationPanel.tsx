@@ -12,30 +12,20 @@
 import {Alert, Button, Descriptions, Empty, Grid, Progress, Radio, Spin, Typography} from "@arco-design/web-react";
 import { IconLock } from "@arco-design/web-react/icon";
 import { useMemo, useRef, useState } from "react";
-import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { calcAccumulation, calcBaseline, calcRequiredSaving } from "../../services/finance";
 import type { FinanceResult } from "../../services/finance";
 import { formatNumber, formatCompactAxis, formatMoney } from "../../services/format";
 import { cnyToDisplay } from "../../services/currency";
-import { LIMITS, MOTION_DURATIONS, resolveThemeTokens } from "../../data/defaults";
+import { LIMITS, resolveThemeTokens } from "../../data/defaults";
 import type { AccumulationOutput, RequiredSavingOutput } from "../../wasm/bridge";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { effectiveAccumulationSim } from "../../store/effectiveInputs";
+import { SvgLineChart } from "../charts/SvgCharts";
 import { AmountField, FieldRow, FieldTip, IntField, PathsField, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
 import { EmptyRulerArt } from "../EmptyRuler";
-import { compactXInterval, useAnimatedNumber, useChartMetrics, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, usePrefersReducedMotion } from "../hooks";
+import { useAnimatedNumber, useChartMetrics, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "../hooks";
 
 const { Text, Title } = Typography;
 const { Col } = Grid;
@@ -127,6 +117,9 @@ export default function AccumulationPanel() {
   /** 图表响应式三档（docs/p3-spec.md §6.4 D5）：高度 240/280/320、YAxis 宽 56/72、紧凑档 X 刻度 ≤5。
    *  P10 ≤480 紧档：槽内图 200（D5 320 紧档登记） */
   const { chartHeight, yAxisWidth, isCompact } = useChartMetrics();
+  const isShort = useShortViewport();
+  const isVeryShort = useVeryShortViewport();
+  const accChartH = isVeryShort ? 180 : isCompact ? 180 : isShort ? 220 : chartHeight;
 
   /** P2-F4 模拟模式（docs/p2-spec.md §5.2）：本地 state，不随分享链接携带
    *  （accumulation 切片形状不变，明示取舍） */
@@ -167,12 +160,6 @@ export default function AccumulationPanel() {
 
   /** 系统「减弱动态效果」偏好：命中时图表入场动画停用（与蒙特卡洛面板同约定） */
   const reducedMotion = usePrefersReducedMotion();
-  /** 折线入场动画：慢档时长令牌数值 + 渐近族最近预设 easing */
-  const lineAnimationProps = {
-    isAnimationActive: !reducedMotion,
-    animationDuration: MOTION_DURATIONS.slow,
-    animationEasing: "ease-out",
-  } as const;
 
   // ---------------------------------------------------------------------------
   // P2-F4 反推模式（docs/p2-spec.md §5.2）：闭式解实时计算（防抖节拍同面板 300ms）
@@ -319,31 +306,7 @@ export default function AccumulationPanel() {
     ? t("accumulation.medianNarrative", { years: formatNumber(data.yearsMedian, 1) })
     : "";
   const noteText = t("accumulation.chartNote", { count: chartPathCount });
-  const renderAccTip = (): ReactElement => (
-    <Tooltip
-      cursor={{ stroke: themeTokens.textTertiary, strokeDasharray: "3 3" }}
-      content={({ active, payload, label }) => {
-        if (!active || !payload?.length) return null;
-        const names: Record<string, string> = {
-          median: t("seq.fateMedian"),
-          target: t("accumulation.targetLineLabel"),
-        };
-        const rows = payload.filter((p) => p.dataKey === "median" || p.dataKey === "target");
-        if (rows.length === 0) return null;
-        return (
-          <div className="wf-chart-tip">
-            <div className="wf-chart-tip-label">{label}</div>
-            {rows.map((p) => (
-              <div key={String(p.dataKey)} className="wf-chart-tip-row">
-                <span>{names[String(p.dataKey)] ?? String(p.dataKey)}</span>
-                <span className="wf-chart-tip-value">{formatMoney(Number(p.value), symbol)}</span>
-              </div>
-            ))}
-          </div>
-        );
-      }}
-    />
-  );
+  const bgPathKeys = useMemo(() => Array.from({ length: chartPathCount }, (_, i) => `p${i}`), [chartPathCount]);
 
   return (
     <div ref={hostRef}>
@@ -589,7 +552,7 @@ export default function AccumulationPanel() {
 
       {/* 结果槽（正向）：页 0 = 月储蓄口径行 + 达成/存续双指标 + 空态；页 1 = 首达分布；
           页 2 = 期末分布 + 目标线叙事与图注（S15 落点约束：叙事行随图容器迁至同槽）；
-          页 3 = 路径图（D5 档） */}
+          页 3 = 路径图（D5 档）。反推结果仅在 mode !== "forward" 时渲染（修复正向翻至 1–3 页时误挂反推卡溢出） */}
       {mode === "forward" && safeOutPage === 0 ? (
         <>
           {/* 月储蓄口径行：储蓄数值按正负着色（负 = 跌色，正 = 涨色） */}
@@ -609,7 +572,7 @@ export default function AccumulationPanel() {
             </Text>
           </div>
         </>
-      ) : (
+      ) : mode !== "forward" ? (
         <>
           {/* P2-F4 反推结果：大数字（正 = 涨色，负 = 次级文字色）+ 口径注 + 蒙特卡洛验证 */}
           <div className="wf-realtime">
@@ -667,7 +630,7 @@ export default function AccumulationPanel() {
             ) : null}
           </div>
         </>
-      )}
+      ) : null}
 
       {error ? <Alert type="error" style={{ marginTop: 4 }} content={error} /> : null}
 
@@ -764,75 +727,52 @@ export default function AccumulationPanel() {
                 prob: formatNumber(Math.round(data.fiProbability * 1000) / 10, 1),
               })}
             >
-              <ResponsiveContainer width="100%" height={isCompact ? 180 : chartHeight}>
-                <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 8, left: 8 }}>
-                  {/* S25 读数气泡 */}
-                  {renderAccTip()}
-                  {/* §6 图表质感：仅水平 1px 实线网格，去轴框与刻度短线 */}
-                  <CartesianGrid stroke={themeTokens.chartGrid} vertical={false} />
-                  {/* 紧凑档（<640）X 刻度 ≤5：interval 按刻度总数（= 年数）推导，非紧凑档不干预 */}
-                  <XAxis
-                    dataKey="year"
-                    allowDecimals={false}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                    interval={isCompact ? compactXInterval(inputs.years) : undefined}
-                  />
-                  <YAxis
-                    width={yAxisWidth}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 12, fill: themeTokens.chartTick }}
-                    tickFormatter={(v: number) => formatCompactAxis(v)}
-                  />
-                  {/* T15 = S15 目标线叙事标注：基期目标水平参考线（run 提交帧快照 submittedTarget，
-                      与 calcAccumulation 同帧同值——联动默认态下改基础输入不重跑时线与图同一真值
-                      不漂移）；渲染与图表同闸，无快照不渲染；宿主容器 role="img" aria 不变 */}
-                  {submittedTarget !== null ? (
-                    <ReferenceLine
-                      y={convert(submittedTarget)}
-                      stroke={targetColor}
-                      label={{
-                        value: t("accumulation.targetLineLabel"),
-                        position: "insideTopRight",
-                        fontSize: 12,
-                        fill: themeTokens.chartTick,
-                      }}
-                    />
-                  ) : null}
-                  {Array.from({ length: chartPathCount }, (_, i) => (
-                    <Line
-                      key={`path-${i}`}
-                      dataKey={`p${i}`}
-                      stroke={pathColor}
-                      strokeWidth={1}
-                      strokeOpacity={0.12}
-                      dot={false}
-                      {...lineAnimationProps}
-                      connectNulls
-                    />
-                  ))}
-                  {/* 展示口径目标线：按通胀均值上行（各路径实际判定使用其自身通胀样本） */}
-                  <Line
-                    dataKey="target"
-                    stroke={targetColor}
-                    strokeWidth={1.5}
-                    strokeDasharray="6 4"
-                    dot={false}
-                    {...lineAnimationProps}
-                    connectNulls
-                  />
-                  <Line
-                    dataKey="median"
-                    stroke={medianColor}
-                    strokeWidth={2.5}
-                    dot={false}
-                    {...lineAnimationProps}
-                    connectNulls
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <SvgLineChart
+                data={chartData}
+                xKey="year"
+                bgKeys={bgPathKeys}
+                bgColor={pathColor}
+                bgOpacity={0.12}
+                series={[
+                  { key: "target", color: targetColor, width: 1.5, dash: "6 4", connectNulls: true },
+                  { key: "median", color: medianColor, width: 2.5, connectNulls: true },
+                ]}
+                refY={
+                  submittedTarget !== null
+                    ? {
+                        value: convert(submittedTarget),
+                        color: targetColor,
+                        label: t("accumulation.targetLineLabel"),
+                        labelColor: themeTokens.chartTick,
+                      }
+                    : null
+                }
+                height={accChartH}
+                yAxisWidth={yAxisWidth}
+                gridColor={themeTokens.chartGrid}
+                tickColor={themeTokens.chartTick}
+                cursorColor={themeTokens.textTertiary}
+                formatY={formatCompactAxis}
+                compactX={isCompact}
+                reducedMotion={reducedMotion}
+                renderTip={(row, label) => {
+                  const entries: { key: string; name: string; val: number }[] = [];
+                  if (typeof row.median === "number") entries.push({ key: "median", name: t("seq.fateMedian"), val: row.median });
+                  if (typeof row.target === "number") entries.push({ key: "target", name: t("accumulation.targetLineLabel"), val: row.target });
+                  if (entries.length === 0) return null;
+                  return (
+                    <div className="wf-chart-tip">
+                      <div className="wf-chart-tip-label">{label}</div>
+                      {entries.map((item) => (
+                        <div key={item.key} className="wf-chart-tip-row">
+                          <span>{item.name}</span>
+                          <span className="wf-chart-tip-value">{formatMoney(item.val, symbol)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }}
+              />
             </div>
         </>
       ) : null}
