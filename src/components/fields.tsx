@@ -20,6 +20,28 @@ import { cnyToDisplay, displayToCny } from "../services/currency";
 const { Text } = Typography;
 const { Row, Col } = Grid;
 
+/**
+ * M-03 千分位 formatter / parser（成对使用；thousands 启用的可编辑金额 / 数字字段接线）。
+ * - formatter：非键入态（失焦 / 步进 / 受控回显——此时 InputNumber 已按 precision 定型出
+ *   「2000000.00」形态的字符串）只对整数部分插千分位逗号、小数部分原样保留，与同一张卡
+ *   只读字段的 formatNumber（Intl 千分位）同形；键入态（info.userTyping）返回未分组文本
+ *   ——键入中途强行重排显示文本会牵动组件库的光标重定位（跳动 / 错位），保持与键入串
+ *   等形是防光标错乱的最稳口径。负号保留；指数形态（超限科学计数）不含可分组段，原样通过。
+ * - parser：剥千分位逗号把格式化文本无损还原为可解析数值文本（货币符号走 prefix/suffix
+ *   渲染在 input 元素之外不进 parser 输入；负号与小数点保留），与 formatter 必须成对。
+ */
+function groupThousands(text: string): string {
+  const negative = text.startsWith("-");
+  const body = negative ? text.slice(1) : text;
+  const dotAt = body.indexOf(".");
+  const intPart = dotAt >= 0 ? body.slice(0, dotAt) : body;
+  const fracPart = dotAt >= 0 ? body.slice(dotAt) : "";
+  return (negative ? "-" : "") + intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + fracPart;
+}
+const thousandsFormatter = (value: number | string, info: { userTyping: boolean; input: string }): string =>
+  info.userTyping ? String(value).replace(/,/g, "") : groupThousands(String(value));
+const thousandsParser = (text: string): string => text.replace(/,/g, "");
+
 export interface NumberFieldProps {
   /** 字段名 */
   label: ReactNode;
@@ -45,7 +67,8 @@ export interface NumberFieldProps {
   disabled?: boolean;
   /** 只读仍保持正常文字对比度，用于“已同步”的有效财务值。 */
   readOnly?: boolean;
-  /** 千分位显示；解析仍由 InputNumber 默认 parser 完成。 */
+  /** 千分位显示（M-03）：启用时接成对 formatter/parser——显示千分位、键入中途不重排
+   *  （防光标跳动），解析剥逗号无损还原；字段既有 precision 不变。 */
   thousands?: boolean;
   /** 展示换算率（1 CNY = rate 展示币种；p4-spec §3.6）。省略或 null = 不换算（现状行为）。
    *  传入时：显示值 = cnyToDisplay(value, rate)；用户编辑经 displayToCny 回写 onChange；
@@ -175,7 +198,8 @@ export function NumberField({
           error={invalid}
           disabled={disabled}
           readOnly={readOnly}
-          formatter={thousands ? (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : undefined}
+          formatter={thousands ? thousandsFormatter : undefined}
+          parser={thousands ? thousandsParser : undefined}
           onChange={handleChange}
           style={{ width: "100%" }}
           aria-labelledby={labelId}
@@ -198,9 +222,10 @@ export function NumberField({
   );
 }
 
-/** 金额类字段（限额：LIMITS.amount，单位「元」口径由各面板注明） */
-export function AmountField(props: Omit<NumberFieldProps, "limit">) {
-  return <NumberField {...props} limit={LIMITS.amount} />;
+/** 金额类字段（限额：LIMITS.amount，单位「元」口径由各面板注明）。M-03：千分位显示
+ *  默认开启（宿主仍可显式传 thousands={false} 关闭），与只读金额字段同形。 */
+export function AmountField({ thousands = true, ...rest }: Omit<NumberFieldProps, "limit">) {
+  return <NumberField {...rest} limit={LIMITS.amount} thousands={thousands} />;
 }
 
 /**
@@ -223,9 +248,10 @@ export function PercentField(props: Omit<NumberFieldProps, "limit">) {
   return <NumberField {...props} limit={LIMITS.percent} />;
 }
 
-/** 蒙特卡洛路径数字段（限额：LIMITS.paths） */
-export function PathsField(props: Omit<NumberFieldProps, "limit">) {
-  return <NumberField {...props} limit={LIMITS.paths} />;
+/** 蒙特卡洛路径数字段（限额：LIMITS.paths）。M-03：千分位显示默认开启（路径数过千
+ *  即分组，与金额框同形）。 */
+export function PathsField({ thousands = true, ...rest }: Omit<NumberFieldProps, "limit">) {
+  return <NumberField {...rest} limit={LIMITS.paths} thousands={thousands} />;
 }
 
 export interface IntFieldProps extends Omit<NumberFieldProps, "limit"> {
@@ -233,10 +259,11 @@ export interface IntFieldProps extends Omit<NumberFieldProps, "limit"> {
   max?: number;
 }
 
-/** 整数字段（precision = 0；min/max 为 UI 约束，默认取 LIMITS.int 宽松上限） */
-export function IntField({ min = LIMITS.int.min, max = LIMITS.int.max, ...rest }: IntFieldProps) {
+/** 整数字段（precision = 0；min/max 为 UI 约束，默认取 LIMITS.int 宽松上限）。
+ *  M-03：千分位显示默认开启（千以上整数分组；小整数渲染不变）。 */
+export function IntField({ min = LIMITS.int.min, max = LIMITS.int.max, thousands = true, ...rest }: IntFieldProps) {
   const limit: NumberInputLimit = { min, max, step: 1, precision: 0 };
-  return <NumberField {...rest} limit={limit} />;
+  return <NumberField {...rest} limit={limit} thousands={thousands} />;
 }
 
 /** 高级面板的表单行：两列（md 起）→ 窄屏单列；P10 槽内紧凑栅格经 className 扩展 */

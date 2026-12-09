@@ -440,7 +440,8 @@ function FreedomGauge({ ratio, pct, tokens, ariaLabel, size = 72, resetEpoch, re
  * 实测）：3 列挤 640px 卡时值单元格 70px、¥1,663,904 溢出 23px 被卡缘裁切。
  * P16 §2.2-3：分页条件从 <768 扩为「堆叠态 ∪ <768」（堆叠态驱动而非仅宽度驱动）；
  * 分页机制保留（SlotPager 等高互换）。P16 三方验收 R1：页密度 2→4 行（页数减半，
- * 见函数内登记）。
+ * 见函数内登记）。L-04（P18 ⑦）：行序调整——费雪精确口径两行收拢到末尾相邻成对
+ * （原位被预留行夹断；读数与数值零变化，登记见 rows 内注）。
  */
 function BreakdownTable(props: {
   /** 堆叠态（P16 §2.2-3：堆叠态强制 2 行/页分页，与 <768 同口径） */
@@ -462,15 +463,19 @@ function BreakdownTable(props: {
   const [bdPage, setBdPage] = useState(0);
   const rows = [
     { label: t("basic.rowMultiplier"), value: `${props.expense} × ${props.multiplier}` },
-    // P7/E 费雪双口径并列两行（480 教学口径仍为主输出；research §4.2 并行展示、
-    // 无口径切换控件；数值全部来自 wasm 输出，前端零复算——单一事实来源）
-    { label: t("basic.multiplierExactLabel"), value: props.exactMultiplier },
     ...(props.children > 0
       ? [{ label: t("basic.rowChildren", { children: props.children }), value: props.childTotal }]
       : []),
     { label: t("basic.rowHealth"), value: props.health },
     { label: t("basic.rowMajor"), value: props.major },
     { label: t("basic.rowTotal"), value: props.total },
+    // P7/E 费雪双口径并列两行（480 教学口径仍为主输出；research §4.2 并行展示、
+    // 无口径切换控件；数值全部来自 wasm 输出，前端零复算——单一事实来源）。
+    // L-04（P18 ⑦）：两行自乘数行后收拢到末尾相邻成对——原位把「重大投入」等预留行
+    // 夹在两条精确口径中间（双列档右列读序 [精确乘数, 重大投入, 精确参考线] 被拦腰
+    // 打断）；现精确乘数与精确参考线同群组相邻（双列档落在同一栅格行成对呈现，单列
+    // 档与分页档同页相邻），读数与数值零变化，仅排列调整。
+    { label: t("basic.multiplierExactLabel"), value: props.exactMultiplier },
     { label: t("basic.criticalExactLabel"), value: props.exactCritical },
   ];
   const paged = props.stacked || isNarrow;

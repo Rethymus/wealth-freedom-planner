@@ -136,6 +136,9 @@ const SNAP_SNIPPET = `(() => {
   };
 })()`;
 
+/** 字段值 → 数值（M-03 千分位容忍取数契约）：表单快照读的是 `.arco-input-number input`
+ *  的 value，M-03 formatter 接线后可编辑金额 / 数字字段显示形如 `2,990.00`——取数一律
+ *  先剥千分位逗号再 parseFloat；断言语义、独立推导与本契约外的逻辑零改动。 */
 const num = (v) => {
   if (v === null || v === undefined) return NaN;
   const n = parseFloat(String(v).replace(/,/g, ""));
