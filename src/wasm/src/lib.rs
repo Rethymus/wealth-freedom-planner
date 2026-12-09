@@ -13,8 +13,13 @@
 //! - 输出金额统一舍入到 2 位小数（四舍五入 MidpointAwayFromZero）。
 //!
 //! 健壮性约定（bridge.ts 第 4 条）：任何输入路径不得 panic —— 算术使用
-//! checked 运算并对输入做范围校验，导出层再以 catch_unwind 兜底，
-//! panic 一律转换为对应函数的错误输出 JSON。
+//! checked 运算并对输入做范围校验。导出层的 catch_unwind（run_safe）**仅在
+//! dev / `cargo test`（unwind 档）实际生效**，作为测试档的兜底把 panic 转换为
+//! 错误输出 JSON；发布 wasm 档的 `[profile.release]` 设 `panic = "abort"`
+//! （见 Cargo.toml，wasm32 无 unwind 机制的官方推荐口径），abort 档下
+//! catch_unwind 捕获不到任何 panic、该兜底不可达——发布产物的零 panic 保证
+//! 依赖的是前端与各 Rust 入口的显式输入校验 + 全量 checked 算术，而非
+//! catch_unwind（M-04 ② 注释诚实化；纯注释，零行为变更）。
 //!
 //! 错误约定（bridge.ts 第 3 条）：输出 JSON 中 `error` = "" 表示成功；
 //! 非空为人可读的中文错误说明，此时其余数值字段取安全值（0 / -1 / 空数组等）。
@@ -38,7 +43,12 @@ pub mod withdrawal;
 
 use wasm_bindgen::prelude::*;
 
-/// 统一执行入口：拦截 panic 并转换为对应函数的错误输出。
+/// 统一执行入口：把 panic 转换为对应函数的错误输出（诚实口径，M-04 ②）——
+/// 仅在 dev / `cargo test`（unwind 档）实际拦截；release wasm 档
+/// （Cargo.toml `[profile.release]` panic = "abort"）下 unwinding 被编译剔除，
+/// catch_unwind 不可达，本函数等价于直通调用。发布产物「任何输入路径不得
+/// panic」的保证来自各入口的显式输入校验与 checked 算术（见各模块注释），
+/// 不来自本兜底；保留它以承载测试档的异常转换与既有限制语义，零行为变更。
 fn run_safe<F, E>(f: F, error_output: E) -> String
 where
     F: FnOnce() -> String,

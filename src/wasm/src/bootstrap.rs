@@ -20,9 +20,11 @@
 //!   v > −100）→ 均值/标准差四字段（σ > 0 + |v| ≤ 1000，仅校验）→ 年数/路径数/
 //!   种子。σ ≤ 0 / years ≤ 0 / 序列为空 / 序列元素越界 → error。
 //!
-//! 模块结构与 montecarlo.rs 同构（与 accumulation.rs 同先例：常量 MAX_YEARS /
-//! MAX_PATHS / SAMPLE_COUNT 同值、模块内私有、刻意不跨模块共享；输出 struct
-//! 私有字段重复定义，不改既有模块）。
+//! 模块结构与 montecarlo.rs 同构。规模常量 MAX_YEARS / MAX_PATHS / SAMPLE_COUNT
+//! 与回撤簿记 DrawdownBook、mdd_percentiles / drawdown_breach_prob 自 M-05 起
+//! 统一收敛于 common.rs（pub(crate) 单源；此前「模块内私有、刻意不跨模块共享」
+//! 的先例已废止——逐字重复是最大回归温床）；输出 struct 私有字段仍按各自模块
+//! 定义（JSON 契约不变，bridge.ts MonteCarloOutput 复用）。
 //!
 //! 精度说明：本函数的统计抽样与递推按 rand/rand_distr 约定使用 f64（蒙特卡洛是
 //! 统计估计，f64 为该领域的标准做法）；金额入参仍按 arbitrary_precision 精确解析
@@ -48,11 +50,9 @@ use crate::withdrawal::{
     PercentParamsInput, Strategy, ThresholdParamsInput,
 };
 
-/// 防御性规模上限（与 montecarlo.rs 同值，模块内私有）
-const MAX_YEARS: u32 = 200;
-const MAX_PATHS: u32 = 100_000;
-/// 样本路径条数（bridge.ts 固定口径）
-const SAMPLE_COUNT: usize = 50;
+// 规模上限 MAX_YEARS / MAX_PATHS / SAMPLE_COUNT 与 DrawdownBook、
+// mdd_percentiles / drawdown_breach_prob 复用 common.rs 单源（M-05，经上方
+// glob 导入使用；本地逐字副本已删，与 montecarlo.rs 同款收敛）。
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -408,48 +408,6 @@ fn compute(input: &str) -> Result<BootstrapOutput, String> {
         drawdown_breach_prob: breach,
         error: String::new(),
     })
-}
-
-/// 逐路径回撤簿记（running-peak；P12 §1.2，与 montecarlo.rs 同构——模块内私有、
-/// 刻意不跨模块共享，与 accumulation.rs 常量先例同纪律）。纯增量统计、零随机流消耗。
-struct DrawdownBook {
-    peak: f64,
-    mdd: f64,
-}
-
-impl DrawdownBook {
-    fn new(assets0: f64) -> Self {
-        Self { peak: assets0, mdd: 0.0 }
-    }
-    /// 年末帧簿记：assets > 0 → peak = max(peak, assets)、mdd = max(mdd, 1 − assets/peak)；
-    /// assets = 0 帧（含路径耗尽与 percent 终点年归零两态）→ mdd = max(mdd, 1.0)
-    /// （peak 不变）。assets0 = 0 → 峰值 0、全程 0 帧 → mdd = 1.0。
-    fn observe(&mut self, assets: f64) {
-        if assets > 0.0 {
-            if assets > self.peak {
-                self.peak = assets;
-            }
-            self.mdd = self.mdd.max(1.0 - assets / self.peak);
-        } else {
-            self.mdd = self.mdd.max(1.0);
-        }
-    }
-}
-
-/// MDD 三分位（P50/P75/P95；type-7 与既有分位同口径，两位小数）。
-fn mdd_percentiles(mdds: &mut Vec<f64>) -> [f64; 3] {
-    mdds.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    [
-        round2_f64(quantile_f64(mdds, 0.5)),
-        round2_f64(quantile_f64(mdds, 0.75)),
-        round2_f64(quantile_f64(mdds, 0.95)),
-    ]
-}
-
-/// MDD 超限概率 P(MDD > t)（严格大于；6 位小数——depletionProb 概率惯例同款）。
-fn drawdown_breach_prob(mdds: &[f64], tol_frac: f64) -> f64 {
-    let n = mdds.iter().filter(|m| **m > tol_frac).count();
-    round6_f64(n as f64 / mdds.len().max(1) as f64)
 }
 
 // ---------------------------------------------------------------------------

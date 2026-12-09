@@ -51,11 +51,9 @@ use crate::withdrawal::{
     PercentParamsInput, Strategy, ThresholdParamsInput,
 };
 
-/// 蒙特卡洛防御性规模上限
-const MAX_YEARS: u32 = 200;
-const MAX_PATHS: u32 = 100_000;
-/// 样本路径条数（bridge.ts 固定口径）
-const SAMPLE_COUNT: usize = 50;
+// 规模上限 MAX_YEARS / MAX_PATHS / SAMPLE_COUNT 与回撤簿记 DrawdownBook、
+// mdd_percentiles / drawdown_breach_prob 自 M-05 起统一收敛于 common.rs
+// （pub(crate) 单源，经上方 glob 导入使用；此前三模块逐字复制的本地副本已删）。
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -402,48 +400,6 @@ fn compute(input: &str) -> Result<MonteCarloOutput, String> {
         drawdown_breach_prob: breach,
         error: String::new(),
     })
-}
-
-/// 逐路径回撤簿记（running-peak；P12 §1.2）。纯增量统计、零随机流消耗——抽样顺序
-/// （路径外层、年份内层、先回报后通胀）不变，同 seed 同输入输出逐字节一致。
-struct DrawdownBook {
-    peak: f64,
-    mdd: f64,
-}
-
-impl DrawdownBook {
-    fn new(assets0: f64) -> Self {
-        Self { peak: assets0, mdd: 0.0 }
-    }
-    /// 年末帧簿记：assets > 0 → peak = max(peak, assets)、mdd = max(mdd, 1 − assets/peak)；
-    /// assets = 0 帧（含路径耗尽与 percent 终点年归零两态）→ mdd = max(mdd, 1.0)
-    /// （peak 不变）。assets0 = 0 → 峰值 0、全程 0 帧 → mdd = 1.0。
-    fn observe(&mut self, assets: f64) {
-        if assets > 0.0 {
-            if assets > self.peak {
-                self.peak = assets;
-            }
-            self.mdd = self.mdd.max(1.0 - assets / self.peak);
-        } else {
-            self.mdd = self.mdd.max(1.0);
-        }
-    }
-}
-
-/// MDD 三分位（P50/P75/P95；type-7 与既有分位同口径，两位小数）。
-fn mdd_percentiles(mdds: &mut Vec<f64>) -> [f64; 3] {
-    mdds.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    [
-        round2_f64(quantile_f64(mdds, 0.5)),
-        round2_f64(quantile_f64(mdds, 0.75)),
-        round2_f64(quantile_f64(mdds, 0.95)),
-    ]
-}
-
-/// MDD 超限概率 P(MDD > t)（严格大于；6 位小数——depletionProb 概率惯例同款）。
-fn drawdown_breach_prob(mdds: &[f64], tol_frac: f64) -> f64 {
-    let n = mdds.iter().filter(|m| **m > tol_frac).count();
-    round6_f64(n as f64 / mdds.len().max(1) as f64)
 }
 
 // ---------------------------------------------------------------------------

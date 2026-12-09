@@ -60,12 +60,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::*;
 
-/// 打工积累模拟防御性规模上限（与 montecarlo.rs 同值；刻意不跨模块共享，
-/// 避免改动既有模块）
-const MAX_YEARS: u32 = 200;
-const MAX_PATHS: u32 = 100_000;
-/// 样本路径条数（bridge.ts 固定口径）
-const SAMPLE_COUNT: usize = 50;
+// 规模上限 MAX_YEARS / MAX_PATHS / SAMPLE_COUNT 复用 common.rs 单源
+// （M-05：与 montecarlo.rs / bootstrap.rs 三处数值核对一致 200 / 100000 / 50，
+// 经上方 glob 导入使用；此前「刻意不跨模块共享」的本地副本已删）。
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -155,7 +155,17 @@ fn compute(input: &str) -> Result<BaselineOutput, String> {
         .child_count
         .checked_mul(inp.cost_per_child)
         .ok_or("数值溢出：请检查子女抚养成本规模")?;
-    let critical = round2(base + children + inp.health_reserve + inp.major_investment);
+    // 求和与 critical_exact 同形：全 checked_add 链（M-04 ①）——极端超大输入
+    // （各项单独可表示、合计超出 Decimal 上限 ≈ 7.92e28）返回 Err("数值溢出")
+    // 而非 panic（release wasm 档 panic = "abort" 下裸 + 溢出会直接中止实例）
+    let critical = round2(
+        base.checked_add(children)
+            .ok_or("数值溢出")?
+            .checked_add(inp.health_reserve)
+            .ok_or("数值溢出")?
+            .checked_add(inp.major_investment)
+            .ok_or("数值溢出")?,
+    );
 
     // 精确口径临界值 = 月开销 × 精确乘数（先舍入后相乘，与 480 口径同形）+ 同一组附加项；
     // 附加项聚合逻辑复用上方 children 等原值，不复制进 UI（单一事实来源，audit §3.3）
@@ -182,4 +192,36 @@ fn compute(input: &str) -> Result<BaselineOutput, String> {
         monthly_expense: inp.monthly_expense,
         error: String::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// M-04 ①：极端超大输入须触发溢出报错（error 非空、criticalValue 安全值 0），
+    /// 而非 panic。独立推导：multiplier = 1200 ÷ 4e-11 = 3e13；
+    /// base = 1e15 × 3e13 = 3e28、children = 5e13 × 1e15 = 5e28（各自均低于
+    /// Decimal 上限 79228162514264337593543950335 ≈ 7.92e28，checked_mul 皆通过）；
+    /// base + children = 8e28 > 上限 → checked_add 返回 None → Err("数值溢出")。
+    /// 修复前此处为裸 `+`，该输入在 debug 档 panic / release wasm 档（panic = "abort"）
+    /// 直接中止实例。
+    #[test]
+    fn extreme_inputs_overflow_error_not_panic() {
+        let raw = handle(
+            "{\"monthlyExpense\":1000000000000000,\
+              \"childCount\":50000000000000,\
+              \"costPerChild\":1000000000000000,\
+              \"healthReserve\":1000000000000000,\
+              \"majorInvestment\":0,\
+              \"nominalReturnPct\":0.00000000004,\
+              \"inflationPct\":0}",
+        );
+        let out = serde_json::from_str::<serde_json::Value>(&raw).unwrap();
+        assert!(
+            out["error"].as_str().unwrap().contains("溢出"),
+            "极端输入应返回溢出报错而非 panic（实测 {raw}）"
+        );
+        assert_eq!(out["criticalValue"], 0, "溢出 → 临界值取安全值 0");
+        assert_eq!(out["criticalValueExact"], 0, "溢出 → 精确口径临界值取安全值 0");
+    }
 }

@@ -145,6 +145,69 @@ pub fn quantile_f64(sorted: &[f64], q: f64) -> f64 {
     sorted[lo] + (sorted[hi] - sorted[lo]) * frac
 }
 
+// ---------------------------------------------------------------------------
+// 蒙特卡洛族共享规模上限与回撤统计（M-05 去重收敛）
+//
+// 此前 montecarlo.rs / bootstrap.rs / accumulation.rs 三处逐字重复
+// MAX_YEARS / MAX_PATHS / SAMPLE_COUNT（核对一致：200 / 100000 / 50），
+// montecarlo.rs 与 bootstrap.rs 两处再逐字重复 DrawdownBook（+ impl）、
+// mdd_percentiles、drawdown_breach_prob——统一收敛于此，pub(crate) 单源。
+// 迁移为逐字搬运、零算法改动，同 seed 同输入输出逐字节一致（byte-identical
+// 回归测试 mc_mdd_byte_identical_regression / bootstrap_mdd_byte_identical_
+// regression 承载）。
+// ---------------------------------------------------------------------------
+
+/// 蒙特卡洛族防御性规模上限：模拟年数（1–200）。
+pub(crate) const MAX_YEARS: u32 = 200;
+
+/// 蒙特卡洛族防御性规模上限：模拟路径数（1–100000）。
+pub(crate) const MAX_PATHS: u32 = 100_000;
+
+/// 样本路径条数（bridge.ts 固定口径，50 条含首尾）。
+pub(crate) const SAMPLE_COUNT: usize = 50;
+
+/// 逐路径回撤簿记（running-peak；P12 §1.2）。纯增量统计、零随机流消耗——抽样顺序
+/// （路径外层、年份内层、先回报后通胀）不变，同 seed 同输入输出逐字节一致。
+pub(crate) struct DrawdownBook {
+    pub(crate) peak: f64,
+    pub(crate) mdd: f64,
+}
+
+impl DrawdownBook {
+    pub(crate) fn new(assets0: f64) -> Self {
+        Self { peak: assets0, mdd: 0.0 }
+    }
+    /// 年末帧簿记：assets > 0 → peak = max(peak, assets)、mdd = max(mdd, 1 − assets/peak)；
+    /// assets = 0 帧（含路径耗尽与 percent 终点年归零两态）→ mdd = max(mdd, 1.0)
+    /// （peak 不变）。assets0 = 0 → 峰值 0、全程 0 帧 → mdd = 1.0。
+    pub(crate) fn observe(&mut self, assets: f64) {
+        if assets > 0.0 {
+            if assets > self.peak {
+                self.peak = assets;
+            }
+            self.mdd = self.mdd.max(1.0 - assets / self.peak);
+        } else {
+            self.mdd = self.mdd.max(1.0);
+        }
+    }
+}
+
+/// MDD 三分位（P50/P75/P95；type-7 与既有分位同口径，两位小数）。
+pub(crate) fn mdd_percentiles(mdds: &mut Vec<f64>) -> [f64; 3] {
+    mdds.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    [
+        round2_f64(quantile_f64(mdds, 0.5)),
+        round2_f64(quantile_f64(mdds, 0.75)),
+        round2_f64(quantile_f64(mdds, 0.95)),
+    ]
+}
+
+/// MDD 超限概率 P(MDD > t)（严格大于；6 位小数——depletionProb 概率惯例同款）。
+pub(crate) fn drawdown_breach_prob(mdds: &[f64], tol_frac: f64) -> f64 {
+    let n = mdds.iter().filter(|m| **m > tol_frac).count();
+    round6_f64(n as f64 / mdds.len().max(1) as f64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
