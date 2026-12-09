@@ -229,7 +229,7 @@ The interface follows a written design language — “Quiet Ledger” (静水�
 | Framework | React 18 + Vite 6 + TypeScript (`strict`) |
 | UI components | `@arco-design/web-react` (component library, including its built-in icons) |
 | State | zustand |
-| Charts | recharts (Monte Carlo main chart, work-years simulation, rent-out waterfall, scenario overlay, monthly-expense sensitivity tornado; ≈367KB — the second-largest share of the main bundle; replacement assessment in the handover document §9, Chinese) |
+| Charts | self-developed zero-dependency SVG charts (Monte Carlo main chart, work-years simulation, rent-out waterfall, scenario overlay, monthly-expense sensitivity tornado; no third-party chart library — migrated away from Recharts in P19 ①) |
 | i18n | i18next + react-i18next (three locale files with identical key sets) |
 | Compute core | Rust → WASM (wasm-pack `--target web`, JSON in / JSON out): money math via `rust_decimal` (`arbitrary_precision` exact parsing, no f64 round-trips), amortization reference `rust_finprim`, sampling `rand` + `rand_distr` |
 
@@ -392,12 +392,15 @@ What this project **cannot do today, or simplifies on purpose** — please read 
 ## 🙏 Acknowledgements
 
 - **Inspiration video: [《你需要多少钱，才能财富自由？》 ("How much money do you need to be financially free?")](https://www.bilibili.com/video/BV1yUHP6rEYD/) (released 2026-10-24)** — the origin of this project's "480 Rule" baseline. All views and content of the video belong to its original publisher; this project is a learning implementation of the idea and is not affiliated with the video's creator.
-- Open-source components: [@arco-design/web-react](https://github.com/arco-design/arco-design), [rust_decimal](https://github.com/paupino/rust-decimal), [rust_finprim](https://github.com/daneski13/rust-finprim), [wasm-pack](https://github.com/rustwasm/wasm-pack), [Recharts](https://recharts.org), [zustand](https://github.com/pmndrs/zustand).
+- Open-source components: [@arco-design/web-react](https://github.com/arco-design/arco-design), [React](https://github.com/facebook/react), [i18next](https://github.com/i18next/i18next), [zustand](https://github.com/pmndrs/zustand), [rust_decimal](https://github.com/paupino/rust-decimal), [rust_finprim](https://github.com/daneski13/rust-finprim), [wasm-pack](https://github.com/rustwasm/wasm-pack) — see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the full version and license list. Charts are self-developed zero-dependency SVG; no third-party chart library is used.
 - Data: public statistics and institutional publications (see the data-sources table above).
 
-## 📄 License & Terms of Use
+## 📄 License
 
-This project is **for learning purposes only** and ships without an open-source license (all rights reserved). If you reuse the code or the organized data, keep this README's disclaimers and data-source annotations; the video content and third-party data remain the property of their respective rights holders, and any citation must follow the corresponding source's license and terms.
+This project is released under the **[MIT License](LICENSE)** (Copyright (c) 2026 Rethymus). For the exact versions and licenses of the third-party open-source components this project depends on — including the frontend runtime dependencies bundled into `dist/` and the Rust crates compiled into the WASM module — see **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)**. The video content and third-party data remain the property of their respective rights holders, and any citation must follow the corresponding source's license and terms.
+
+> [!IMPORTANT]
+> This tool remains **for learning and personal planning reference only; it does not constitute investment, tax or legal advice.** Numbers can mislead — always combine them with your own situation and professional advice.
 
 ---
 

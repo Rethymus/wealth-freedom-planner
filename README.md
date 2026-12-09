@@ -229,7 +229,7 @@
 | 框架 | React 18 + Vite 6 + TypeScript（`strict`） |
 | UI 组件 | `@arco-design/web-react`（组件库，含内置图标） |
 | 状态管理 | zustand |
-| 图表 | recharts（蒙特卡洛主图、打工模拟、收租瀑布图、情景叠影、月开销敏感性龙卷风图；约 367KB，占主包体积第二大分量，替换评估见交接文档 §9） |
+| 图表 | 自研零依赖 SVG 图表（蒙特卡洛主图、打工模拟、收租瀑布图、情景叠影、月开销敏感性龙卷风图；无第三方图表库依赖，P19 ① 由 Recharts 迁移而来） |
 | 国际化 | i18next + react-i18next（三份语言资源键集一致） |
 | 计算核心 | Rust → WASM（wasm-pack `--target web`，JSON 进 JSON 出）：金额运算 `rust_decimal`（`arbitrary_precision` 精确解析，无 f64 中转）、摊销参考 `rust_finprim`、随机抽样 `rand` + `rand_distr` |
 
@@ -391,12 +391,15 @@ GitHub Pages 设置（一次性，仓库 Settings → Pages）：
 ## 🙏 致谢
 
 - **灵感来源视频：[《你需要多少钱，才能财富自由？》](https://www.bilibili.com/video/BV1yUHP6rEYD/)（2026-10-24 发布）**——本项目「480 法则」基线计算的灵感来源。视频观点与内容版权归原发布者所有；本项目仅为该思路的学习性代码实现，与原视频作者无任何关联。
-- 开源组件：[@arco-design/web-react](https://github.com/arco-design/arco-design)、[rust_decimal](https://github.com/paupino/rust-decimal)、[rust_finprim](https://github.com/daneski13/rust-finprim)、[wasm-pack](https://github.com/rustwasm/wasm-pack)、[Recharts](https://recharts.org)、[zustand](https://github.com/pmndrs/zustand)。
+- 开源组件：[@arco-design/web-react](https://github.com/arco-design/arco-design)、[React](https://github.com/facebook/react)、[i18next](https://github.com/i18next/i18next)、[zustand](https://github.com/pmndrs/zustand)、[rust_decimal](https://github.com/paupino/rust-decimal)、[rust_finprim](https://github.com/daneski13/rust-finprim)、[wasm-pack](https://github.com/rustwasm/wasm-pack)——完整版本与许可清单见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。图表为本项目自研零依赖 SVG 实现，不使用第三方图表库。
 - 数据来源：公开统计数据与各机构公开资料（详见上方数据来源表）。
 
-## 📄 许可与使用限制
+## 📄 许可证
 
-本项目**仅供学习交流使用**，未附带开源许可证（保留所有权利）。如需引用代码或数据整理成果，请保留本 README 的免责声明与数据来源标注；视频内容、第三方数据各自版权归其权利人所有，引用时请遵循相应来源的许可与条款。
+本项目以 **[MIT License](LICENSE)** 开源发布（Copyright (c) 2026 Rethymus）。本项目依赖的第三方开源组件——含打包进 `dist/` 的前端运行时依赖与编译进 WASM 的 Rust crate——其精确版本与许可清单见 **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)**；视频内容、第三方数据各自版权归其权利人所有，引用时请遵循相应来源的许可与条款。
+
+> [!IMPORTANT]
+> 本工具仍**仅供学习交流与个人规划参考，不构成投资、税务或法律建议**。数字会误导，请务必结合自身实际与专业意见做决策。
 
 ---
 
