@@ -154,8 +154,17 @@ interface CalculatorState {
   accExpenseSynced: boolean;
   /** 打工积累两均值（同 mcMeansSynced 机制） */
   accMeansSynced: boolean;
+  /** H-02（2026-12-09 裁定落地）：蒙特卡洛期初资产联动——true（默认）= 跟随自由刻度
+   *  解析（已填「已有资产」取 progressInputs.currentAssets；未填 0 = 未填写哨兵 → 取
+   *  基础模式参考线 criticalValue，wasm 派生、面板经基线预览消费；解析口径单源在
+   *  effectiveInputs.ts resolveMcAssets，锁态零 monteCarloInputs 写入）；false =
+   *  显式解锁独立（解锁动作同时把当刻解析值落入切片，unlockAssetsPatch 快照同构③）。
+   *  分享恢复（applyShareState）：mcAssetsSynced 不入载荷（share.ts / 版本闸本轮零
+   *  触碰）——按「切片资产 ≠ 联动解析值 → 显式自填」在恢复帧推断（详见该处登记）。
+   *  与五组级布尔同族（默认 true 入 businessDefaults、不入 localStorage） */
+  mcAssetsSynced: boolean;
   setSyncFlag: (
-    key: "reverseSynced" | "mcSpendSynced" | "accExpenseSynced" | "accMeansSynced",
+    key: "reverseSynced" | "mcSpendSynced" | "accExpenseSynced" | "accMeansSynced" | "mcAssetsSynced",
     v: boolean,
   ) => void;
   /** 自助抽样收益序列选择 */
@@ -236,6 +245,8 @@ function businessDefaults() {
     mcSpendSynced: true,
     accExpenseSynced: true,
     accMeansSynced: true,
+    // H-02：资产联动默认锁定（与五组级布尔同族默认）
+    mcAssetsSynced: true,
     strategyLegacyNotice: false,
   };
 }
@@ -381,6 +392,21 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
     // state 为恢复切片；规范化信号仅置瞬态标志（不入载荷 / 不入存档、resetEpoch 不变）
     const decoded = decodeShareState(hash);
     if (!decoded) return false;
+    // H-02（2026-12-09 裁定）：mcAssetsSynced 不入载荷（share.ts / 版本闸本轮零触碰、
+    // v8 形状不变）——恢复帧按「切片资产 ≠ 联动解析值 → 视为显式自填（false）」推断，
+    // 防止联动覆盖分享值。联动解析值恢复帧可同步判定的只有「已填已有资产」一态
+    // （resolveMcAssets 态①：progressCurrentAssets > 0 → 解析值 = 已有资产本身）：
+    //  - 切片 ≠ 已有资产 → 发送方显式自填（mcAssetsSynced = false，切片原值呈现）；
+    //  - 切片 == 已有资产 → 联动为恒等（发送方 buildShareState 已把锁态解析值入链）
+    //    → 保持联动（true）。
+    // 「未填」（0 哨兵）态的联动解析值 = 参考线 criticalValue，是 wasm 异步派生输出、
+    // 恢复帧不可同步判定 → 保持联动默认（未填时联动语义即发送方锁态所见值；发送方
+    // 解锁自填且未填已有资产的边角情形接受退化——自填值不随载荷携带，恢复后跟随
+    // 参考线，handover §6.7 独立推导登记）。锁态切片在发送方从不被写入（联动铁律），
+    // 故未填 + 切片 ≠ 参考线 不构成「显式自填」证据。
+    const restoredAssets = decoded.state.monteCarlo.currentAssets;
+    const restoredProgressAssets = decoded.state.progressCurrentAssets;
+    const mcAssetsSynced = !(restoredProgressAssets > 0 && restoredAssets !== restoredProgressAssets);
     set({
       baselineInputs: decoded.state.baseline,
       activePresetId: "custom", // 画像 id 非业务输入，不随链接恢复
@@ -394,6 +420,8 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
       // 本身；与下方 accumulationTargetSynced/pensionMonthsSynced 恢复 false 的历史口径
       // 不同，两套口径并存登记，旧两键本轮零改动——p10fix-spec §3.4 偏差登记）
       ...syncFlagsOf(decoded.state),
+      // H-02：资产联动标志不入载荷——恢复帧按切片资产 vs 联动解析值推断（见上方登记）
+      mcAssetsSynced,
       // P12 v8：组合四键随链接整体恢复（载荷校验已完成；组合权重/相关为发送方显式
       // 输入面——不随链接恢复即发送方所见 ≠ 接收方所得）；monteCarlo 切片以载荷值
       // 恢复，drawdownTolerancePct 0 = 未启用 → 不落键（引擎 (0,100] 域校验拒 0）
@@ -431,7 +459,17 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
       reverse: s.reverseInputs,
       loan: s.loanInputs,
       rental: s.rentalInputs,
-      monteCarlo: s.monteCarloInputs,
+      // H-02：mcAssetsSynced 锁态且已填已有资产时，把当刻联动解析值（= 已有资产，
+      // resolveMcAssets 态①同步可判定部分）写入载荷 monteCarlo 切片——接收端无法从
+      // 载荷重算锁态显示值（参考线 criticalValue 是 wasm 派生输出，非载荷键；本键又
+      // 不入载荷），「发送方所见 = 接收方所得」只能经切片值承载。未填（0 哨兵）态
+      // 不可同步判定 → 切片原样（接收端保持联动默认，恢复后显示参考线——见
+      // applyShareState 登记）。有意偏离 P10fix「锁态派生值不入载荷」先例（该先例
+      // 以载荷标志 + baseline 重算承载；本键无载荷标志，偏差随 H-02 独立推导登记）
+      monteCarlo:
+        s.mcAssetsSynced && s.progressInputs.currentAssets > 0
+          ? { ...s.monteCarloInputs, currentAssets: s.progressInputs.currentAssets }
+          : s.monteCarloInputs,
       monteCarloReturnMode: s.monteCarloReturnMode,
       monteCarloSeriesId: s.monteCarloSeriesId,
       mcMeansSynced: s.mcMeansSynced, // P10 v6：口径标志入载荷（锁态派生值随 baseline 入链，两处一致）

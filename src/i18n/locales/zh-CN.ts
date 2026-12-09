@@ -635,6 +635,9 @@ const zhCN = {
     meanSyncLockAria: "跟随核心参数，点击解锁",
     meanSyncHint: "跟随基础模式核心参数；锁态显示与运行值随核心参数同步",
     meanSyncRestore: "恢复跟随核心参数",
+    // H-02 新键（2026-12-09：期初资产联动锁态 hint；锁标 aria / 恢复钮三语键复用
+    // mc.meanSync* 同族——降档登记）
+    assetsSyncHint: "跟随自由刻度已有资产；未填写时取参考线；解锁后可自填",
     // P12 §3.1 MC 面板四键（MDD 读数行 + 容忍阈值；复用 mc 命名空间）
     drawdownTitle: "最大回撤分布",
     drawdownTolerance: "回撤容忍阈值 %",

@@ -229,17 +229,42 @@ try {
     }
   }
 
-  // 6. 风险空态→结果槽高稳定 + 调试残留
+  // 6. 风险首屏自动评估（H-02）+ 结果态槽不裁切 + 手动主路径 + 调试残留
+  // （H-02 裁定 2026-12-09：首屏 = 自动评估「我的计划」结果，原「空态→结果槽高稳定」
+  //   的空态前提不再成立——几何断言改为结果态槽不裁切，语义不放松；空态组件仅
+  //   计算不可用/退化解形保留。手动运行仍是主路径，自动后重跑照常断言。）
   {
     const { context, page } = await newPage({ width: 1536, height: 758 });
     await goto(page, "risk");
-    const emptyH = await page.locator(".wf-slot").first().evaluate((el) => el.clientHeight);
-    await page.getByRole("button", { name: /运行模拟/ }).first().click();
-    await page.waitForSelector(".wf-mc-progress", { timeout: 15000 });
+    // 首屏自动评估：无任何点击，结果读数槽（耗尽概率行）自行出现
+    await page.waitForSelector(".wf-mc-progress", { timeout: 20000 });
     await page.waitForFunction(() => document.querySelector(".wf-mc-progress")?.textContent?.includes("耗尽"), null, { timeout: 15000 });
     await page.waitForTimeout(500);
-    const resultH = await page.locator(".wf-slot").first().evaluate((el) => el.clientHeight);
-    check("风险空态→结果槽高稳定", Math.abs(emptyH - resultH) <= 1, `${emptyH} → ${resultH}`);
+    const autoState = await page.evaluate(() => ({
+      progress: Boolean(document.querySelector(".wf-mc-progress")),
+      emptyStage: document.querySelectorAll(".wf-empty-stage").length,
+      emptyDescription: [...document.querySelectorAll(".wf-empty-stage-desc")].filter((el) => el.getBoundingClientRect().width > 0).length,
+    }));
+    check("风险首屏自动评估（无点击出结果读数）", autoState.progress, JSON.stringify(autoState));
+    check("首屏无空态组件（EmptyCompanion/stage 退役为异常态）", autoState.emptyStage === 0 && autoState.emptyDescription === 0, JSON.stringify(autoState));
+    // 结果态槽不裁切（原空态几何检查的结果态等价——读数固定区 + 结果槽滚动域收口）
+    const slotClip = await page.locator(".wf-slot").first().evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight, h: el.clientHeight }));
+    check("结果态槽不裁切", slotClip.sh <= slotClip.ch + 1, JSON.stringify(slotClip));
+    // 手动运行仍是主路径：自动评估后手动重跑照常（同一 run 处理函数，loading→落定）
+    await page.getByRole("button", { name: /运行模拟/ }).first().click();
+    let sawRunning = true;
+    try {
+      await page.waitForSelector(".wf-mc-running", { timeout: 3000 });
+    } catch {
+      sawRunning = false; // 模拟快于观测窗——以落定态与错误面复核兜底，不放松判定
+    }
+    await page.waitForFunction(() => !document.querySelector(".wf-mc-running"), null, { timeout: 20000 });
+    await page.waitForTimeout(300);
+    const rerunState = await page.evaluate(() => ({
+      progress: Boolean(document.querySelector(".wf-mc-progress")),
+      errors: document.querySelectorAll(".arco-alert-error").length,
+    }));
+    check("手动运行仍是主路径（自动评估后可重跑）", rerunState.progress && rerunState.errors === 0, `loading 观测=${sawRunning} ${JSON.stringify(rerunState)}`);
     const debug = await page.evaluate(() => ["__wfF", "__wfR", "__wfM", "__wfK"].filter((k) => k in window));
     check("无 P16 调试全局变量", debug.length === 0, debug.join(","));
     await context.close();

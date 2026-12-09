@@ -711,6 +711,9 @@ const en = {
     meanSyncLockAria: "Follows core parameters; click to unlock",
     meanSyncHint: "Tracks the basic-mode core parameters; while locked, display and run values follow them",
     meanSyncRestore: "Restore core-parameter sync",
+    // H-02 新键（2026-12-09：期初资产联动锁态 hint；锁标 aria / 恢复钮三语键复用
+    // mc.meanSync* 同族——降档登记）
+    assetsSyncHint: "Follows freedom-page assets, or the reference line when unset; unlock to edit",
     // P12 §3.1 MC panel keys (MDD readout row + tolerance; reuses mc namespace)
     drawdownTitle: "Max drawdown distribution",
     drawdownTolerance: "Drawdown tolerance %",

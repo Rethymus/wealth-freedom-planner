@@ -578,6 +578,9 @@ const zhHant = {
     "meanSyncLockAria": "跟隨核心參數，點擊解鎖",
     "meanSyncHint": "跟隨基礎模式核心參數；鎖態顯示與運行值隨核心參數同步",
     "meanSyncRestore": "恢復跟隨核心參數",
+    // H-02 新鍵（2026-12-09：期初資產聯動鎖態 hint；鎖標 aria / 恢復鈕三語鍵復用
+    // mc.meanSync* 同族——降檔登記）
+    "assetsSyncHint": "跟隨自由刻度已有資產；未填寫時取參考線；解鎖後可自填",
     // P12 §3.1 MC 面板四鍵（MDD 讀數行 + 容忍閾值；復用 mc 命名空間）
     "drawdownTitle": "最大回撤分佈",
     "drawdownTolerance": "回撤容忍閾值 %",

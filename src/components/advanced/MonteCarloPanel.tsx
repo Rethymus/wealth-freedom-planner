@@ -7,13 +7,19 @@
  * P2 新增（docs/p2-spec.md §2.4 / §3.4 / §6.5 / §6.6）：支取策略三选一与策略参数、
  * 初始支取率与末年支取额三分位行、序列风险对照子区（确定性，组件本地状态不入 store）、
  * 图表 role="img" + aria 汇总句、未运行空态改用 Empty 组件。
+ * H-02（2026-12-09 裁定落地）：首屏自动评估——首次挂载自动 run() 一次（结果即
+ *   「我的计划」评估；只跑一次 ref 守卫，StrictMode 双挂载安全），空态组件仅保留给
+ *   计算不可用/退化解形；手动运行仍是主路径。期初资产联动 mcAssetsSynced（已填
+ *   「已有资产」取自由刻度值 / 未填取基础模式参考线 / 解锁切片直通——解析口径单源
+ *   effectiveInputs.ts resolveMcAssets）。
  * 文案经 react-i18next 三语化；纵轴「万」刻度随语言切换（英文为 ×10k）。
  */
 import {Alert, Button, Descriptions, Empty, Grid, Progress, Radio, Select, Spin, Switch, Typography} from "@arco-design/web-react";
 import { IconLock } from "@arco-design/web-react/icon";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  calcBaseline,
   calcMonteCarlo,
   calcMonteCarloBootstrap,
   calcSequence,
@@ -31,13 +37,13 @@ import type { IndexId, MonteCarloReturnMode } from "../../data/indexSeries";
 import { seriesFreshnessHint } from "../../data/freshness";
 import type { MonteCarloOutput, SequenceDirection, SequenceSimOutput, WithdrawalStrategy } from "../../wasm/bridge";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
-import { effectiveMonteCarlo } from "../../store/effectiveInputs";
+import { effectiveMonteCarlo, resolveMcAssets, unlockAssetsPatch } from "../../store/effectiveInputs";
 import { SvgLineChart } from "../charts/SvgCharts";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField, PathsField, PercentField } from "../fields";
 import { SegBar, SlotBox, SlotPager } from "../slots";
 import { EmptyRulerArt } from "../EmptyRuler";
 import EmptyCompanion from "../EmptyCompanion";
-import { useAnimatedNumber, useChartMetrics, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "../hooks";
+import { useAnimatedNumber, useChartMetrics, useFinanceCall, useIsNarrowViewport, useMoney, usePrefersReducedMotion, useShortViewport, useVeryShortViewport } from "../hooks";
 
 const { Text } = Typography;
 const { Col } = Grid;
@@ -99,16 +105,34 @@ export default function MonteCarloPanel() {
    *  effectiveInputs.ts，零面板切片写入） */
   const mcSpendSynced = useCalculatorStore((s) => s.mcSpendSynced);
   const setSyncFlag = useCalculatorStore((s) => s.setSyncFlag);
+  /** H-02（2026-12-09 裁定落地）：期初资产联动（mcAssetsSynced 同构推广；解析口径
+   *  单源 effectiveInputs.ts resolveMcAssets——已填「已有资产」取自由刻度
+   *  progressInputs.currentAssets、未填（0 = 未填写哨兵）取基础模式参考线
+   *  criticalValue、解锁切片直通；锁态零 monteCarloInputs 写入）。参考线 criticalValue
+   *  是 wasm 派生输出——与 AccumulationPanel effectiveTarget「基线预览」同口径消费
+   *  （useFinanceCall 轻量预览，不写任何面板输入），预览未就绪/退化回落切片原值 */
+  const mcAssetsSynced = useCalculatorStore((s) => s.mcAssetsSynced);
+  const progressInputs = useCalculatorStore((s) => s.progressInputs);
+  const baselinePreview = useFinanceCall(() => calcBaseline(baseline), [baseline]);
+  const resolvedAssets = resolveMcAssets(
+    progressInputs.currentAssets,
+    baselinePreview.result?.ok ? baselinePreview.result.data.criticalValue : null,
+    inputs.currentAssets,
+  );
   /** 锁态运行提交帧：两均值 + 年支出取 baseline 现值（inflationMean 两模式都参与正态
    *  抽样故两模式都覆盖；returnMean 仅 normal 消费，bootstrap 下传入无害——分布由
    *  所选序列决定）。P10fix：内联派生式收编进 effectiveInputs.ts 纯函数模块
-   *  （check-param-sync 机制 A 可直载断言的同一真源） */
+   *  （check-param-sync 机制 A 可直载断言的同一真源）。H-02：assets 在 mcAssetsSynced
+   *  锁态传当刻解析值（三态①②），解锁缺省 undefined（三态③切片直通） */
   const effectiveInputs = effectiveMonteCarlo(inputs, baseline, {
     means: mcMeansSynced,
     spend: mcSpendSynced,
+    assets: mcAssetsSynced ? resolvedAssets : undefined,
   });
   /** 解锁（显式动作）：口径标志置 false + 当刻核心值落入切片（回场值即所见值，无错位；
-   *  mcMeansSynced 模板要素③——解锁快照内联当刻核心值字面量，P10fix §9.2 降档登记） */
+   *  mcMeansSynced 模板要素③——解锁快照内联当刻核心值字面量，P10fix §9.2 降档登记；
+   *  H-02 资产解锁例外：解析值依赖异步参考线预览、无法内联字面量，经模块
+   *  unlockAssetsPatch 快照落切片） */
   const unlockMeans = () => {
     setMcMeansSynced(false);
     setInputs({ nominalReturnMeanPct: baseline.nominalReturnPct, inflationMeanPct: baseline.inflationPct });
@@ -116,6 +140,10 @@ export default function MonteCarloPanel() {
   const unlockSpend = () => {
     setSyncFlag("mcSpendSynced", false);
     setInputs({ annualSpend: baseline.monthlyExpense * 12 });
+  };
+  const unlockAssets = () => {
+    setSyncFlag("mcAssetsSynced", false);
+    setInputs(unlockAssetsPatch(resolvedAssets));
   };
   /** 锁标（解锁触发点；两均值字段共用同一按钮元素）＋ 锁态 hint/suffix 常量（三处复用） */
   const lockButton = (
@@ -141,6 +169,17 @@ export default function MonteCarloPanel() {
       onClick={unlockSpend}
     />
   );
+  /** 期初资产锁标（H-02；aria 三语键复用 mc.meanSyncLockAria——年支出锁标同类降档登记） */
+  const assetsLockButton = (
+    <Button
+      size="mini"
+      type="text"
+      className="wf-pressable"
+      aria-label={t("mc.meanSyncLockAria")}
+      icon={<IconLock />}
+      onClick={unlockAssets}
+    />
+  );
   const displayCode = useCalculatorStore((s) => s.currency.display);
   const colorBlindFriendly = useCalculatorStore((s) => s.colorBlindFriendly);
   const theme = useCalculatorStore((s) => s.theme);
@@ -164,13 +203,25 @@ export default function MonteCarloPanel() {
    *  150 档全收口（终验探针逐页零溢出）；768 档不触发、渲染零变化。 */
   const isShortMc = useShortViewport();
   const isVeryShortMc = useVeryShortViewport();
-  const mcChartH = isCompact ? (isShortMc ? 150 : 180) : isVeryShortMc ? 150 : 240;
+  /** H-02 验收逐页走查补档（2026-12-09）：紧档深矮 150→130——首屏自动评估后结果态
+   *  可从默认页翻到图页/MDD 页，en 320×568 实测图页 498>321（读数表常驻块 179 +
+   *  图 150 + 注 119 + 分页器 44）；配合读数表在图/MDD 页让位（descCompactYields）
+   *  后 130 档 zh/en 全收口（图页 248/299 ≤ 321，余量 ≥22px）。375×667 同档更裕；
+   *  ≥768 与非紧档零变化。 */
+  const mcChartH = isCompact ? (isShortMc ? 130 : 180) : isVeryShortMc ? 150 : 240;
   /** P16 §2.2 深矮档读数页细分（320×568 实测：p0 254>238 / p1 289>238——统计行组与
    *  策略口径说明在窄视口逐行折行爆高）：4 页 → 6 页，映射 p0a/p0b/p1a/p1b/chart/mdd；
    *  非深矮档 4 页既有语义零变化（映射同页折叠）。 */
   const roPage = isVeryShortMc
     ? { p0a: 0, p0b: 1, p1a: 2, p1b: 3, chart: 4, mdd: 5, total: 6 }
     : { p0a: 0, p0b: 0, p1a: 1, p1b: 1, chart: 2, mdd: 3, total: 4 };
+  /** H-02 验收逐页走查裁定（2026-12-09 首版；2026-12-10 全量矩阵二次修正）：紧档深矮
+   *  档下读数表不再常驻全部结果页——只在 p0b/p1a/p1b 读数页渲染（p0a = 耗尽概率
+   *  独立页；图/MDD 页继续让位）。首版只让位图/MDD 页在 risk 宿主（320×568 槽 321）
+   *  过关，pro 宿主同视口槽 265 下 p0a 共页 296>265（en 纵排块 179；zh 262 靠 3px
+   *  侥幸）——分页器与操作行相交，330 主组三度判挂。两宿主双语言裕量 ≥34px；
+   *  ≥768 与非深矮档零变化（「头条三分位恒在」语义在桌面档维持）。 */
+  const descCompactYields = isCompact && isVeryShortMc;
 
   const [result, setResult] = useState<FinanceResult<MonteCarloOutput> | null>(null);
   const [running, setRunning] = useState(false);
@@ -267,17 +318,19 @@ export default function MonteCarloPanel() {
 
   /** 序列年储蓄口径的滚动（runSequenceRolling 契约仅定义支取口径签名；验收 #7 要求
    *  两模式 × 两方向，积累口径滚动在此按同一编排循环 calcSequence 后复用
-   *  selectFateWindows 选取——选取口径单一实现，不重复推导） */
+   *  selectFateWindows 选取——选取口径单一实现，不重复推导）。
+   *  H-02：期初资产取有效输入（mcAssetsSynced 派生值）——序列对照与主模拟同一
+   *  「我的计划」起点，锁态不再读切片残留值 */
   const runSeqRolling = async (): Promise<FinanceResult<{
     windows: FateWindow[];
     bestIndex: number;
     medianIndex: number;
     worstIndex: number;
   }>> => {
-    const annualSpend = inputs.currentAssets * (seqRate / 100);
+    const annualSpend = effectiveInputs.currentAssets * (seqRate / 100);
     const annualSaving = seqDirection === "withdrawal" ? 0 : seqSaving;
     if (seqDirection === "withdrawal") {
-      return runSequenceRolling(seqSeries, seqSeriesMeta.firstYear, seqWindowYears, inputs.currentAssets, annualSpend);
+      return runSequenceRolling(seqSeries, seqSeriesMeta.firstYear, seqWindowYears, effectiveInputs.currentAssets, annualSpend);
     }
     const windows: FateWindow[] = [];
     for (let start = 0; start + seqWindowYears <= seqSeries.length; start += 1) {
@@ -285,7 +338,7 @@ export default function MonteCarloPanel() {
         series: seqSeries.slice(start, start + seqWindowYears),
         years: seqWindowYears,
         direction: "accumulation",
-        currentAssets: inputs.currentAssets,
+        currentAssets: effectiveInputs.currentAssets,
         annualSpend: 0,
         annualSaving,
       });
@@ -318,8 +371,8 @@ export default function MonteCarloPanel() {
       runSequenceReorder(
         seqSeries,
         seqDirection,
-        inputs.currentAssets,
-        inputs.currentAssets * (seqRate / 100),
+        effectiveInputs.currentAssets,
+        effectiveInputs.currentAssets * (seqRate / 100),
         seqSaving,
       )
         .then((r) =>
@@ -354,6 +407,31 @@ export default function MonteCarloPanel() {
       )
       .finally(() => setRunning(false));
   };
+
+  // ---------------------------------------------------------------------------
+  // H-02 首屏自动评估（2026-12-09 裁定；推翻 p16-spec §8-C5「不自动运行」空态首屏）：
+  // 首次挂载（result === null 且非 running）自动 run() 一次——结果即「我的计划」评估。
+  // 就绪口径沿用既有机制、不另造轮询：wasm/finance 就绪由 service 层 invoke() 内部
+  // await ensureInit 承载（finance.ts 懒加载单通道）；资产联动需要参考线时
+  // （mcAssetsSynced 锁态 ∧ 未填已有资产）以 baselinePreview 落定为门——同一 ensureInit
+  // 通道的轻量 calculate_baseline，成功或失败都算就绪（失败回落切片值，不悬置首屏）。
+  // 只跑一次守卫（autoRanRef，StrictMode 双挂载安全：ref 跨双 effect 存续）；
+  // 手动运行仍是主路径——自动运行只是首屏默认，重跑 / 改参后运行行为与现状一致；
+  // 语言 / 币种切换不触发（守卫只看挂载帧，effect 不依赖 i18n / currency）。
+  // 空态组件（EmptyCompanion / Empty stage）仅保留给计算不可用（notReady / 引擎错误）
+  // 与退化解形，不再作为默认首屏。
+  // ---------------------------------------------------------------------------
+  const autoRanRef = useRef(false);
+  const assetsNeedsReference = mcAssetsSynced && progressInputs.currentAssets <= 0;
+  useEffect(() => {
+    if (autoRanRef.current) return;
+    if (result !== null || running) return;
+    if (assetsNeedsReference && baselinePreview.result === null) return;
+    autoRanRef.current = true;
+    run();
+    // deps = 守卫链输入（挂载帧 + 参考线落定帧触发；run 读当刻渲染闭包的有效输入）。
+    // 由调用方显式给出（长度在调用点固定），此处禁用 exhaustive-deps 检查
+  }, [result, running, assetsNeedsReference, baselinePreview.result]);
 
   /** 50 条抽样路径 + 逐年中位数 → 图表数据（数值经 convert 换算到展示币种） */
   const chartData: ChartRow[] = useMemo(() => {
@@ -406,11 +484,13 @@ export default function MonteCarloPanel() {
   const animatedMedianTerminal = useAnimatedNumber(data?.medianTerminal ?? 0, undefined, hostRef);
   /** 图表实际绘制的路径条数（契约 50 条；按返回数据兜底） */
   const chartPathCount = data ? Math.min(MAX_CHART_PATHS, data.samplePaths.length) : 0;
-  /** 初始支取率（输入侧实时）= 有效年支出（基期）÷ 当前资产；currentAssets = 0 显示
-   *  「—」（除零防护）。P10fix：年支出经 mcSpendSynced 派生（effectiveInputs 同源） */
+  /** 初始支取率（输入侧实时）= 有效年支出（基期）÷ 有效当前资产；有效资产 = 0 显示
+   *  「—」（除零防护）。P10fix：年支出经 mcSpendSynced 派生（effectiveInputs 同源）；
+   *  H-02：期初资产经 mcAssetsSynced 派生（分母与运行提交帧同一解析值，锁态显示与
+   *  运行不分叉） */
   const initialRateText =
-    inputs.currentAssets > 0
-      ? `${formatNumber((effectiveInputs.annualSpend / inputs.currentAssets) * 100, 2)}%`
+    effectiveInputs.currentAssets > 0
+      ? `${formatNumber((effectiveInputs.annualSpend / effectiveInputs.currentAssets) * 100, 2)}%`
       : "—";
 
   /** F1 支出口径一致性：MC「年支出（基期）」≠ 自由刻度「每月开销」×12 时给字段警示 +
@@ -669,14 +749,20 @@ export default function MonteCarloPanel() {
       <FieldRow className="wf-slot-row">
         {safeParamPage === (isCompact ? 1 : 0) ? (
           <>
+        {/* H-02 期初资产锁态字段形态（形态复制 #11/#12 mcMeansSynced 模板）：锁态
+            disabled + 解析值直显（已填已有资产 / 未填取参考线）+ 尾部锁标；解锁态 →
+            现字段原样可编（unlockAssets 快照落切片）。预览未就绪时回落切片原值显示
+            （resolveMcAssets 态②退化分支，AccumulationPanel effectiveTarget 同口径） */}
         <AmountField
           label={t("mc.currentAssets")}
           tooltip={t("mc.currentAssetsTooltip")}
-          value={inputs.currentAssets}
+          value={effectiveInputs.currentAssets}
           onChange={(v) => setInputs({ currentAssets: v })}
+          disabled={mcAssetsSynced}
           prefix={symbol}
-          suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
+          suffix={mcAssetsSynced ? assetsLockButton : displayCode === "CNY" ? t("units.yuan") : undefined}
           convertRate={rate}
+          hint={isCompact ? undefined : mcAssetsSynced ? t("mc.assetsSyncHint") : undefined}
         />
         {/* P10fix §3.2 普查 #10：锁态字段形态（disabled + 派生值直显 + 尾部锁标，
             形态复制 #11/#12 mcMeansSynced 模板）；解锁态 → 现字段原样可编 + 不一致警示 */}
@@ -826,6 +912,13 @@ export default function MonteCarloPanel() {
           既有 mc.meanSync* 三键维持原样不迁移，§11.2 登记） */}
       {!mcSpendSynced ? (
         <Button size="small" onClick={() => setSyncFlag("mcSpendSynced", true)} className="wf-pressable">
+          {t("mc.meanSyncRestore")}
+        </Button>
+      ) : null}
+      {/* H-02：期初资产一键恢复联动（三语键共用 mc.meanSyncRestore——年支出恢复钮同类
+          降档登记；恢复后字段显示即解析值，外部值重挂载机制刷新显示） */}
+      {!mcAssetsSynced ? (
+        <Button size="small" onClick={() => setSyncFlag("mcAssetsSynced", true)} className="wf-pressable">
           {t("mc.meanSyncRestore")}
         </Button>
       ) : null}
@@ -1070,10 +1163,23 @@ export default function MonteCarloPanel() {
             />
           </div>
           ) : null}
+          {/* H-02 验收修复（2026-12-09）：结果态读数表窄档纵排——:191 既有设计意图
+              （「窄视口下统计 Descriptions 切纵向堆叠，避免长 label 挤压数值列」）
+              此前未接线（写死 horizontal），320×568 首屏自动评估后标签列被值列
+              squeeze 成一字一行（槽 445>321、哨兵触发；en 同根因 343>321）。
+              isNarrow <768 与 global.css ≤767.9 兜底档同界；≥768 桌面档零变化。 */}
+          {/* H-02 验收二次修正（2026-12-10，全量矩阵抓出）：紧档深矮档读数表只在
+              p0b/p1a/p1b 三个读数页渲染——首版规则（图/MDD 页让位）在 risk 宿主槽
+              （320×568 = 321px）过关，但 pro 宿主同视口槽仅 265px：p0a 进度条 + 纵排
+              读数表 en 179 + 分页器 ≈ 296 > 265（zh 145 → 262 靠 3px 侥幸），分页器
+              span 被推出槽底与 wf-mc-actions 操作行相交（330 主组 radio:4/6 + 存档
+              radio:10 同一状态三度判挂）。p0a 让位后进度条页 ≈110、读数页 ≤231，
+              两宿主双语言裕量 ≥34px；≥768 与非深矮档零变化。 */}
+          {(!descCompactYields || outPage === roPage.p0b || outPage === roPage.p1a || outPage === roPage.p1b) ? (
           <Descriptions
             {...tbl}
             className="wf-mc-desc"
-            layout="horizontal"
+            layout={isNarrow ? "vertical" : "horizontal"}
             style={{ marginTop: 8 }}
             data={outPage === roPage.p0b ? [
               { label: t("mc.medianTerminal"), value: <Text bold className="wf-nowrap">{money(animatedMedianTerminal)}</Text> },
@@ -1086,8 +1192,11 @@ export default function MonteCarloPanel() {
                 label: `${t("mc.paths")} / ${t("mc.years")}`,
                 value: t("mc.pathsYears", { paths: formatNumber(inputs.paths, 0), years: inputs.years }),
               },
-            ] : outPage === roPage.p1a ? [
-              /* P2-F1 §2.4 ④：初始支取率（输入侧实时；策略任意模式均显示；0 资产除零防护） */
+            ] : outPage === roPage.p1b ? [
+              /* P2-F1 §2.4 ④：初始支取率（输入侧实时；策略任意模式均显示；0 资产除零防护）。
+                 L-18（H-02 验收发现 2026-12-09）：此处条件曾误写 roPage.p1a 与上一分支
+                 重复——死分支致本行自 P2-F1 起从未渲染；改 p1b 后按设计在 p1b 页
+                 （非深矮档与 p1a 同页并存，深矮/超矮档独立成页）真正出现。 */
               {
                 label: (
                   <span>
@@ -1104,6 +1213,7 @@ export default function MonteCarloPanel() {
               { label: t("mc.withdrawalP95"), value: money(data.withdrawalP95) },
             ]}
           />
+          ) : null}
           {/* P2-F1 §2.4 ⑤ / P5 §5 冗长治理：策略口径压 ≤1 行短句内联，全文（2 段拼接键）
               进 FieldTip（阈值带 / 余额比例 / 算术锚三段声明全文保留）——结果态页 1 */}
           {outPage === roPage.p1b ? (
@@ -1247,7 +1357,10 @@ export default function MonteCarloPanel() {
 
       {/* 结果操作行恒占位：空态 visibility hidden，保证空态→结果态槽高变化 0。 */}
       <div className="wf-mc-actions" data-hidden={data ? undefined : "true"} aria-hidden={data ? undefined : true}>
-        {data ? <EmptyCompanion label={t("mc.companionLabel")} pulse={companionPulse} /> : null}
+        {/* H-02 验收补齐（2026-12-09）：结果态伙伴补 follow——首屏自动评估后伙伴常驻
+            结果态，≤3px 指针跟随作为伙伴性格在两态统一（空态/结果态同款），也使
+            check-p17-motion §3「伙伴指针跟随」断言在结果态首屏下语义不变 */}
+        {data ? <EmptyCompanion label={t("mc.companionLabel")} follow pulse={companionPulse} /> : null}
         <Button type="primary" loading={running} onClick={run} disabled={running} className="wf-pressable">
           {t("mc.run")}
         </Button>

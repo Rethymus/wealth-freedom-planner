@@ -186,6 +186,10 @@ const BUDGET = [
   // 标签页超长截断（省略号）是浏览器自身行为、非本应用版面单行约束——登记口径取
   // 三语实测值即守成上限（再增长即挂），hard 档。
   { key: "app.docTitle", limits: [8, 8, 25], hard: true, why: "L-15 浏览器标签页标题（三语实测值即守成上限：CJK 8 字 / en 25 字符）" },
+  // —— H-02 期初资产联动（docs/handover.md §6.7，2026-12-09）——
+  // mc.assetsSyncHint：MC 面板当前资产字段锁态 hint（≥768 非紧档渲染、hint 行可折行，
+  // 与 mc.meanSyncHint 同槽位档）；登记口径取三语实测值即守成上限（再增长即挂），hard 档。
+  { key: "mc.assetsSyncHint", limits: [26, 26, 77], hard: true, why: "H-02 资产锁态 hint（三语实测值即守成上限：CJK 26 字 / en 77 字符；hint 行折行档）" },
   // 不设短键的三处（en 全称自身即短或两行夹紧已完整，接线处注记）：insights.entryEvidence
   // （en 全称 "Evidence" 8 字符，其余四段短形态让位后 flex 内容宽恒可容）、
   // atlas.lifeGroupAsset（"Assets" 即全称）、advanced.scenarioTitle（"Scenarios" 即全称）。

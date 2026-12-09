@@ -230,6 +230,8 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 | L-15 | 文档标题未本地化：英文与繁中下浏览器标签页仍显示「财富自由规划工具」（`index.html` 的 `<title>` 是静态中文）。 | P18 ⑦ |
 | L-16 | 英文情景名称输入框的占位符被截断：`Scenario name, e.g. Frugal editio`（输入框可视宽 214px；中文不截）。 | **P19 ⓪ 修复并上线（见 §6.4）**：输入框宽 `min(300px, 100%)` |
 | L-17 | 情景对比页的「导出图片」是可用按钮，但底色与文字色和禁用态的分页箭头相同（`rgb(78,89,105)` / `rgb(242,243,245)`），看起来像不可点（英文 1536×758、中文 1366×635 实测 DOM：`disabled: false`）。 | 登记（设计判断，P23） |
+| L-18 | MC 结果读数表三元链条件误重（两分支同为 `roPage.p1a`）——「初始支取率」行是死分支，自 P2-F1 设计起从未渲染过任何视口。 | **H-02 批修复（见 §6.7 验收修正）**：条件改 `roPage.p1b`，行在 p1b 页真实出现（320×568 zh/en 亲读截图：2.19% = 35,880 ÷ 参考线 1,635,200，恰为 H-02 联动口径自证） |
+| L-19 | MC 结果态窄档逐页溢出族（H-02 首屏化才整体暴露；P16 §2.2 当年仅实测 p0/p1 两页）：① 320×568 读数表常驻块被值列 squeeze 成一字一行（zh 445>321、en 343>321、哨兵触发）；② 图页 zh 413>321 / en 498>321、MDD 页 en 357>321；③ **二次修正（全量矩阵抓出）**：pro 宿主同视口槽仅 265px（risk 宿主 321），p0a 共页态 en 296>265（zh 262 靠 3px 侥幸）——分页器 span 推出槽底与 wf-mc-actions 相交，330 主组 radio:4/6 与存档 radio:10 同一状态三度判挂。 | **H-02 批修复（见 §6.7 验收修正）**：① `<768` 纵排接线（`:191` 既有设计意图落地）；② 紧档深矮档读数表**只在 p0b/p1a/p1b 读数页渲染**（p0a = 耗尽概率独立页、图/MDD 页让位，两宿主双语言裕量 ≥34px）+ 图 150→130；新常驻探针 `verify-h02-pages.mjs`（4 种子 × 全部 6 页 = 24 页态）逐页守收口 |
 
 ### 6.1 本轮修复记录（2026-12-04）
 
@@ -443,6 +445,42 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 - **验证**：合并树静态门禁全绿；存档段独立探针 **60/60**（另一份同口径探针）；`check-functional` **94 项 0 失败**；M-01 窄屏探针回归**判挂 0**；全量门禁 15 步 0 失败 + `check:motion` 修复后复跑 **46 项 0 失败**（`zeroscroll --full`：330 组 0 失败 + 存档段 60 组 0 失败）。三张视觉截图亲读（千分位 / 口径成对 / 读数去重 + 缺字）。
 - **体积**：dist **1,621,598 B（余量 378,402 B）**。
 - **P20 规范草案**：`docs/p20-spec.md`（348 行，五批施工划分，总字节预算 ≈35–40 KB；含 handover §9.5「风险页 modelBody」表述勘误——模型卡实际在原理档案）。
+
+### 6.7 H-02 裁定落地（2026-12-09）：风险实验室首屏默认评估「我的计划」
+
+用户已授权主会话自行拍板的裁定（§9.4 第 5 项），本轮落地。**有意语义变更，硬约束 3 独立推导登记如下。**
+
+**裁定内容（三件套）**：
+
+1. **新增联动 `mcAssetsSynced`（默认 true，store businessDefaults 在册、不入 localStorage）**：蒙特卡洛期初资产不再用写死的切片默认 500,000——
+   - 已填「已有资产」（freedom 页 `progressInputs.currentAssets` > 0）→ 取已有资产；
+   - 未填（0 = 未填写哨兵语义，PROGRESS_DEFAULTS / 进度环隐藏同口径）→ 取自由刻度参考线 `criticalValue`（语义：假设攒到目标后退休，评估该计划可持续性）；参考线是 wasm 派生输出（`calculate_baseline`），面板经 `useFinanceCall(() => calcBaseline(baseline))` 基线预览消费（AccumulationPanel `effectiveTarget` 同口径；预览未就绪/退化回落切片原值，不猜值）；
+   - 解锁可自填：`unlockAssetsPatch(resolvedAssets)` 把当刻解析值落入切片（unlockMeans 模板③同构；解析值依赖异步预览，故为单字段快照函数而非内联字面量——P10fix §9.2 降档登记的例外，已在 effectiveInputs.ts 注释登记）；锁/解锁 UI +1（当前资产字段锁态 disabled + 解析值直显 + 尾部锁标，锁标 aria 与恢复钮三语键复用 `mc.meanSync*` 同族——年支出锁标同类降档登记）；「5 synced」组级布尔聚合扩为六（`setSyncFlag` 白名单 +1），派生口径单源 `effectiveInputs.ts`（`MonteCarloSyncOptions.assets` + `resolveMcAssets` 三态解析）。
+   - 同面板一致性跟随：初始支取率分母、序列风险对照的期初资产改用有效输入的 `currentAssets`（与主模拟同一「我的计划」起点；此前读切片残留值）。
+2. **首屏自动评估**：`MonteCarloPanel` 首次挂载（`result === null` 且非 running）自动 `run()` 一次，结果即「我的计划」评估。就绪口径沿用既有机制、零自造轮询：wasm 就绪由 service 层 `invoke()` 内部 `await ensureInit` 承载（finance.ts 懒加载单通道）；资产联动需要参考线时（锁态 ∧ 未填已有资产）以基线预览落定为门（成功或失败都算就绪）。只跑一次守卫 `autoRanRef`（StrictMode 双挂载安全）；手动运行仍是主路径（重跑 / 改参后运行与现状一致）；语言 / 币种切换不触发。空态组件（EmptyCompanion / Empty stage）退役为计算不可用（notReady / 引擎错误）与退化解形专用，不再作为默认首屏——**推翻 §7 所引 [p16-spec.md](p16-spec.md) §8-C5「空态保留、不自动运行」裁决**（§7 该行按维护规则待下轮收口时改写）。
+3. **分享链接恢复（`applyShareState`）**：`mcAssetsSynced` 不入载荷（share.ts / 版本闸 v8 本轮零触碰）。恢复帧按「切片资产 ≠ 联动解析值 → 视为显式自填（false）」推断，防止联动覆盖分享值。恢复帧可同步判定的只有已填态（解析值 = 已有资产本身）：切片 ≠ 已有资产 → false；切片 == 已有资产 → true。未填态的解析值 = 参考线（wasm 异步派生）恢复帧不可判 → 保持联动默认——未填时联动语义即发送方锁态所见；「发送方解锁自填且未填已有资产」的边角情形接受退化（自填值不随载荷携带，恢复后跟随参考线）。配套 `buildShareState`：锁态且已填已有资产时把解析值写入载荷 monteCarlo 切片（接收端无法从载荷重算锁态显示值——参考线非载荷键——「发送方所见 = 接收方所得」只能经切片值承载；有意偏离 P10fix「锁态派生值不入载荷」先例，该先例以载荷标志 + baseline 重算承载、本键无载荷标志）。
+
+**锚 #13 变更的独立推导（为什么资产联动安全 / 语义）**：原 p10fix §3.2 普查 #13「不联动」的依据是「联动会把哨兵 0 传入模拟初始资产」。H-02 的三态解析消解该担忧：哨兵 0 在解析层即被分流到参考线（`resolveMcAssets` 态②），永远不会把 0 当资产传入引擎；用户显式输入（> 0）恒优先（态①）；解锁切片直通（态③）与「改 baseline 不漂移」既有语义一致。参考线算式与引擎同式独立推导：`criticalValue = 月开销 × 1200/(名义回报−通胀) + childCount×单孩成本 + 健康预留 + 重大投入 = 2990×480 + 0×580000 + 200000 + 0 = 1,635,200`（bridge.ts calculate_baseline 契约；与 ACCUMULATION_DEFAULTS.targetValue 在册同值交叉印证）。锁态零切片写入铁律不变（解析值只进有效输入帧，显示与运行同一帧同一值）；解析算式单源 effectiveInputs.ts，check-param-sync 机制 A 直载断言。积累面板 `currentAssets`（普查 #14）维持原「不联动」裁定不变。
+
+**受影响门禁清单**：
+
+- `check-param-sync.mjs`：锚 #13 断言由「不联动直通 500000」改为三态断言（已填 150000 夹具 / 未填取参考线 1635200（含退化分支 null/0 回落切片）/ 解锁直通 500000，含参考线独立推导 + targetValue 交叉印证）；机制 B 扩展六处：`disabled={mcAssetsSynced}`（五处组级布尔 → 六处）、`value={effectiveInputs.*}` 直读 3 → 4 处、解锁快照五处 → 六处（+`setInputs(unlockAssetsPatch(resolvedAssets))`）、MC 资产联动接线组（`options.assets` / 恢复钮 / `resolveMcAssets` 消费 / import 行）、store 侧接线组（setSyncFlag 白名单含 mcAssetsSynced / 默认 true / applyShareState 恢复帧推断字面 / buildShareState 锁态解析值入链）；14 行 PASS 表行数不变（#13 行文案随断言改写）。
+- `check-p17-motion.mjs` 第 6 段重写（原「风险空态→结果槽高稳定」的空态前提不再成立）：改为「首屏自动评估（无点击出结果读数）→ 首屏无空态组件 → 结果态槽不裁切（原空态几何检查的结果态等价，语义不放松）→ 手动运行仍是主路径（自动后可重跑）→ 调试残留」五断言；第 3 段几何伙伴（`.wf-companion` 计数 1）在空态/结果两态均成立，核对后零改动。
+- `check-functional.mjs`：grep 核对 risk / 模拟 / 空态 / EmptyCompanion / 运行 相关断言——**零断言假设「风险实验室首屏 = 空态」**（该文件只经 H-06/H-07 打开 risk 页进情景叶，不触模拟叶首屏；`?task=risk` 仅两处——H-06 情景对比与 H-07 九态矩阵，均先切情景叶再量测）——零改动，核对结论在此登记。
+- `check-i18n-budget.mjs`：新键 `mc.assetsSyncHint`（1 键 ×3 语）登记硬档，limits = 三语实测值守成（26/26/77，hint 行折行档、与 mc.meanSyncHint 同槽位）。
+- 静态门禁其余组（check-naming / check-share / check-data / check-lifecycle / check-wasm-smoke）核对不受影响：share.ts / wasm / Rust 本轮零触碰；`check-share` 三语键集一致断言由三语同步加键满足。
+
+**已知边界（登记不修）**：情景对比表 MC 列（ScenarioPanel，本轮禁触文件）经 `effectiveMonteCarlo(shared.monteCarlo, shared.baseline, {means, spend})` 读切片资产、不带 assets 选项——锁态已填时经 buildShareState 入链已一致；未填时该列仍读切片残留值（与 MC 面板参考线显示不一致）。接通需在 ScenarioPanel 两处有效输入调用补 assets 选项 + 参考线预览，归 P20 情景列联动轮。
+
+**主会话验收修正（2026-12-09，同批；实施子代理静态五绿之后、全量门禁与读图阶段的四项）**：
+
+1. **结果态伙伴补 `follow`（L 系列外的小补齐）**：`--wf-companion-x/y` 指针跟随只在空态吉祥物实例上启用，结果态伙伴（`wf-mc-actions` 行）自带依赖就不带——首屏自动评估后 §3「伙伴指针跟随 ≤3px」前提漂移（实测 `[null,null]` 判挂）。裁定**修产品不改断言**：跟随是伙伴性格而非空态专属，结果态补 `follow` 后 §3 在两态语义不变（49/49 复跑绿）。
+2. **L-18 死分支修复**：初始支取率行自 P2-F1 起从未渲染（三元链两分支同为 `roPage.p1a`）；改 `roPage.p1b` 后行真实出现，2.19% = 35,880 ÷ 1,635,200 与 H-02 联动口径互为自证。台账 L-18 在册。
+3. **L-19 窄档逐页溢出族修复**：见台账行——`<768` 读数表纵排（`isNarrow` 与 global.css ≤767.9 兜底档同界；≥768 桌面零变化）+ 紧档深矮档读数表只在 p0b/p1a/p1b 读数页渲染（p0a = 耗尽概率独立页；图/MDD 页让位）+ 紧档深矮图 150→130。首版规则（仅图/MDD 让位）被**全量 330 主组抓出** pro 宿主槽 265 下的 p0a 共页溢出——修复依据是**新常驻探针** `verify-h02-pages.mjs`（tmp-sweepdrv，4 种子 × 结果态全部页 = 24 页态逐页断言槽收口 + 哨兵安静 + 2x 截图）+ 定点诊断 `diag-h02-zs.mjs`（复刻矩阵走查语义取证溢出 span 文本）——落实常设规则「每个新「做了动作才出现」的面板状态都要有探针量测」：H-02 把结果态变成首屏默认态，旧矩阵里它根本没被量测过。
+4. **探针语言硬编码修正**：`verify-h02-autorun.mjs` 读数等待原写死中文「耗尽」——en 种子假阴性（超时）；改语言中立（百分比数字）。其后的二次勘误：首屏不再等读数表（L-19 二次修正后紧档深矮 p0a 页只有进度条，读数页收口由 verify-h02-pages 承载）。教训入 §10：仓外探针由主会话执行时，en 种子必须真实跑过才可信，写好 ≠ 写对；探针前提随产品演进同步维护。
+5. **check-lifecycle L5③ 性能预算（≤50ms）环境性判挂（非代码回归）**：全量首跑实测 67.62ms、复测 62–81ms——wasm 字节与本批零改动、finance 打包图未触碰（H-02 改动面 = store/UI/locales/门禁，均不在 esbuild 打包入口 finance.ts 图内）；根因 = 收口窗口期本机 CPU 负载 76–84%（宿主机另有游戏进程在跑）。处置：不动宿主机进程，挂后台守望循环（lifecycle 绿 → 自动接跑全量 --full），提交以全量绿为准；该断言对后台负载敏感的脆弱性登记为 §10 候选教训。
+
+验收记录：`verify-h02-autorun.mjs` 4/4、`verify-h02-pages.mjs` 4/4（24 页态零溢出零哨兵）、p17-motion 49/49、param-sync 14 行（#13 三态）、functional 94 项全过、MC-pro 宿主诊断四态 265/265；320×568 zh/en 首屏与 p3（初始支取率页）亲读截图存 `tmp-sweepdrv/h02-shots/`、`h02-pages-shots/`。全量 16 步 --full 结果见守望循环落盘日志 `tmp-sweepdrv/check-all-h02.log`。
 
 ---
 
