@@ -269,7 +269,8 @@ try {
     await page.locator('input[type="file"]').setInputFiles(planPath);
     await page.waitForTimeout(700);
     const restored = await page.locator(".wf-field").filter({ hasText: "每月开销" }).locator("input").inputValue();
-    check("计划文件导入恢复", Number(restored) === 2990, restored);
+    // M-03 起输入框带千分位 formatter（显示 2,990.00）——与 check-functional num() 同口径剥逗号后比较
+    check("计划文件导入恢复", Number(String(restored).replace(/,/g, "")) === 2990, restored);
     await goto(page, "principles");
     await page.locator(".wf-segbar label").filter({ hasText: "声明" }).click();
     await page.waitForTimeout(300);
