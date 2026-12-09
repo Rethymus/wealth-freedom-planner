@@ -102,6 +102,27 @@ export const TASKS = ["freedom", "life", "risk", "principles", "pro"];
 
 export const THEMES = ["light", "dark"];
 
+/** 存档情景态在册视口（P18 补 H-07/M-16 门禁盲区：主矩阵只按 ?task= 深链打开页面、
+ *  从不保存情景，对比表永远空态——存了情景之后才出现的对比表/行分页态此前零量测）。
+ *  五档均在主矩阵 VIEWPORTS 在册子集内：320×568 紧档（槽下限降档 140 档）、360×640 /
+ *  375×667 窄档（行分页 3 页档）、1093×508 / 1366×635 深矮档（H-07 线上实测受害档）。 */
+export const SCENARIO_VIEWPORTS = [
+  { width: 320, height: 568 },
+  { width: 360, height: 640 },
+  { width: 375, height: 667 },
+  { width: 1093, height: 508 },
+  { width: 1366, height: 635 },
+];
+
+/** 存档情景态宿主（两宿主共用同一套几何判定）：risk 情景叶 = ?task=risk 深链落位 +
+ *  K1 叶切换条点「多情景对比」叶（RiskPage.tsx SegBar value="scenario"）；pro 分析组 =
+ *  ?task=pro&panel=scenario 深链（src/services/routeState.ts:83 深链口径，面板 key =
+ *  AdvancedPanel GROUPS "scenario"）。 */
+export const SCENARIO_HOSTS = [
+  { task: "risk", panel: null },
+  { task: "pro", panel: "scenario" },
+];
+
 /** 页内单步状态机（每步一个控制动作 + 断言；供 GUI 通道 ≤3s 预算的 evaluate 逐步驱动）。
  *  游标驻留 window.__zs（页面上下文跨 evaluate 持续）；返回 {done, state, issues, states,
  *  phantomWhitelisted?, hclipWhitelisted?, srOnlyCarrierExempt?, bubbleIntersections?}
@@ -229,7 +250,15 @@ export function pageStepFn() {
           }
         }
         if (el.scrollWidth > el.clientWidth + 2 && (cs.overflowX === "auto" || cs.overflowX === "scroll")) {
-          issues.push(`P2横向内滚 <${el.tagName.toLowerCase()} class=${(el.className || "").toString().slice(0, 40)}> ${el.scrollWidth}>${el.clientWidth}`);
+          // P18 存档情景段：两条在册的有意横滚容器显式白名单（P19 ⓪-2 登记——
+          // 对比表 min-width 560 在 ≤675.9 恒横滚、右缘被切的列本身就是提示；
+          // 情景清单 ≤479.9 单行横滚是 H-07 既有设计）——计数不判挂，主段 330 组
+          // 不含这两态所以历史零命中，存档段起才可见。
+          if (el.matches(".wf-scenario-table-wrap, .wf-scenario-list")) {
+            window.__zs.hclipWhitelisted = (window.__zs.hclipWhitelisted || 0) + 1;
+          } else {
+            issues.push(`P2横向内滚 <${el.tagName.toLowerCase()} class=${(el.className || "").toString().slice(0, 40)}> ${el.scrollWidth}>${el.clientWidth}`);
+          }
         } else if (el.scrollWidth > el.clientWidth + 2 && cs.overflowX === "hidden") {
           // F-12（P12 双验收第 1 轮）：hidden 静默裁切入册。判定面 = 结构内容裁切——
           // 存在元素子级矩形超出自身客户区右缘 +2px 才挂（如 .arco-descriptions-body
@@ -599,9 +628,143 @@ export function pageStepFn() {
 }
 
 /**
+ * 存档情景态就绪步（P18 H-07/M-16；供 runSweep 存档段在贪心遍历前调用）：
+ *  ① risk 宿主（页面存在 .wf-risk-page）：K1 叶切换条点「多情景对比」叶
+ *     （input[value="scenario"] 在该 scope 内唯一命中；value 选择器未命中时回退 K1
+ *     条第 2 枚 radio，即 sim/scenario/portfolio 三叶的第 2 chip）。
+ *  ② pro 宿主（?task=pro&panel=scenario 深链已直接落位情景页签，页面没有 K1 叶条）：
+ *     不做任何点击——勘误（2026-12-09 主会话实测）：原实现 scope 回退到整页后把情景
+ *     面板自己的视图切换条（Overlay/Compare）误当 K1 叶条，其 radio 不可见即提前
+ *     返回 leaf-radio-invisible，30 个 pro 组全部没轮询就判挂。两宿主共用：
+ *     有界轮询（5s = 40×125ms）等存档情景进对比表——列复算 = decode +
+ *     五个确定性 wasm 调用 + 行量测分页回填（ScenarioPanel comparePage 量测态），
+ *     wasm 懒加载首载计入。表格缺席 = 种子情景未进列（decode 失败 / 列表未载入 /
+ *     版本漂移）→ 由调用方判挂（禁静默退化量空态）。
+ * 本函数字符串化注入页面、闭包常量不随行——与 pageStepFn 同款约束。
+ */
+export function pageScenarioReadyFn() {
+  return async function inPageScenarioReady() {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const page = document.querySelector(".atlas-page:not([hidden])");
+    if (!page) return { ok: false, reason: "no-page" };
+    const riskPage = page.querySelector(".wf-risk-page");
+    if (riskPage) {
+      let input = riskPage.querySelector('.wf-segbar input[type="radio"][value="scenario"]');
+      if (!input) {
+        const bar = riskPage.querySelector(".wf-segbar");
+        input = (bar && bar.querySelectorAll('input[type="radio"]')[1]) || null;
+      }
+      if (!input) return { ok: false, reason: "leaf-radio-missing" };
+      const label = input.closest("label") || input;
+      const r = label.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0) || label.closest("[hidden]")) {
+        return { ok: false, reason: "leaf-radio-invisible" };
+      }
+      if (!input.checked) input.click();
+    }
+    for (let i = 0; i < 40; i += 1) {
+      await sleep(125);
+      const tbl = page.querySelector(".wf-scenario-table table");
+      if (tbl && tbl.getBoundingClientRect().height > 0) return { ok: true, reason: "table" };
+    }
+    return { ok: false, reason: "scenario-table-missing" };
+  }.toString();
+}
+
+/**
+ * 存档情景种子构建（P18；check-zero-scroll runner 与仓外探针共用）：经 esbuild 打包
+ * src/services/share.ts、src/data/defaults.ts、src/data/portfolio.ts、src/services/
+ * scenarios.ts 四纯数据/纯函数模块（零 DOM、零 wasm——check-lifecycle L11-D 同款机制），
+ * 取产品真实 SHARE_LINK_VERSION / SCENARIO_STORAGE_KEY / 默认切片，经 encodeShareState
+ * 实调（非手抄 JSON——版本或切片形状变更时种子自动跟随；不匹配的形状会在就绪步
+ * 「scenario-table-missing」处响亮挂起，不会静默退化量空态）组装一条合法情景条目。
+ * 五口径标志与组合四键按 store 缺省口径取值（useCalculatorStore:233-238 全 true；
+ * PORTFOLIO_DEFAULT_WEIGHTS_PCT / PORTFOLIO_CORR default / drawdownTolerancePct 0）。
+ * 返回 { storageKey, storageValue, hosts }：storageValue = scenarios.ts 契约条目数组
+ * 的 JSON 串，由 runSweep 存档段逐组写入 localStorage["wf-scenarios"] 后重载生效。
+ */
+export async function buildScenarioSeed() {
+  const { createRequire } = await import("node:module");
+  const { join } = await import("node:path");
+  const { rmSync } = await import("node:fs");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+  const requireRepo = createRequire(join(here("../"), "package.json"));
+  const { build } = requireRepo("esbuild");
+  const root = here("../");
+  const outDir = join(root, "scripts", `.tmp-zs-scenario-seed-${process.pid}`);
+  await build({
+    // 对象形态入口（键 = 输出文件名）：esbuild 数组形态会按入口公共祖先保留
+    // services/ data/ 子目录，对象形态直接平铺为 <key>.js
+    entryPoints: {
+      share: join(root, "src", "services", "share.ts"),
+      defaults: join(root, "src", "data", "defaults.ts"),
+      portfolio: join(root, "src", "data", "portfolio.ts"),
+      scenarios: join(root, "src", "services", "scenarios.ts"),
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    target: "node18",
+    legalComments: "none",
+    logLevel: "silent",
+    outdir: outDir,
+  });
+  try {
+    const [share, defaults, portfolio, scenarios] = await Promise.all([
+      import(pathToFileURL(join(outDir, "share.js")).href),
+      import(pathToFileURL(join(outDir, "defaults.js")).href),
+      import(pathToFileURL(join(outDir, "portfolio.js")).href),
+      import(pathToFileURL(join(outDir, "scenarios.js")).href),
+    ]);
+    const payload = share.encodeShareState({
+      baseline: defaults.BASELINE_DEFAULTS,
+      reverse: defaults.REVERSE_ESTIMATE_DEFAULTS,
+      loan: defaults.LOAN_DEFAULTS,
+      rental: defaults.RENTAL_DEFAULTS,
+      monteCarlo: defaults.MONTE_CARLO_DEFAULTS,
+      monteCarloReturnMode: "normal",
+      monteCarloSeriesId: "csi300",
+      tax: defaults.TAX_ESTIMATE_DEFAULTS,
+      accumulation: defaults.ACCUMULATION_DEFAULTS,
+      progressCurrentAssets: defaults.PROGRESS_DEFAULTS.currentAssets,
+      pension: defaults.PENSION_DEFAULTS,
+      lifeEvents: [],
+      mcMeansSynced: true,
+      reverseSynced: true,
+      mcSpendSynced: true,
+      accExpenseSynced: true,
+      accMeansSynced: true,
+      portfolioEnabled: false,
+      portfolioWeightsPct: [...portfolio.PORTFOLIO_DEFAULT_WEIGHTS_PCT],
+      portfolioCorrPct: portfolio.PORTFOLIO_CORR.map((c) => c.default),
+      drawdownTolerancePct: 0,
+    });
+    const entry = { id: "zs-seed-p18", name: "Seed", payload, createdAt: 0 };
+    return {
+      storageKey: scenarios.SCENARIO_STORAGE_KEY,
+      storageValue: JSON.stringify([entry]),
+      hosts: SCENARIO_HOSTS,
+    };
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+}
+
+/** 存档段页内表达式（闭包常量不随行 → 键值以字面量内插进表达式原文） */
+function scenarioSeedWriteExpr(seed) {
+  return `(() => { try { window.localStorage.setItem(${JSON.stringify(seed.storageKey)}, ${JSON.stringify(seed.storageValue)}); return true; } catch (e) { return false; } })()`;
+}
+
+function scenarioSeedCountExpr(seed) {
+  return `(() => { try { const raw = window.localStorage.getItem(${JSON.stringify(seed.storageKey)}); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr.length : -1; } catch (e) { return -1; } })()`;
+}
+
+/**
  * driver 注入执行入口。driver 接口：
  *   setViewport(width, height) — 视口设定（等宽高语义与 CSS 视口一致）；
- *   gotoTask(task) — 携 ?task= 深链导航并等待 domcontentloaded + wasm 就绪；
+ *   gotoTask(task, panel?) — 携 ?task=（panel 存在时追加 &panel=，pro 深链口径
+ *     routeState.ts:83）深链导航并等待 domcontentloaded + wasm 就绪；
  *   setTheme(theme) — 写 localStorage["wf-theme"]（defaults.ts THEME_STORAGE_KEY）；
  *   setLang(lang) — 写 localStorage["wf-lang"]（src/i18n/index.ts:15 STORAGE_KEY，
  *     与 setTheme 同构；下次 gotoTask 重载生效）；
@@ -609,8 +772,18 @@ export function pageStepFn() {
  * 返回汇总 JSON（逐 viewport × lang × theme × task 逐组读数登记；P16 §6.1-6-5
  * 在册 330 组全矩阵）。语言注入逐组回读 document.documentElement.lang，失效组
  * 作废重跑一次，再失效按 langInjectFailed 单独登记（不计零滚动判定）。
+ *
+ * 存档情景态段（P18 第三参 scenario = buildScenarioSeed() 产物；null/缺省 = 不跑本段，
+ * 旧调用方契约零变化）：主段跑完后按 SCENARIO_VIEWPORTS × langs × themes × hosts 逐组
+ * 量测「写入 1 条合法情景 → 重载 → 切到对比视图」的状态——预置式写入（首次 gotoTask
+ * 落同源页 → evaluate 写 localStorage → 二次 gotoTask 重载生效，与 setLang/setTheme
+ * 同机制），就绪步（pageScenarioReadyFn）切叶/等对比表后进入与主段完全相同的
+ * pageStepFn 贪心状态机量测（同一 assertNow 判定 ①–⑩、同一白名单/豁免口径、同一
+ * 60 步上限）。种子写入失效（seedMissing）与对比表缺席（就绪步 no）单独判挂——
+ * 禁止静默退化量空态。汇总按 `scenario` 键单列（groups/results/四计数），主段
+ * 330/90 组口径数字不混入。
  */
-export async function runSweep(driver, matrix = {}) {
+export async function runSweep(driver, matrix = {}, scenario = null) {
   const all = [];
   // P16 §6.1-6-1：BELOW_FLOOR_VIEWPORTS 与 belowFloor 收窄模式撤销——320×568 移入
   // 正式 VIEWPORTS 同口径断言，进 PASS 计数（§2.3）
@@ -664,6 +837,96 @@ export async function runSweep(driver, matrix = {}) {
     }
   }
   const failed = all.filter((r) => !r.ok);
+  // ---- 存档情景态段（P18 H-07/M-16 门禁盲区补量；第三参 scenario 非 null 才跑） ----
+  const scen = [];
+  // sHosts 提升到段外声明（段内覆盖 + 段外汇总共用——块内 const 会在 return 处越界）
+  let sHosts = SCENARIO_HOSTS;
+  if (scenario && typeof scenario.storageKey === "string" && typeof scenario.storageValue === "string") {
+    sHosts = Array.isArray(scenario.hosts) && scenario.hosts.length > 0 ? scenario.hosts : SCENARIO_HOSTS;
+    for (const vp of SCENARIO_VIEWPORTS) {
+      for (const lang of langs) {
+        for (const theme of themes) {
+          for (const host of sHosts) {
+            const panel = host.panel ?? undefined;
+            await driver.setViewport(vp.width, vp.height);
+            // 冷启动安全序：首次 gotoTask 落同源页（探针冷启动时 about:blank 上写不了
+            // localStorage），再写语言 / 主题 / 种子，二次 gotoTask 一次生效（与主段
+            // setLang/setTheme「写盘后重载生效」同机制）
+            await driver.gotoTask(host.task, panel);
+            await driver.setTheme(theme);
+            await driver.setLang(lang);
+            await driver.evaluate(scenarioSeedWriteExpr(scenario));
+            await driver.gotoTask(host.task, panel);
+            // 语言注入回读确认（主段同口径：失效组作废重跑一次，再失效单独登记）
+            let gotLang = await driver.evaluate("document.documentElement.lang");
+            let langInjectFailed = false;
+            if (gotLang !== lang) {
+              await driver.gotoTask(host.task, panel);
+              gotLang = await driver.evaluate("document.documentElement.lang");
+              langInjectFailed = gotLang !== lang;
+            }
+            // 种子核验（反静默退化）：条目数 < 1 = 写入失效，本组判挂——绝不量空态冒充存档态
+            const seedCount = await driver.evaluate(scenarioSeedCountExpr(scenario));
+            const seedMissing = !(seedCount >= 1);
+            // 就绪步：risk 宿主点 K1「多情景对比」叶（pro 深链已落 scenario 页签），
+            // 有界轮询等种子情景进对比表（decode + 五确定性 wasm 调用 + 行量测回填）
+            const ready = await driver.evaluate(`(${pageScenarioReadyFn()})()`);
+            const failedScen = [];
+            if (seedMissing) {
+              failedScen.push({ state: "seed", issue: `存档情景种子写入失效（localStorage 条目数 ${seedCount}）` });
+            }
+            if (!ready || ready.ok !== true) {
+              failedScen.push({ state: "reveal", issue: `存档情景对比表未就绪（${ready && ready.reason ? ready.reason : "ready 步无返回"}）——种子情景 decode 失败或面板未载入` });
+            }
+            // 与主段完全相同的贪心状态机：同一 assertNow 判定 ①–⑩、同一幻影盒/
+            // 横向裁切白名单与视觉隐藏豁免口径、同一 60 步上限
+            const step = await driver.evaluate(`(${pageStepFn()})`);
+            let states = 0;
+            let phantomWhitelisted = 0;
+            let hclipWhitelisted = 0;
+            let srOnlyCarrierExempt = 0;
+            let bubbleIntersections = 0;
+            let bubbleSwitchIntersect = 0;
+            for (let i = 0; i < 60; i += 1) {
+              const r = await driver.evaluateStep(step);
+              states = r.states;
+              if (r.issues?.length) failedScen.push(...r.issues.map((s) => ({ state: r.state, issue: s })));
+              if (r.done) {
+                if (r.failed?.length) failedScen.push(...r.failed.map((f) => ({ state: f.state, issue: f.issues.join("；") })));
+                phantomWhitelisted = r.phantomWhitelisted || 0;
+                hclipWhitelisted = r.hclipWhitelisted || 0;
+                srOnlyCarrierExempt = r.srOnlyCarrierExempt || 0;
+                bubbleIntersections = r.bubbleIntersections || 0;
+                bubbleSwitchIntersect = r.bubbleSwitchIntersect || 0;
+                break;
+              }
+            }
+            scen.push({
+              pass: "scenario",
+              task: host.task,
+              panel: host.panel || "",
+              viewport: vp,
+              lang,
+              theme,
+              states,
+              langInjectFailed,
+              seedMissing,
+              seededColumnOk: !!(ready && ready.ok === true),
+              revealReason: ready && ready.reason ? ready.reason : "none",
+              phantomWhitelisted,
+              hclipWhitelisted,
+              srOnlyCarrierExempt,
+              bubbleIntersections,
+              bubbleSwitchIntersect,
+              failed: failedScen,
+              ok: !langInjectFailed && failedScen.length === 0,
+            });
+          }
+        }
+      }
+    }
+  }
+  const scenFailed = scen.filter((r) => !r.ok);
   return {
     viewports,
     langs,
@@ -678,6 +941,21 @@ export async function runSweep(driver, matrix = {}) {
     bubbleIntersections: all.reduce((acc, r) => acc + (r.bubbleIntersections || 0), 0),
     bubbleSwitchIntersect: all.reduce((acc, r) => acc + (r.bubbleSwitchIntersect || 0), 0),
     results: all,
+    // 存档情景态段汇总（P18）：单列不混报——主段 groups/results 与四计数只含主段
+    scenario: {
+      viewports: scen.length > 0 ? SCENARIO_VIEWPORTS : [],
+      langs: scen.length > 0 ? langs : [],
+      themes: scen.length > 0 ? themes : [],
+      hosts: scen.length > 0 ? sHosts : [],
+      groups: scen.length,
+      passed: scenFailed.length === 0,
+      phantomWhitelisted: scen.reduce((acc, r) => acc + (r.phantomWhitelisted || 0), 0),
+      hclipWhitelisted: scen.reduce((acc, r) => acc + (r.hclipWhitelisted || 0), 0),
+      srOnlyCarrierExempt: scen.reduce((acc, r) => acc + (r.srOnlyCarrierExempt || 0), 0),
+      bubbleIntersections: scen.reduce((acc, r) => acc + (r.bubbleIntersections || 0), 0),
+      bubbleSwitchIntersect: scen.reduce((acc, r) => acc + (r.bubbleSwitchIntersect || 0), 0),
+      results: scen,
+    },
   };
 }
 
@@ -686,8 +964,9 @@ const isMain = process.argv[1] && import.meta.url === (await import("node:url"))
 if (isMain) {
   console.log(
     "[zero-scroll-check] 本模块为零滚动断言承载（P16 §6.1 在册 11 真实视口×3 语言×2 主题×5 任务页 = 330 组；判定 ①–⑩：幻影盒 / 横向裁切 / 视觉隐藏载体豁免 / 气泡穿透四计数随组聚合）。" +
-      "正式 runner = scripts/check-zero-scroll.mjs（--quick 90 组 / --full 330 组，缺驱动 SKIPPED 退出 0）；" +
-      "亦可由 GUI 自动化通道 import { runSweep } 后传入 { setViewport, gotoTask, setTheme, setLang, evaluate, evaluateStep }。" +
+      "正式 runner = scripts/check-zero-scroll.mjs（--quick 90 组 / --full 330 组，另有存档情景态段 60 组单列汇总，缺驱动 SKIPPED 退出 0）；" +
+      "亦可由 GUI 自动化通道 import { runSweep, buildScenarioSeed } 后传入 { setViewport, gotoTask, setTheme, setLang, evaluate, evaluateStep }" +
+      "（runSweep 第三参传 buildScenarioSeed() 产物即启用存档情景态段，缺省不跑）。" +
       "裸 node 直跑不产生任何断言结果。",
   );
 }

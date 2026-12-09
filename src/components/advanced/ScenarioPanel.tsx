@@ -144,6 +144,15 @@ async function computeColumn(
   return { id: entry.id, name: entry.name, valid: true, failed: false, values, spend: money(spend) };
 }
 
+/** 量测结果的模块级缓存（P18 零滚动存档段 1366×635 pro 实测收口）：pro 组切换条
+ *  往返会卸载/重挂本面板，且重挂后 wasm 重解析使 cols 身份翻新、ResizeObserver
+ *  observe 的初始回调也会触发——两条路都把 rowsPerPage 归零 → 以「量测态 = 全 9 行」
+ *  绘制一帧（1366×635 槽 263 实测闪现 381>263 后才自愈）。缓存「数据签名 → 上次
+ *  量得行数」：重挂首绘取缓存（同签名 = 同语言/币种/字体，行高不变，k 复用安全）；
+ *  stale 归零同样先取缓存；真正的语言/币种切换无缓存 → 回量测态（首帧闪现仅此一次，
+ *  随后入缓存）。视口尺寸变化走 RO 尺寸去重后的归零重量，不查缓存（几何已变）。 */
+const measureCache = new Map<string, number>();
+
 export default function ScenarioPanel() {
   const { t, i18n } = useTranslation();
   /** 第 1 轮验收复测补档：紧档档位（≤480 空态插图降档 32，见下方 compare 表空态） */
@@ -207,7 +216,7 @@ export default function ScenarioPanel() {
   const colsRef = useRef(cols);
   const dataSig = `${i18n.language}|${display.code}`;
   const dataSigRef = useRef(dataSig);
-  const [rowsPerPage, setRowsPerPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(() => measureCache.get(dataSig) ?? 0);
   const [hScroll, setHScroll] = useState(false);
   /** 对比表是否在渲染（下方 validCols 的同义前置——它声明在本段之后，这里不能引用） */
   const hasTable = cols.some((c) => c.valid && c.id !== BASE_COL_ID);
@@ -218,7 +227,12 @@ export default function ScenarioPanel() {
     colsRef.current = cols;
     dataSigRef.current = dataSig;
     if (rowsPerPage > 0) {
-      if (stale) setRowsPerPage(0);
+      if (stale) {
+        // 数据/语言/币种签名翻新：行高可能变化须重量，但同签名（重挂后 wasm 重解析
+        // 的身份翻新）行高不变——缓存命中直接复用 k，避免「量测态全 9 行」闪现帧
+        const cached = measureCache.get(dataSig);
+        setRowsPerPage(cached !== undefined ? cached : 0);
+      }
       return;
     }
     const table = body.querySelector("table");
@@ -252,12 +266,24 @@ export default function ScenarioPanel() {
       setHScroll(scrollX);
       return;
     }
-    setRowsPerPage(Math.max(1, k));
+    const measured = Math.max(1, k);
+    setRowsPerPage(measured);
+    measureCache.set(dataSig, measured);
   }, [rowsPerPage, cols, dataSig, hasTable, hScroll]);
   useEffect(() => {
     const body = bodyRef.current;
     if (!body || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setRowsPerPage(0));
+    // observe 的初始回调对尺寸未变的挂载是伪事件（P18 存档段收口）：照旧归零会让
+    // 重挂面板闪「量测态全 9 行」一帧——记录上次尺寸，未变即跳过；真 resize 仍归零重量
+    let lastW = -1;
+    let lastH = -1;
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (box && Math.round(box.width) === lastW && Math.round(box.height) === lastH) return;
+      lastW = Math.round(box?.width ?? -1);
+      lastH = Math.round(box?.height ?? -1);
+      setRowsPerPage(0);
+    });
     observer.observe(body);
     return () => observer.disconnect();
   }, []);

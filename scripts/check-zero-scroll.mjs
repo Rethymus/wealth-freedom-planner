@@ -12,6 +12,15 @@
  *                    覆盖）× 3 语 × 2 主题 × 5 任务 = 90 组；
  *   --full         = 在册 11 真实有效视口全矩阵 330 组（约 25 分钟量级）。
  *
+ * 存档情景态段（P18 补 H-07/M-16 门禁盲区，两档均跑）：主段跑完后再量 60 组
+ * 「写入 1 条合法情景 → 重载 → 切到对比视图」状态——5 视口（320×568 / 360×640 /
+ * 375×667 / 1093×508 / 1366×635）× 3 语 × 2 主题 × 2 宿主（risk 情景叶 + pro
+ * scenario 深链），种子经 buildScenarioSeed()（打包 share/defaults/portfolio/
+ * scenarios 四纯模块取产品真值 encode）预置进 localStorage["wf-scenarios"]，
+ * 判定口径与主段完全同构（同一 assertNow ①–⑩、同一白名单/豁免、同一 60 步贪心）。
+ * 汇总 JSON 单列 scenarioGroups / scenarioFailedGroups / 三豁免白名单计数，主段
+ * 90/330 组口径数字不混入。
+ *
  * SKIPPED 语义（§6.2）：驱动目录 / playwright-core / chromium 可执行任一缺失 →
  *   打印 SKIPPED（环境缺驱动：<缺失项>）并 exit 0——门禁链不因环境缺驱动而挂；
  *   双验收复测员按此语义如实登记，不得谎报 PASS。有 driver 而有违例 → exit 1。
@@ -144,8 +153,11 @@ async function main() {
     async setViewport(w, h) {
       await page.setViewportSize({ width: w, height: h });
     },
-    async gotoTask(task) {
-      await page.goto(`${base}?task=${task}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+    async gotoTask(task, panel) {
+      // panel = pro 深链面板 key（routeState.ts:83 口径 ?task=pro&panel=<key>；存档情景
+      // 态段 pro 宿主走 &panel=scenario；主段不传 → 与既有深链逐字节同 URL）
+      const q = panel ? `&panel=${encodeURIComponent(panel)}` : "";
+      await page.goto(`${base}?task=${task}${q}`, { waitUntil: "domcontentloaded", timeout: 30000 });
       // 等应用页根可见（语言/主题经 localStorage 于新文档生效）；wasm 懒加载不阻断断言
       await page.waitForSelector(".atlas-page:not([hidden])", { timeout: 20000 });
       await page.waitForTimeout(300);
@@ -189,11 +201,15 @@ async function main() {
     ? undefined // 全矩阵（runSweep 缺省 = 在册常量全矩阵 11 视口 330 组）
     : { viewports: [{ width: 1536, height: 758 }, { width: 375, height: 667 }, { width: 320, height: 568 }] };
 
-  const { runSweep } = await import("./zero-scroll-check.mjs");
+  const { runSweep, buildScenarioSeed } = await import("./zero-scroll-check.mjs");
+  // 存档情景种子（P18）：打包 share/defaults/portfolio/scenarios 四纯模块取产品真值
+  // encode——构建失败属门禁自身缺陷，不静默降级为「无情景量空态」，异常直接进
+  // main.catch 收口（exit 1）
+  const scenarioSeed = await buildScenarioSeed();
   const t0 = Date.now();
   let summary;
   try {
-    summary = await runSweep(driver, matrix);
+    summary = await runSweep(driver, matrix, scenarioSeed);
   } finally {
     await browser.close();
     serve.kill();
@@ -214,6 +230,24 @@ async function main() {
       console.error(`  FAIL ${r.viewport.width}x${r.viewport.height} / ${r.lang} / ${r.theme} / ${r.task}：语言注入失效（重载一次未生效）`);
     }
   }
+  // 存档情景态段（P18）单列汇报——主段 90/330 组口径数字不混入
+  const scen = summary.scenario;
+  const scenFailedGroups = scen.results.filter((r) => !r.ok);
+  console.log(
+    `[check-zero-scroll] 存档情景态汇总：${scen.groups} 组（5 视口 × 3 语 × 2 主题 × 2 宿主：` +
+      `risk 情景叶 + pro&panel=scenario 深链，种子 1 条经产品 encodeShareState 预置）、` +
+      `失败组 ${scenFailedGroups.length}、幻影盒白名单计数 ${scen.phantomWhitelisted}、横向裁切白名单计数 ${scen.hclipWhitelisted}、` +
+      `视觉隐藏载体豁免计数 ${scen.srOnlyCarrierExempt}。`,
+  );
+  for (const r of scenFailedGroups) {
+    const at = `存档情景 ${r.viewport.width}x${r.viewport.height} / ${r.lang} / ${r.theme} / ?task=${r.task}${r.panel ? `&panel=${r.panel}` : ""}`;
+    for (const f of r.failed) {
+      console.error(`  FAIL ${at} / ${f.state}：${f.issue}`);
+    }
+    if (r.langInjectFailed) {
+      console.error(`  FAIL ${at}：语言注入失效（重载一次未生效）`);
+    }
+  }
   console.log(
     `[check-zero-scroll] 摘要 JSON：${JSON.stringify({
       mode: FULL ? "full" : "quick",
@@ -223,13 +257,19 @@ async function main() {
       hclipWhitelisted: summary.hclipWhitelisted,
       srOnlyCarrierExempt: summary.srOnlyCarrierExempt,
       bubbleIntersections: summary.bubbleIntersections,
+      scenarioGroups: scen.groups,
+      scenarioFailedGroups: scenFailedGroups.length,
+      scenarioPhantomWhitelisted: scen.phantomWhitelisted,
+      scenarioHclipWhitelisted: scen.hclipWhitelisted,
+      scenarioSrOnlyCarrierExempt: scen.srOnlyCarrierExempt,
+      scenarioBubbleIntersections: scen.bubbleIntersections,
       elapsedSec: elapsed,
     })}`,
   );
   if (serveErr.trim()) {
     console.error(`[check-zero-scroll] 静态服务 stderr：${serveErr.trim().slice(0, 400)}`);
   }
-  process.exitCode = failedGroups.length > 0 ? 1 : 0;
+  process.exitCode = failedGroups.length > 0 || scenFailedGroups.length > 0 ? 1 : 0;
 }
 
 main().catch((e) => {

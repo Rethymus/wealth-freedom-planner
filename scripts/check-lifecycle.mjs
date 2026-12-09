@@ -48,8 +48,9 @@ await build({
   outfile: BUNDLE_TMP,
 });
 
-// 产品真实默认值（接管复核 2026-12-04）：defaults.ts 同样经 esbuild 打包直接取用——
-// 纯数据模块、无 wasm 依赖；用于夹具漂移登记与需要「产品默认态」的用例（L11-D）
+// 产品真实默认值（接管复核 2026-12-04 引入；M-12 P18 ⑧ 起升格为夹具单一事实来源）：
+// defaults.ts 同样经 esbuild 打包直接取用——纯数据模块、无 wasm 依赖；用于夹具
+// 真值展开（§2）、夹具对齐哨兵（§2b）与需要「产品默认态」的用例（L11-D/G）
 await build({
   entryPoints: [join(ROOT, "src", "data", "defaults.ts")],
   bundle: true,
@@ -60,6 +61,11 @@ await build({
   logLevel: "silent",
   outfile: DEFAULTS_TMP,
 });
+
+// 产品真实默认值（M-12，P18 ⑧）：defaults.ts 经 esbuild 打包直接取用——纯数据模块、
+// 无 wasm 依赖。自本轮起它是三份夹具的单一事实来源（夹具 = 真值展开 + 显式算例覆写，
+// 见 §2/§2b），L11-D/G 等需要「产品默认态」的用例也直接取 productDefaults，不经夹具。
+const productDefaults = await import(pathToFileURL(DEFAULTS_TMP).href);
 
 const engine = await import(pathToFileURL(BUNDLE_TMP).href);
 const glue = await import(pathToFileURL(join(ROOT, "src", "wasm", "pkg", "finance_core.js")).href);
@@ -80,40 +86,36 @@ const {
 } = engine;
 
 // ---------------------------------------------------------------------------
-// 2) 夹具（defaults.ts:30-40 / 168-179 / 183-198 原样；数值与 store 默认值一致）
+// 2) 夹具 = 产品默认值（defaults.ts 打包真值，上方 productDefaults）＋ 显式算例覆写
+//    （M-12，P18 ⑧ 对齐落地）。三份夹具不再手抄：逐键展开打包真值；算例需要的差异键
+//    在 SCENARIO_OVERRIDES 声明——覆写 = 算例声明的输入（研究文档手算锚），与「手抄
+//    默认值无意识漂移」（M-12 病根）严格区分。缺省覆写为空对象：产品默认值将来变化
+//    时夹具自动跟随；由此导致的期望值失配会在对应断言处响亮挂起（期望是按输入独立
+//    推导的，输入变了必须重推——这正是单一事实来源的语义）。
 // ---------------------------------------------------------------------------
+const SCENARIO_OVERRIDES = {
+  BASELINE_DEFAULTS: {},
+  ACCUMULATION_DEFAULTS: {},
+  PENSION_DEFAULTS: {
+    // 算例①/⑦ 的手算锚：社平工资 10,343（docs/research-p8-cases §1 逐行对表口径——
+    // L1 pensionMonthly 2,842.03、桥接备资 1,435,200 等全部期望值按它独立推导）。
+    // 产品锚点已随 2025 年度工资更新至 10,787（src/data/pensionParams.ts
+    // PENSION_AVG_WAGE_ANCHOR_CNY）；需要产品默认态的用例（L11-D/G）直接取
+    // productDefaults，不经本覆写——两条输入线并存、互不污染。
+    avgMonthlyWage: 10343,
+  },
+};
 const BASELINE_DEFAULTS = {
-  monthlyExpense: 2990,
-  childCount: 0,
-  costPerChild: 580000,
-  healthReserve: 200000,
-  majorInvestment: 0,
-  nominalReturnPct: 4.5,
-  inflationPct: 2.0,
+  ...productDefaults.BASELINE_DEFAULTS,
+  ...SCENARIO_OVERRIDES.BASELINE_DEFAULTS,
 };
 const ACCUMULATION_DEFAULTS = {
-  currentAssets: 500000,
-  monthlyIncome: 8000,
-  monthlyExpense: 2990,
-  targetValue: 1635200,
-  nominalReturnMeanPct: 4.5,
-  nominalReturnStdPct: 12,
-  inflationMeanPct: 2,
-  inflationStdPct: 1,
-  years: 40,
-  paths: 5000,
-  seed: 42,
-  sustainYears: 0,
+  ...productDefaults.ACCUMULATION_DEFAULTS,
+  ...SCENARIO_OVERRIDES.ACCUMULATION_DEFAULTS,
 };
 const PENSION_DEFAULTS = {
-  currentAge: 30,
-  retireAge: 60,
-  targetRetireAge: 60,
-  contribYears: 30,
-  contribIndex: 0.6,
-  accountBalance: 50000,
-  avgMonthlyWage: 10343,
-  monthsDivisor: 139,
+  ...productDefaults.PENSION_DEFAULTS,
+  ...SCENARIO_OVERRIDES.PENSION_DEFAULTS,
 };
 const round2 = (x) => Math.round(x * 100) / 100;
 const near = (actual, expected, tol = 0.01, label = "") =>
@@ -123,23 +125,42 @@ const near = (actual, expected, tol = 0.01, label = "") =>
   );
 
 // ---------------------------------------------------------------------------
-// 2b) 夹具漂移登记（接管复核 M-12，2026-12-04）：上方三份夹具是手抄的默认值。逐键对照
-//     产品真实默认值，漂移的键只登记不判挂——既有算例的期望值是按夹具手推的，重推
-//     归 P18；需要产品默认态的用例（L11-D）直接取 productDefaults，不再手抄。
+// 2b) 夹具对齐哨兵（M-12，P18 ⑧）：夹具与产品默认值逐键对照——差异键未登记为
+//     SCENARIO_OVERRIDES 覆写即「手抄漂移」，直接判挂（此前只打印登记、重推归 P18，
+//     本轮收口为哨兵）。反向对照：已登记的覆写键若与产品默认值相同，即失效覆写
+//     （产品已追平该值），打印提示裁撤——防止死覆写让读者误以为仍是算例差异。
 // ---------------------------------------------------------------------------
-const productDefaults = await import(pathToFileURL(DEFAULTS_TMP).href);
-const drifts = [];
-for (const name of ["BASELINE_DEFAULTS", "ACCUMULATION_DEFAULTS", "PENSION_DEFAULTS"]) {
-  const fixture = { BASELINE_DEFAULTS, ACCUMULATION_DEFAULTS, PENSION_DEFAULTS }[name];
+const FIXTURE_NAMES = ["BASELINE_DEFAULTS", "ACCUMULATION_DEFAULTS", "PENSION_DEFAULTS"];
+const fixturesOf = () => ({
+  BASELINE_DEFAULTS,
+  ACCUMULATION_DEFAULTS,
+  PENSION_DEFAULTS,
+});
+const undeclared = [];
+for (const name of FIXTURE_NAMES) {
+  const fixture = fixturesOf()[name];
   const real = productDefaults[name];
   for (const k of new Set([...Object.keys(fixture), ...Object.keys(real)])) {
-    if (fixture[k] !== real[k]) drifts.push(`${name}.${k} 夹具 ${fixture[k]} ≠ 产品 ${real[k]}`);
+    if (fixture[k] !== real[k] && !(k in SCENARIO_OVERRIDES[name])) {
+      undeclared.push(`${name}.${k} 夹具 ${fixture[k]} ≠ 产品 ${real[k]}`);
+    }
+  }
+}
+assert.equal(
+  undeclared.length, 0,
+  `[check-lifecycle] M-12 夹具漂移哨兵：${undeclared.join("；")}——夹具必须 = defaults.ts 打包真值 ＋ SCENARIO_OVERRIDES 显式覆写；新差异键请登记为覆写（算例输入）或重推期望值（跟随产品默认）`,
+);
+const staleOverrides = [];
+for (const name of FIXTURE_NAMES) {
+  for (const k of Object.keys(SCENARIO_OVERRIDES[name])) {
+    if (fixturesOf()[name][k] === productDefaults[name][k]) staleOverrides.push(`${name}.${k}`);
   }
 }
 console.log(
-  drifts.length
-    ? `[check-lifecycle] 夹具漂移登记（不判挂，重推归 P18）：${drifts.join("；")}`
-    : "[check-lifecycle] 夹具与产品默认值逐键一致",
+  `[check-lifecycle] M-12 夹具对齐：三份夹具 = defaults.ts 打包真值展开；算例覆写 ` +
+    `PENSION_DEFAULTS.avgMonthlyWage = 10343（算例①/⑦手算锚，产品锚点 10,787）；` +
+    `未登记漂移 0（哨兵判挂）` +
+    (staleOverrides.length ? `；失效覆写（产品已追平，宜裁撤）：${staleOverrides.join("；")}` : ""),
 );
 
 let passed = 0;
