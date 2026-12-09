@@ -180,6 +180,12 @@ const BUDGET = [
   { key: "advanced.rentalTitleShort", limits: [4, 4, 6], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 6=Rental）" },
   { key: "advanced.mcTitleShort", limits: [6, 6, 2], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 2=MC）" },
   { key: "advanced.insightsTitleShort", limits: [4, 4, 7], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 7=Formula）" },
+  // —— L-15 文档标题本地化（docs/handover.md §6 L-15，2026-12-09）——
+  // 浏览器标签页 <title>：App.tsx useEffect 随 i18n.language 写 document.title；
+  // index.html 静态 <title> 保持简中不动（JS 生效前默认，与 PWA manifest 一致）。
+  // 标签页超长截断（省略号）是浏览器自身行为、非本应用版面单行约束——登记口径取
+  // 三语实测值即守成上限（再增长即挂），hard 档。
+  { key: "app.docTitle", limits: [8, 8, 25], hard: true, why: "L-15 浏览器标签页标题（三语实测值即守成上限：CJK 8 字 / en 25 字符）" },
   // 不设短键的三处（en 全称自身即短或两行夹紧已完整，接线处注记）：insights.entryEvidence
   // （en 全称 "Evidence" 8 字符，其余四段短形态让位后 flex 内容宽恒可容）、
   // atlas.lifeGroupAsset（"Assets" 即全称）、advanced.scenarioTitle（"Scenarios" 即全称）。

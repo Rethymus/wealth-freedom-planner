@@ -442,6 +442,14 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
     document.getElementById("wf-select-lang")?.setAttribute("aria-label", t("app.languageLabel"));
   }, [t]);
 
+  /** L-15（2026-12-09）：浏览器标签页标题本地化——i18n 初始化语言与切换语言两路都经
+   *  本 effect 覆写 document.title（i18n.language 变化 → t 引用更新，依赖双写显式表意）。
+   *  index.html 静态 <title> 保持简中不动（JS 生效前的默认，与 PWA manifest 一致）；
+   *  纯前端应用，无 SSR 分支。 */
+  useEffect(() => {
+    document.title = t("app.docTitle");
+  }, [t, i18n.language]);
+
   /** 币种选项：代码 + 符号（币种代码与符号跨语言通用，避免界面文案里夹带数据层名称）。
    *  S3-2（验收）：标签为双形态节点——全称（桌面）与短形态（收纳档），由样式层按
    *  ≤789.9px 切换显隐（.wf-select-label-full / .wf-select-label-short），避免收纳档

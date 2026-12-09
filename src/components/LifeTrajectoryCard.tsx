@@ -233,15 +233,19 @@ export default function LifeTrajectoryCard() {
               {
                 // 读数 7：事件标记轴（P9 起 events[] 非空）——紧随透镜（R1：透镜页余量
                 // 承载事件轴，避免单透镜页非末页 >40% 空白）。非视觉替代文本：容器 role="img" +
-                // aria-label 汇总标记（§5 红线 3）；P9 事件轴 aria 汇总行（金额不进 aria）
+                // aria-label 汇总标记（§5 红线 3）；P9 事件轴 aria 汇总行（金额不进 aria）。
+                // L-03（2026-12-09）去重：「养老金起领」chip 与其后「第 X 年起领（Y 岁）」
+                // 语义重复，只保留信息更全的 pensionStartAt 文本一处（chip 零信息损失，
+                // 伴生的 marginLeft: 8 一并退役）；pensionStartMark 键仍由透镜面板逐年
+                // chip（LifeLensTrack）消费，键不退役。事件种类 Tag 为菱形/区间带图例，
+                // 与养老金句不同义，保留。
                 key: "axis",
                 content: startRow ? (
                   <div
                     role="img"
                     aria-label={`${t("life.timelineLabel")}：${t("life.pensionStartAt", { year: startRow.year, age: startRow.age })}${eventMarks.length > 0 ? `；${t("life.eventsAxisLabel")}：${eventMarks.join("；")}` : ""}`}
                   >
-                    <Tag>{t("life.pensionStartMark")}</Tag>
-                    <Text type="secondary" className="wf-nowrap" style={{ marginLeft: 8 }}>
+                    <Text type="secondary" className="wf-nowrap">
                       {t("life.pensionStartAt", { year: startRow.year, age: startRow.age })}
                     </Text>
                     {eventKinds.has("homePurchase") ? <Tag style={{ marginLeft: 4 }}>{t("life.eventKindHome")}</Tag> : null}

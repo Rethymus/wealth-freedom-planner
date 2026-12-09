@@ -10,6 +10,9 @@
 const en = {
   app: {
     title: "Financial Freedom Planner",
+    // L-15 (2026-12-09): browser tab title — App.tsx writes document.title on init and
+    // language switch; the static <title> in index.html stays zh-CN as the pre-JS default.
+    docTitle: "Financial Freedom Planner",
     currencyLabel: "Currency",
     colorBlindLabel: "Color-blind",
     colorBlindShort: "CB",
@@ -995,7 +998,9 @@ const en = {
     timelineLabel: "Event marks",
     pensionStartMark: "Pension starts",
     lensLabel: "Time lens (drag or use arrow keys to inspect year by year)",
-    lensValueText: "Year {{year}}, age {{age}}, closing {{value}}",
+    // L-03 (2026-12-09) reading-panel dedup: the read sentence drops {{value}} — the
+    // amount lives solely in the structured "Closing assets" row (lensClosing).
+    lensValueText: "Year {{year}}, age {{age}}",
     lensWithdrawal: "Annual withdrawal",
     lensClosing: "Closing assets",
     lensAfterDepleted: "Depleted — all later years stay at 0",
