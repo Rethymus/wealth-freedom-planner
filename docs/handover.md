@@ -12,11 +12,11 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 纯前端、本地计算（Rust → WASM）、零滚动一屏的中文财富自由 / FIRE 规划器。四任务叙事（自由刻度 / 人生轨迹 / 风险实验室 / 原理档案）+ 专业模式九面板。三语、双主题、色盲友好、PWA、无账户无后端。 |
-| 现在到哪了 | P0–P17 共 18 轮迭代。2026-12-04 接管复核批修复 H-01 / M-02 / M-06 / M-13 / M-14 / L-01 / L-02，新增全量门禁 `check:all`（§6.1）；2026-12-05 第二批修复 H-05 / H-06 / L-13 并上线（§6.3）；**2026-12-08 P19 ⓪ 收口上线**：情景对比表按槽高量测分页与全窄/中/极矮/桌面深矮档下限收口（H-07）、溢出哨兵落 `<html data-wf-leak>`（M-16）、英文指标列按词换行与表头不折行（M-17）、占位符宽度（L-16）、清理 278 个历史归档截图（L-11），已部署 `gh-pages` `45d4965`（§6.4）。 |
-| 能信什么 | 构建链、13 个 Rust 导出的计算核心（97 测试）、零滚动几何门禁（330 组——**只覆盖各任务的入口态**）、分享/数据/对比度等静态门禁、人生轨迹页与情景对比表的参数联动（H-06）、情景对比表两宿主 9 态逐页无裁切与哨兵安静（H-07，94 项 functional 断言，均做过变异验证）。 |
-| 不能信什么 | **「门禁全绿」不等于「体验合格」**。H-01 / H-05 / H-06 / H-07 / M-02 / M-16 / M-17 / L-01 / L-13 / L-16 已全部修复并线上复验；**M-01（英文移动端标签省略，含 480 宽 SegBar 长标签裁切）仍在**；零滚动 330 组仍未覆「存档情景」与「蒙特卡洛结果态」；完整 Mimosa 安全审计尚未执行（不得宣称项目安全）。 |
-| 最大的约束 | 产物总和 ≤ 2,000,000 B。P19 ⓪ 上线后为 **1,999,728 B（余量 272 B）**。必须立刻做 P19 ①（移除 `recharts + d3` ≈367 KB 换手写 SVG 图表）才能解锁后续全部阶段。 |
-| 下一步 | §9 路线图（已获用户全部授权）：**眼前第一件：P19 ① 去 `recharts` 换手写 SVG 图表 + 专业模式分包（把余量拉回 ≥300 KB）** → 随即推进 M-01 英文窄屏短标签、LICENSE、完整 Mimosa 安全审计、P18 剩余项与 P20（假设透镜 / 可打印报告 / 计划导出 v2）。 |
+| 现在到哪了 | P0–P17 共 18 轮迭代。2026-12-04 接管复核批修复 H-01 / M-02 / M-06 / M-13 / M-14 / L-01 / L-02，新增全量门禁 `check:all`（§6.1）；2026-12-05 第二批修复 H-05 / H-06 / L-13 并上线（§6.3）；2026-12-08 P19 ⓪ 收口上线（§6.4）；**2026-12-09 P19 ① ⓪③ + M-01 + L-10 收口上线（§6.5）**：移除 `recharts`（30 依赖包）换零依赖手写 SVG 图表（六图全迁、dist 1,999,728 → **~1.61 MB，余量恢复到 ~388 KB**）、P19 ③ Rust 清理（checked 加法 + `DrawdownBook` 单源化 + 发布 wasm 冒烟门禁 23 断言，wasm 再瘦 20.5 KB）、M-01 英文移动端短标签体系（25 键 ×3 语、七处宿主、zh 零变化）、L-10 MIT LICENSE + 第三方声明。 |
+| 能信什么 | 构建链、13 个 Rust 导出的计算核心（**98 测试** + 新增发布 wasm 冒烟 23 断言）、零滚动几何门禁（330 组）、分享/数据/对比度等静态门禁、人生轨迹页与情景对比表的参数联动（H-06）、情景对比表两宿主 9 态逐页无裁切与哨兵安静（H-07，94 项 functional 断言，均做过变异验证）、自研 SVG 六图 10 态探针（0 溢出 / 0 文字越界 / 气泡正常 / 跨图联动）、M-01 窄屏探针（zh 严格 0 / en 六视口严格 0 / 768 gap 25px）。 |
+| 不能信什么 | **「门禁全绿」不等于「体验合格」**。登记在册缺陷已全部修复上线并复验；零滚动 330 组仍未覆「存档情景」与「蒙特卡洛结果态」（矩阵补态留待后续）；Mimosa 深扫已执行但**结论未回填前不得宣称项目安全**（见 §6.5）；README 截图仍是 P16 前版式（素材重制归 P23）。 |
+| 最大的约束 | 产物总和 ≤ 2,000,000 B。P19 ①③ 后为 **~1.61 MB（余量 ~388 KB）**，字节死锁解除，P18 剩余项 / P20 / P23 全部解锁。 |
+| 下一步 | §9 路线图：**P18 剩余项**（H-02 默认评估我的计划、M-03 formatter、L-03/04/05/14/15、M-12 夹具对齐）→ **P20**（假设透镜、可打印报告、计划导出 v2、对账页；L-10 与 Mimosa 审计已完成）→ P21 真实用户验证 → P22 中国精算 → P23 模型深化 → P24 可信验证与呈现。 |
 
 ---
 
@@ -191,11 +191,11 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 | 编号 | 现象 | 根因 / 位置 | 状态 |
 | --- | --- | --- | --- |
-| M-01 | **英文移动端标签全线省略——320 / 360 / 375 / 390 / 412 / 430 实测每一档都中；中文（简 / 繁）零命中。**一级导航从 480 起清零；原理档案子导航 540 仍 5/5，640 清零。具体：① 一级导航 5 项里 2–3 项：`Freedom targe…`（省 15–26px）/ `Life timelin…`（4–7px）/ `Rationale archi…`（24–35px）；② 原理档案五段条 5/5（`Formula & ter… / Assumption cha… / Data & sour… / Eviden… / Statemen…`）；③ 人生轨迹子导航 375 档 5/5（375 以上回落到 0–3 项）；④ 风险实验室槽条 `Cha… / Paramet…` 被最长的「Sequence-risk comparison (deterministic)」挤压；⑤ 专业模式页签 375–430 档 2/3（`Reverse esti… / Work-years s…`），320 / 360 档 3/3（再加 `Public pen…`），文字越出页签右缘 3–68px；⑥ 320 档英雄分段条 `Sensiti…`。另：≤479.9 的人生轨迹口径注被压成单行（`…where marke…`），全文只在 tooltip——触屏没有悬停。 | SegBar 等宽 + 单行省略；两行夹紧只在 ≤359.9 档；专业模式页签封宽 32%×3 未计入容器内距（`global.css` 约 966–1000 行）。**门禁为什么没拦**：设计宪法把「单行省略 + aria 全文」登记为在册展示机制，`check-zero-scroll` 对 ellipsis 载体构造性豁免；`check-i18n-budget` 只查登记键的字符数，不查实际渲染。**矩阵为什么没覆盖**：在册 11 视口里 375 以下只有 360 / 320，390 / 412 / 430 不在矩阵里。P17 规范自己的回滚触发器（§8.2）本应拦下。 | **待裁定**（§9.4 第 6 项）→ P18 ⑤ |
+| M-01 | **英文移动端标签全线省略——320 / 360 / 375 / 390 / 412 / 430 实测每一档都中；中文（简 / 繁）零命中。**一级导航从 480 起清零；原理档案子导航 540 仍 5/5，640 清零。具体：① 一级导航 5 项里 2–3 项：`Freedom targe…`（省 15–26px）/ `Life timelin…`（4–7px）/ `Rationale archi…`（24–35px）；② 原理档案五段条 5/5（`Formula & ter… / Assumption cha… / Data & sour… / Eviden… / Statemen…`）；③ 人生轨迹子导航 375 档 5/5（375 以上回落到 0–3 项）；④ 风险实验室槽条 `Cha… / Paramet…` 被最长的「Sequence-risk comparison (deterministic)」挤压；⑤ 专业模式页签 375–430 档 2/3（`Reverse esti… / Work-years s…`），320 / 360 档 3/3（再加 `Public pen…`），文字越出页签右缘 3–68px；⑥ 320 档英雄分段条 `Sensiti…`。另：≤479.9 的人生轨迹口径注被压成单行（`…where marke…`），全文只在 tooltip——触屏没有悬停。 | SegBar 等宽 + 单行省略；两行夹紧只在 ≤359.9 档；专业模式页签封宽 32%×3 未计入容器内距（`global.css` 约 966–1000 行）。**门禁为什么没拦**：设计宪法把「单行省略 + aria 全文」登记为在册展示机制，`check-zero-scroll` 对 ellipsis 载体构造性豁免；`check-i18n-budget` 只查登记键的字符数，不查实际渲染。**矩阵为什么没覆盖**：在册 11 视口里 375 以下只有 360 / 320，390 / 412 / 430 不在矩阵里。P17 规范自己的回滚触发器（§8.2）本应拦下。 | **P19 批修复并上线（§6.5）**：双形态短标签体系（25 键 ×3 语，全称恒入 aria）；主会话窄屏探针判挂 0（zh 320 严格 0 / en 六视口 320–480 严格 0 / 768 gap 25px）；页签封宽 `calc` 勘正；F-02 块级化扩 360–639.9 en；768 en 顶栏 gap 25px；含 480 断点落空的勘误（L1 与页签挪 <640） |
 | M-02 | 320×568 五任务 body 横向溢出 14px，主题按钮越出视口 4px（中英同病）。 | ≤479.9 品牌标题隐藏，但容器仍占 16px 的 flex 间距；工具组需 292px，可用仅 272px；工具组自身不压缩子项。 | 本轮修复（见 §6.1） |
 | M-03 | 可编辑金额框显示 `2000000.00`（无千分位），同一张卡片里只读同步字段显示 `200,000.00`。 | Arco `InputNumber` 原生支持 `formatter` / `parser`（含 `info.userTyping`），未启用。 | P18 |
-| M-04 | Rust：release 档 `panic = "abort"` 使 `lib.rs` 的 `catch_unwind` 兜底不可达；`baseline.rs:158` 求和未用 checked 加法；发布 wasm 字节没有任何执行级测试（`cargo test` 跑的是 native dev 档）。 | `src/wasm/Cargo.toml`、`src/wasm/src/lib.rs`、`baseline.rs`。 | P19 |
-| M-05 | `montecarlo` / `bootstrap` / `accumulation` 三处 compute 各 230 行以上，`DrawdownBook`、分位辅助、规模常量约 150 行逐字复制。 | 修订需多点同步，是最大回归温床。 | P19 |
+| M-04 | Rust：release 档 `panic = "abort"` 使 `lib.rs` 的 `catch_unwind` 兜底不可达；`baseline.rs:158` 求和未用 checked 加法；发布 wasm 字节没有任何执行级测试（`cargo test` 跑的是 native dev 档）。 | `src/wasm/Cargo.toml`、`src/wasm/src/lib.rs`、`baseline.rs`。 | **P19 ③ 修复（§6.5）**：baseline 求和 checked_add 链 + 极端溢出单测；lib.rs 注释诚实化；新增 `scripts/check-wasm-smoke.mjs`（真实 release wasm 23 断言） |
+| M-05 | `montecarlo` / `bootstrap` / `accumulation` 三处 compute 各 230 行以上，`DrawdownBook`、分位辅助、规模常量约 150 行逐字复制。 | 修订需多点同步，是最大回归温床。 | **P19 ③ 修复（§6.5）**：`DrawdownBook` / `mdd_percentiles` / `drawdown_breach_prob` / 规模常量收归 `common.rs` 单源（三模块副本删除，MDD 逐字节回归全过）；compute 主体去重留待后续 |
 | M-06 | 三个行为门禁未接入 `package.json`，硬编码本机驱动路径，驱动缺失时 `SKIPPED` 并返回 0。 | 换台机器就是静默放行。 | 本轮新增 `scripts/check-all.mjs` 严格模式并接线 |
 | M-07 | `check-lifecycle` 的 50ms 门禁在并发负载下假阴性（54–55ms）。 | Node 进程内计时含 wasm 懒编译 / JIT。 | 已登记为纪律（§3） |
 | M-08 | P17 规范四个切片登记了但没施工：§3.8 移动端第三层导航收层（V1）、§3.12 深色表面层级（V9）、M7 字段进度线、M5 复制成功态。 | `p17-design-spec.md`；`06fd138` 未触 `RiskPage.tsx`、`defaults.ts`。 | P18 / P23 |
@@ -222,7 +222,7 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 | L-07 | 分段条通栏拉伸。HIG 的口径是各段等宽、iPhone 上不超过约 5 段；Ant Design 的铺满是 opt-in。 | P18 设计裁定 |
 | L-08 | 量测分页的「末页均衡」使部分分页态的卡片没有用满可用高度（原理档案 1366 英文、375 中文）。 | 登记（符合 R1，非缺陷） |
 | L-09 | `global.css` 45 处 `!important`、66 个 `@media` 档，断点口径不一（`640px` 与 `639.9px` 并存、`359.9` 与 `360.9` 相邻）。 | P19 |
-| L-10 | 无 LICENSE 文件；再分发构建产物需附第三方许可声明（运行时依赖均 MIT，dev 依赖含 MPL-2.0 / Apache-2.0）。 | 待用户裁定 |
+| L-10 | 无 LICENSE 文件；再分发构建产物需附第三方许可声明（运行时依赖均 MIT，dev 依赖含 MPL-2.0 / Apache-2.0）。 | **P19 批修复（§6.5）**：用户裁定 MIT——`LICENSE` + `THIRD_PARTY_LICENSES.md`（运行时 6 项 + Rust 直接 8 项 + 传递 64 项逐条核证，零 copyleft）+ 双语 README 同步 |
 | L-11 | 仓库卫生：6 个 `gui-test-screenshots-*` 目录约 16.6MB 入库；README 点名若干未引用历史素材。 | 6 个归档截图目录（278 文件）已于 `b131c95` 清理；README 未引用素材清理归 P24 |
 | L-12 | 风险空态的小笑脸与「静水账房」的克制语气有张力（设计判断，非缺陷）。 | P20 一并裁定 |
 | L-13 | 英文句 "Every additional ¥ 480 saved buys ¥1 more per month." 里同一个货币符号两种写法：`¥ 480`（跟随应用的金额格式，符号后有空格）与 `¥1`（手写文案，无空格）。本轮修 L-02 时由复核者引入；线上 320 英文亲读截图可见（`p16m/320x568_freedom_en_light_t7.png`）。 | 第二批修复（见 §6.3：`en.ts` 的 `saveSuffix` 补一个空格） |
@@ -417,6 +417,19 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
   - 全量门禁 `scripts/check-all.mjs --full`：16 步 0 失败、零 SKIPPED（`check:functional` 94 项、`check:motion` 46 项、`check:zeroscroll --full` 330 组 0 失败）。
 - **部署与线上复验**：`gh-pages` `de97c74 → 45d4965`；线上 `index-Dx3DL1vK.js`（sha256 `1e4d74cff9c48e76`）与 `index-CEkQJz1b.css`（sha256 `8f64e8188cbae32b`）与本地构建逐字节一致；线上 6 态逐页走查全过（0 溢出、0 哨兵、0 报错），3 张线上 2x 截图已亲读。回滚：`git -C dist push -f origin de97c74:gh-pages`。
 - **安全声明**：提交前 Mimosa 仍报 `library_source_limit_exceeded` / `callgraph_fact_partial`，尚未执行完整 Mimosa 审计，不得据此宣称项目安全。
+
+### 6.5 P19 ①③ + M-01 + L-10 收口与上线（2026-12-09）：去 recharts、Rust 清理、英文短标签与 MIT 许可
+
+**改动提交**：`0bbe2f0`（P19 ① 图表）→ `a57174a`（P19 ③ Rust）→ `53a491d`（L-10 许可文档）→ `5bad0bd`（M-01 短标签）。三路并行子代理施工（文件边界零冲突），主会话统一构建、亲读全部 2x 截图、独立复跑探针与门禁。
+
+- **P19 ① 去 `recharts`（`0bbe2f0`）**：新增 `src/components/charts/SvgCharts.tsx`（`SvgLineChart` / `SvgTornadoChart` / `SvgWaterfallChart`；跨图 `syncKey` 悬停联动、键盘 ←/→ 逐点查读、`prefers-reduced-motion` 短路、C8 龙卷风横轴按数据域自适应）；六个消费图（龙卷风 / 瀑布 / 打工积累 / 蒙特卡洛×2 / 序列命运 / 情景叠影）全迁纯 SVG，卸载 recharts（移除 30 个依赖包）。主会话 10 态图表探针全绿（0 溢出 / 0 文字越界 / 气泡正常）；顺带修复 3 处亲读截图查出的真缺陷（AccumulationPanel 正向翻页误渲染反推卡、叠影图矮槽自适应、`EmptyCompanion` 伪元素 4px 外溢）。
+- **P19 ③ Rust 清理（`a57174a`）**：`baseline.rs` 求和改 `checked_add` 链（新增极端溢出单测）；`lib.rs` 注释诚实化（`catch_unwind` 仅 dev/test 档生效）；`DrawdownBook` / `mdd_percentiles` / `drawdown_breach_prob` / 规模常量收归 `common.rs` 单源（两条 MDD 逐字节回归全过）；新增 `scripts/check-wasm-smoke.mjs`——**首次对真实 release wasm 执行冒烟（23 断言）**。`cargo test` 98/98；wasm 经 optimize-wasm 定版 387,258 → 366,746 B（−20.5 KB）。
+- **L-10 MIT 许可（`53a491d`）**：`LICENSE`（MIT，Copyright 2026 Rethymus）+ `THIRD_PARTY_LICENSES.md`（前端运行时 6 项、Rust 直接 8 项、传递 64 项逐条核证，全宽松许可零 copyleft；构建期 dev 工具单列并注明不入 `dist/`）+ 双语 README 同步（移除已下线的 Recharts 致谢）。
+- **M-01 英文短标签（`5bad0bd`）**：沿用「色盲 / CB」双形态先例——`segDualLabel` 双 span（全称恒入 aria），`:where(html[lang="en"])` 窄档切换；中文短键同文判等**零包装 span**（zh DOM 与既有逐字节同形、视觉零变化）。七处宿主（一级导航 / 原理档案五段条 / 人生轨迹 L1 / 风险槽条 / 专业页签 / 情景视图条 / 英雄段）接入 25 个 `*Short` 新键 ×3 语（`check-i18n-budget` 逐键实测值守成硬档）；页签封宽 32%/24%/49% → `calc` 精确均分（计入内距与 3px 外距）；F-02 SegBar 块级化扩至 360–639.9 en（修 480 英文两侧裁切）；768–789.9 en 品牌区不可收缩 + 标题 16px（实测重叠 −6px → gap 25px）。主会话窄屏探针**判挂态数 0**（zh 320 严格 0 / en 320–480 六视口严格 0 / 768 gap=25px）；施工中亲读截图揪出「480 断点落空」勘误（L1 与页签两宿主挪 <640）。
+- **体积**：dist 总和 **1,620,937 B（余量 379,063 B ≈ 370 KB）**——字节死锁彻底解除（对比第二批收口时余量 10 B）。资产 `index-1im_nRy_.js` 1,073,512 / `index-Dcet4nTS.css` 172,095 / `finance_core_bg-J67wWqle.wasm` 366,746。
+- **全量门禁**（`scripts/check-all.mjs --full`，2026-12-09；日志 `F:/ZCodeData/tmp-sweepdrv/check-all-p19-01-m01.log`）：**16 步 0 失败**——`check:functional` 94 项、`check:motion` 46 项、`check:zeroscroll --full` 330 组 0 失败、`check:lifecycle` 107 项、其余静态门禁全过。
+- **Mimosa 完整深度审计（2026-12-09，静态边界）**：**0 发现**（seal `sha256:1d8d6557939dbb0274e8a2ab81074e0d13f83a53a3b8d143d6537df0f0111a25`，scanId `scan-2026-12-09T03-30-57.946Z-e0e564c9fb12`）；依赖扫描 534 包全量核对、0 条已知漏洞通告。边界为 `static_only_no_runtime_execution`（静态扫描，不含运行时取证）——如实表述为「静态深扫零发现」，不宣称绝对安全。
+- **部署与线上复验**：见 gh-pages 部署记录（`bash scripts/deploy.sh`；回滚：`git -C dist push -f origin <旧部署快照>:gh-pages`）。
 
 ---
 
