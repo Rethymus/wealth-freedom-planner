@@ -25,7 +25,7 @@ import PensionPanel from "./advanced/PensionPanel";
 import LoanPanel from "./advanced/LoanPanel";
 import RentalPanel from "./advanced/RentalPanel";
 import TaxPanel from "./advanced/TaxPanel";
-import { SegBar } from "./slots";
+import { SegBar, segDualLabel } from "./slots";
 
 /** 组定义：inner 存在的组（规划/资产）先经 L2 组内标签条再挂面板（L2 仅这两组渲染） */
 interface LifePanelDef {
@@ -37,16 +37,20 @@ interface LifePanelDef {
 interface LifeGroupDef {
   id: string;
   labelKey: string;
+  /** M-01 ③（docs/handover.md §9.4 第 6 项）：<480 en 短形态键；缺省 = 无短形态
+   *  （资产组 en 全称 "Assets" 自身即短，不设键）。完整名恒入可访问名。 */
+  shortKey?: string;
   node?: ReactNode;
   inner?: LifePanelDef[];
 }
 
 const LIFE_GROUPS: LifeGroupDef[] = [
-  { id: "trajectory", labelKey: "life.trajectoryTitle", node: <LifeTrajectoryCard /> },
-  { id: "events", labelKey: "life.eventsTitle", node: <LifeEventEditor /> },
+  { id: "trajectory", labelKey: "life.trajectoryTitle", shortKey: "life.trajectoryTitleShort", node: <LifeTrajectoryCard /> },
+  { id: "events", labelKey: "life.eventsTitle", shortKey: "life.eventsTitleShort", node: <LifeEventEditor /> },
   {
     id: "plan",
     labelKey: "atlas.lifeGroupPlan",
+    shortKey: "atlas.lifeGroupPlanShort",
     inner: [
       { id: "accumulation", labelKey: "advanced.accumulationTitle", node: <AccumulationPanel /> },
       { id: "pension", labelKey: "advanced.pensionTitle", node: <PensionPanel /> },
@@ -60,7 +64,7 @@ const LIFE_GROUPS: LifeGroupDef[] = [
       { id: "rental", labelKey: "advanced.rentalTitle", node: <RentalPanel /> },
     ],
   },
-  { id: "tax", labelKey: "advanced.taxTitle", node: <TaxPanel /> },
+  { id: "tax", labelKey: "advanced.taxTitle", shortKey: "advanced.taxTitleShort", node: <TaxPanel /> },
 ];
 
 export default function LifeTaskPage() {
@@ -105,14 +109,18 @@ export default function LifeTaskPage() {
 
   return (
     <div className="wf-life-page">
-      {/* L1 组分段条（5 组） */}
+      {/* L1 组分段条（5 组）。M-01 ③：短形态仅 <480 en 显示（样式层 html[lang="en"]），
+          段 value / Radio 原生键盘语义零改动；中文 hasShortForm 判等后零包装 span */}
       <Radio.Group
-        className="wf-adv-seg"
+        className="wf-adv-seg wf-life-groupbar"
         type="button"
         name="atlas-life-group"
         value={groupId}
         onChange={(v: string) => selectGroup(v)}
-        options={LIFE_GROUPS.map((g) => ({ label: t(g.labelKey), value: g.id }))}
+        options={LIFE_GROUPS.map((g) => ({
+          label: segDualLabel(t(g.labelKey), g.shortKey ? t(g.shortKey) : undefined),
+          value: g.id,
+        }))}
       />
       {/* L2 组内标签条：仅规划/资产两组渲染（其余组 0 行——预算 L2 36 命中组） */}
       {group.inner ? (

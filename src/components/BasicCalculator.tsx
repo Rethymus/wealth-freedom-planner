@@ -1203,12 +1203,13 @@ export default function BasicCalculator() {
                 <>
                   <SegBar
                     name="wf-f3-outslot"
+                    className="wf-hero-outslot"
                     ariaLabel={t("basic.breakdownTitle")}
                     value={outSlot}
                     onChange={(v: string) => setOutSlot(v as "breakdown" | "sens")}
                     options={[
                       { value: "breakdown", label: t("basic.breakdownTitle") },
-                      { value: "sens", label: t("sensitivity.title") },
+                      { value: "sens", label: t("sensitivity.title"), shortLabel: t("sensitivity.titleShort") },
                       // P16 深矮档双栏：反向卡让位入 F4 槽第三态（右列装不下，见 isVeryShort 注）
                       ...(isVeryShort
                         ? [{ value: "reverse", label: t("advanced.reverseTitle") }]
@@ -1296,16 +1297,20 @@ export default function BasicCalculator() {
                   )}
                   {/* P16 堆叠入口行（复用既有键零新键；Radio 语义 = §10 红线 4）：
                       基础参数（默认）/ 构成明细 / 月开销敏感性——后两者进入页级槽态，
-                      输入区让位卸载；再点「基础参数」回默认态（状态 store 零丢失） */}
+                      输入区让位卸载；再点「基础参数」回默认态（状态 store 零丢失）。
+                      M-01 ⑦（handover §9.4 第 6 项）：<480 en「Sensitivity」短形态
+                      Sens.——320 档单词 58px 超 53px 内容区无法折行曾恒省略（另两段
+                      经 ≤360.9 两行夹紧完整不省略），完整名恒入可访问名，中文零变化 */}
                   <SegBar
                     name="wf-f3-outslot"
+                    className="wf-hero-outslot"
                     ariaLabel={t("basic.inputTitle")}
                     value={pageSlot}
                     onChange={(v: string) => setPageSlot(v as "input" | "breakdown" | "sens")}
                     options={[
                       { value: "input", label: t("basic.inputTitle") },
                       { value: "breakdown", label: t("basic.breakdownTitle") },
-                      { value: "sens", label: t("sensitivity.title") },
+                      { value: "sens", label: t("sensitivity.title"), shortLabel: t("sensitivity.titleShort") },
                     ]}
                   />
                 </>

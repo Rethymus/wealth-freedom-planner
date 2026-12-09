@@ -145,6 +145,44 @@ const BUDGET = [
   { key: "pf.stressAnnualCmp", limits: [21, 21, 42], hard: false, why: "行15 卡披露行（软——双占位对照长句可折行，残余折行归 A1 实测终审）" },
   { key: "mc.drawdownTitle", limits: [21, 21, 42], hard: true, why: "行15 整行短句（MDD 页题）" },
   { key: "mc.drawdownBreach", limits: [21, 21, 42], hard: true, why: "行15 读数插值档（超限概率行）" },
+  // —— M-01 英文移动端短形态键族（docs/handover.md §6 M-01 / §9.4 第 6 项，2026-12-09）——
+  // §11.1 行 1（C2 tab label <480 短形态 5 键）随渲染接线补齐登记，另按七处宿主登记
+  // 全部新增短键。登记口径：短形态仅 html[lang="en"] 窄档渲染，中文值 = 完整中文文案
+  // （不入版面，恒显完整标签）；三语 limits 全部 = 实测值长度（守成硬档：再增长即挂）。
+  // zh 侧守成顺带锁「短键值 ≡ 对应全称键值」镜像约束（全称改值须同步短键并重登记）；
+  // en 上限以 320/375 实测可容为准——① 一级导航 320 档 10px 字 ⌊44/5.3⌋≈8、375 档
+  // 12px 字 ⌊55/6.4⌋≈8，实际短值 ≤7；② 原理档案 320 档 5 段 flex 内容宽 ≈51px 12px
+  // 字 ≈8、⑤ 页签 320 档 (282−6)/3−8≈86px ≈12、③⑦ 分段 320 档 ≈53px ≈8、④⑥ 480–639
+  // 档段宽充裕。行 1 五键按「键值即门禁」登记——P10fix 行 1 原推导（CJK ≤3 / EN ≤6）
+  // 按「zh 短键 = 短中文」的旧假设作废：本实现中文恒显完整标签，短形态只在 en 渲染。
+  { key: "atlas.nav.freedomShort", limits: [4, 4, 7], hard: true, why: "M-01 行1 C2 tab <480 en 短形态（守成 7=Freedom）" },
+  { key: "atlas.nav.lifeShort", limits: [4, 4, 4], hard: true, why: "M-01 行1 C2 tab <480 en 短形态（守成 4=Life）" },
+  { key: "atlas.nav.riskShort", limits: [5, 5, 4], hard: true, why: "M-01 行1 C2 tab <480 en 短形态（守成 4=Risk）" },
+  { key: "atlas.nav.principlesShort", limits: [4, 4, 5], hard: true, why: "M-01 行1 C2 tab <480 en 短形态（守成 5=Basis）" },
+  { key: "atlas.pro.labelShort", limits: [4, 4, 3], hard: true, why: "M-01 行1 C2 tab <480 en 短形态（守成 3=Pro）" },
+  { key: "insights.entryFormulaShort", limits: [5, 5, 7], hard: true, why: "M-01 ② P1 条目 <640 en 短形态（守成 7=Formula）" },
+  { key: "insights.entryChainShort", limits: [4, 4, 5], hard: true, why: "M-01 ② P1 条目 <640 en 短形态（守成 5=Basis）" },
+  { key: "insights.entryDataShort", limits: [5, 5, 4], hard: true, why: "M-01 ② P1 条目 <640 en 短形态（守成 4=Data）" },
+  { key: "insights.entryNoticeShort", limits: [2, 2, 6], hard: true, why: "M-01 ② P1 条目 <640 en 短形态（守成 6=Notice）" },
+  { key: "life.trajectoryTitleShort", limits: [4, 4, 7], hard: true, why: "M-01 ③ L1 分段 <480 en 短形态（守成 7=Summary）" },
+  { key: "life.eventsTitleShort", limits: [4, 4, 6], hard: true, why: "M-01 ③ L1 分段 <480 en 短形态（守成 6=Events）" },
+  { key: "atlas.lifeGroupPlanShort", limits: [2, 2, 4], hard: true, why: "M-01 ③ L1 分段 <480 en 短形态（守成 4=Plan）" },
+  { key: "advanced.taxTitleShort", limits: [4, 4, 3], hard: true, why: "M-01 ③⑤ L1 分段 / R4 页签 <480 en 短形态（守成 3=Tax）" },
+  { key: "atlas.slotParamsShort", limits: [2, 2, 6], hard: true, why: "M-01 ④ L4 槽条 <640 en 短形态（守成 6=Params）" },
+  { key: "seq.titleShort", limits: [11, 11, 9], hard: true, why: "M-01 ④ L4 序列段 <640 en 短形态（守成 9=Seq. risk）" },
+  { key: "scenario.overlaySwitchShort", limits: [4, 4, 7], hard: true, why: "M-01 ⑥ K3/K4 槽条 <640 en 短形态（守成 7=Overlay）" },
+  { key: "scenario.compareTitleShort", limits: [19, 19, 7], hard: true, why: "M-01 ⑥ K3/K4 槽条 <640 en 短形态（守成 7=Compare）" },
+  { key: "sensitivity.titleShort", limits: [6, 6, 5], hard: true, why: "M-01 ⑦ hero 入口行 <480 en 短形态（守成 5=Sens.）" },
+  { key: "advanced.reverseTitleShort", limits: [4, 4, 7], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 7=Reverse）" },
+  { key: "advanced.accumulationTitleShort", limits: [4, 4, 8], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 8=Work yrs）" },
+  { key: "advanced.pensionTitleShort", limits: [5, 5, 7], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 7=Pension）" },
+  { key: "advanced.loanTitleShort", limits: [4, 4, 4], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 4=Loan）" },
+  { key: "advanced.rentalTitleShort", limits: [4, 4, 6], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 6=Rental）" },
+  { key: "advanced.mcTitleShort", limits: [6, 6, 2], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 2=MC）" },
+  { key: "advanced.insightsTitleShort", limits: [4, 4, 7], hard: true, why: "M-01 ⑤ R4 页签 <480 en 短形态（守成 7=Formula）" },
+  // 不设短键的三处（en 全称自身即短或两行夹紧已完整，接线处注记）：insights.entryEvidence
+  // （en 全称 "Evidence" 8 字符，其余四段短形态让位后 flex 内容宽恒可容）、
+  // atlas.lifeGroupAsset（"Assets" 即全称）、advanced.scenarioTitle（"Scenarios" 即全称）。
   // 豁免登记（不入本表、非单行关键文案）：pf.doneAria（aria-live 播报文本，不参与版面
   // 单行约束）；pf.corrTip / pf.caliberTip / pf.applyBootstrapBlock / pf.stressNote /
   // mc.drawdownNote（FieldTip / 口径句长文多行折行档，非单行关键文案——§7.2 同款豁免）；

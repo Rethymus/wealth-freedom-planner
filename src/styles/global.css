@@ -977,22 +977,26 @@ body {
 
   .wf-adv-tabs .arco-tabs-header-title {
     min-width: 0;
-    /* 同上：按组内页签数均分封宽（AdvancedPanel 挂 wf-adv-tabs-{n}）：3×32% /
-       4×24% / 2×49% ≤ 100%，超宽页签单行省略；capsule 内边距收窄保可读字符数；
+    /* 同上：按组内页签数均分封宽（AdvancedPanel 挂 wf-adv-tabs-{n}）。M-01 ⑤ 勘正
+       （2026-12-09）：封宽原按 32%/24%/49% 未计入「标题内距 4px×2」与「capsule 相邻
+       页签 3px 外距」（封头另有 3px×2 内距）——375–430 档盒级余量被内距吃满后文字
+       矩形越出页签右缘 3–68px（实测：标题盒 108 而省略文本矩形至 150）。改 calc
+       精确均分：cap_n = (100% − (n−1)×3px 外距)/n，盒级恰满封头内容宽，内距计入封宽；
+       文本级截断由 M-01 短形态消除（Reverse / Work yrs / Pension…，360–430 实测归零）。
        全文经 title 悬停属性（AdvancedPanel title={descKey} 既有）与 aria 语义兜底
        （在册「单行省略＋全文可达」机制同形）。 */
-    max-width: 32%;
+    max-width: calc((100% - 6px) / 3);
     padding-left: 4px;
     padding-right: 4px;
     overflow: hidden;
   }
 
   .wf-adv-tabs.wf-adv-tabs-4 .arco-tabs-header-title {
-    max-width: 24%;
+    max-width: calc((100% - 9px) / 4);
   }
 
   .wf-adv-tabs.wf-adv-tabs-2 .arco-tabs-header-title {
-    max-width: 49%;
+    max-width: calc((100% - 3px) / 2);
   }
 
   .wf-adv-tabs .arco-tabs-header-title-text {
@@ -1000,6 +1004,69 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* ===== M-01 英文移动端短标签（docs/handover.md §6 M-01 / §9.4 第 6 项；2026-12-09 接线） =====
+   机制沿用顶栏「色盲 / CB」双形态先例（App.tsx wf-header-label-full/short）：完整名恒入
+   可访问名（TaskSwitcher 按钮 aria-label / 段与页签包装 span aria-label = 全称），短形态
+   显隐仅按 html[lang="en"] 的窄档切换——中文（zh-CN / zh-Hant）与全部 ≥768 宽档恒显
+   完整标签零变化（且 hasShortForm 判等使 zh 短键同文零包装，DOM 与既有逐字节同形）。
+   :where() 归零 lang 选择器权重：本组规则与既有触屏档（:941）、F-02（:959）、深矮档
+   （:3432 44→36）、≤360.9 两行夹紧（:3770）保持同 (0,2,0) 特异度，级联仍按源序收敛。 */
+.wf-lbl-short { display: none; }
+
+/* <480 档宿主：① 一级导航（atlas-switch）⑦ 自由刻度 hero 入口行。
+   （M-01 勘误 2026-12-09：③ 人生轨迹 L1 分组条与 ⑤ 专业模式页签从本档挪去 <640 档——
+   480×640 en 实测两者全称放不下（L1 五段 5 连省略 +32px、3 页签组横向滚动裁切
+   Public p… +48px），480 恰落在 <479.9 断点之外；480 en 导航与 hero 全称完整
+   （480 pro 截图），两宿主维持 <480 即可。） */
+@media (max-width: 479.9px) {
+  :where(html[lang="en"]) .atlas-switch-tab .wf-lbl-full,
+  :where(html[lang="en"]) .wf-hero-outslot .wf-lbl-full { display: none; }
+
+  :where(html[lang="en"]) .atlas-switch-tab .wf-lbl-short,
+  :where(html[lang="en"]) .wf-hero-outslot .wf-lbl-short { display: inline; }
+
+  /* M-01 ⑤ 补充（320 实测预算微调）：en 页签标题降 caption 档——四页签组「Scenarios」
+     全称 64px（K1 实测）超四分封宽内容区 60px（(282−9)/4−8 内距），短形态九键中唯一
+     不设短键的全称段；对齐一级导航 ≤479.9 既有 caption 12px 处理后 55px ≤ 60px 恒容。
+     zh 页签 14px 零变化。 */
+  html[lang="en"] .wf-adv-tabs .arco-tabs-header-title-text {
+    font-size: var(--wf-text-caption);
+  }
+}
+
+/* <640 档宿主：② 原理档案 P1 五段条 ④ 风险实验室 L4 槽条 ⑥ 情景面板 K3/K4 视图条
+   ③ 人生轨迹 L1 分组条 ⑤ 专业模式页签（后两者 2026-12-09 勘误自 <480：480 en 实测
+   全称放不下，见上方 <480 档注释；短形态 en-only，zh 无双 span 恒不受影响） */
+@media (max-width: 639.9px) {
+  :where(html[lang="en"]) .wf-insights-entrybar .wf-lbl-full,
+  :where(html[lang="en"]) .wf-mc-slotbar .wf-lbl-full,
+  :where(html[lang="en"]) .wf-scenario-slotbar .wf-lbl-full,
+  :where(html[lang="en"]) .wf-life-groupbar .wf-lbl-full,
+  :where(html[lang="en"]) .wf-adv-tabs .wf-lbl-full { display: none; }
+
+  :where(html[lang="en"]) .wf-insights-entrybar .wf-lbl-short,
+  :where(html[lang="en"]) .wf-mc-slotbar .wf-lbl-short,
+  :where(html[lang="en"]) .wf-scenario-slotbar .wf-lbl-short,
+  :where(html[lang="en"]) .wf-life-groupbar .wf-lbl-short,
+  :where(html[lang="en"]) .wf-adv-tabs .wf-lbl-short { display: inline; }
+}
+
+/* M-01 ⑥：F-02 块级化防两侧裁切扩档（≤479.9 → 360–639.9 en）。480 实测 en
+   「Sequence-risk comparison (deterministic)」「Key metric comparison (…)」在 flex
+   居中载体上 ellipsis 不生效（匿名 flex 项双侧对称裁切，文字矩形双负缘 ±4px）——
+   en 窄档统一块级单行省略 + 行高居中 + 水平居中（对齐原 flex 居中观感）；
+   中文段维持 flex 形态零变化（M-01 中文零命中，无需扩）；360 下界让位 ≤360.9
+   两行夹紧档（源序在后同特异度，360.0–360.9 重叠带仍由夹紧档收敛）；深矮档
+   44→36（源序在后同特异度）随高度档覆盖行高。 */
+@media (min-width: 360px) and (max-width: 639.9px) {
+  :where(html[lang="en"]) .wf-segbar .arco-radio-button-inner,
+  :where(html[lang="en"]) .wf-adv-seg .arco-radio-button-inner {
+    display: block;
+    line-height: 44px;
+    text-align: center;
   }
 }
 
@@ -2500,6 +2567,17 @@ body {
 @media (min-width: 640px) and (max-width: 789.9px) {
   .wf-select-currency { width: 110px; }
   .wf-select-lang { width: 96px; }
+}
+
+/* M-01 连带（P16 收尾时在册的既有视觉瑕疵，handover §6.4）：768–789.9 收纳档英文
+   标题与 Currency 紧贴——768×568 en 实测标题文字矩形右缘 284 与 Currency 左缘 279
+   重叠 -6px：品牌块 min-width:0 可收缩，而标题 nowrap（品牌区既有规则）整块不可折，
+   flex 把品牌盒压至 239 后文字越盒右缘继续绘制。en 收纳档改为品牌区不可收缩 +
+   标题降 20→16px（768 实测间隙 -6→25px ≥ 12px、单行不折行、文档零横溢）；
+   中文标题 8 字远短于可用宽，档内不受影响（zh 视觉零变化）。 */
+@media (min-width: 768px) and (max-width: 789.9px) {
+  html[lang="en"] .wf-header-brand { flex-shrink: 0; }
+  html[lang="en"] .wf-header-brand .arco-typography { font-size: 16px; }
 }
 
 /* S3-2（验收）：Select 当前值双形态切换（见 App.tsx 顶栏选项注释）——收纳档（≤789.9，

@@ -13,6 +13,35 @@ import type { CSSProperties, ReactNode } from "react";
 export interface SegOption {
   value: string;
   label: string;
+  /** M-01 英文移动端短形态（docs/handover.md §9.4 第 6 项）：缺省 = 无短形态。
+   *  中文语言下短键值 = 完整中文文案（三语键集一致所需），hasShortForm 判等后
+   *  不引入包装 span——zh 两语 DOM 与既有渲染逐字节同形。 */
+  shortLabel?: string;
+}
+
+/**
+ * M-01 短形态判定：短值缺省或与全称同文（中文恒同文）→ false。
+ * 同文返回 false 是中文零回归的关键：≤360.9 段条 -webkit-box 两行夹紧容器对子元素
+ * 结构敏感，zh 不得出现包装 span。
+ */
+export function hasShortForm(label: string, short?: string): boolean {
+  return short !== undefined && short !== "" && short !== label;
+}
+
+/**
+ * M-01 双形态段标签（docs/handover.md §6 M-01 / §9.4 第 6 项）：沿用顶栏「色盲 / CB」
+ * 双形态先例（App.tsx wf-header-label-full/short + global.css 同名规则）——完整名恒入
+ * 可访问名（包装 span aria-label = 全称；短形态显隐由样式层 html[lang="en"] 窄档承载），
+ * 段位 value / 键盘漫游 / 交互语义零改动；中文（zh-CN / zh-Hant）恒显完整标签。
+ */
+export function segDualLabel(label: string, short?: string): ReactNode {
+  if (!hasShortForm(label, short)) return label;
+  return (
+    <span className="wf-lbl" aria-label={label}>
+      <span className="wf-lbl-full">{label}</span>
+      <span className="wf-lbl-short">{short}</span>
+    </span>
+  );
 }
 
 export function SegBar(props: {
@@ -21,16 +50,18 @@ export function SegBar(props: {
   value: string;
   options: SegOption[];
   onChange: (v: string) => void;
+  /** 附加宿主类（M-01 短标签窄档按宿主分档：<480 / <640 两组；样式层 global.css） */
+  className?: string;
 }) {
   return (
     <Radio.Group
-      className="wf-adv-seg wf-segbar"
+      className={`wf-adv-seg wf-segbar${props.className ? ` ${props.className}` : ""}`}
       type="button"
       name={props.name}
       value={props.value}
       aria-label={props.ariaLabel}
       onChange={(v: string) => props.onChange(v)}
-      options={props.options}
+      options={props.options.map((o) => ({ value: o.value, label: segDualLabel(o.label, o.shortLabel) }))}
     />
   );
 }

@@ -169,24 +169,33 @@ const en = {
     groupAnalysis: "Analysis tools",
     tabsKbdHint: "Estimate panels: left/right arrow keys switch tabs; number keys 1/2/3 switch groups (inactive inside inputs)",
     reverseTitle: "Reverse estimation",
+    // M-01 ⑤（docs/handover.md §9.4 第 6 项）：<480 en 页签短形态；完整名恒入可访问名
+    reverseTitleShort: "Reverse",
     reverseDesc: "How much your existing assets can support per month",
     loanTitle: "Loan calculator",
+    loanTitleShort: "Loan",
     loanDesc: "Monthly payment, total interest and amortization schedule",
     rentalTitle: "Buy and rent out",
+    rentalTitleShort: "Rental",
     rentalDesc: "Annual net cash flow and payback period",
     // P10fix E6 键值变更④：槽条段/叶条段 en ≤16（§11.1 行 4；K1/R4 段标签承载）
     mcTitle: "Monte Carlo",
+    mcTitleShort: "MC",
     mcDesc: "Depletion probability and wealth distribution",
     taxTitle: "Tax estimation",
+    taxTitleShort: "Tax",
     taxDesc: "Multi-currency basis check",
     accumulationTitle: "Work-years simulation",
+    accumulationTitleShort: "Work yrs",
     accumulationDesc: "How many years to reach your goal on a salary",
     pensionTitle: "Public pension",
+    pensionTitleShort: "Pension",
     pensionDesc: "How much you can draw monthly after retirement",
     // P10fix E6 键值变更⑤：同上（K1 情景叶标签承载）
     scenarioTitle: "Scenarios",
     scenarioDesc: "Save named parameters and compare side by side",
     insightsTitle: "Formula rationale",
+    insightsTitleShort: "Formula",
     insightsDesc: "Where 480 comes from: derivation, assumptions and sources",
   },
   atlas: {
@@ -201,11 +210,16 @@ const en = {
       riskDesc: "Can my plan survive change?",
       principles: "Rationale archive",
       principlesDesc: "Why is it calculated this way?",
-      // P10fix §11.2 downgrade note (order ④): the five <480 short-form labels are
-      // deferred whole to the render-wiring round (TaskSwitcher.tsx stays zero-diff — §8 rule 5).
+      // M-01 ①（docs/handover.md §9.4 第 6 项）：一级导航 <480 en 短形态（补齐 P10fix
+      // §11.2 降档序④预留给本行的门禁登记）；完整名恒由按钮 aria-label 承载
+      freedomShort: "Freedom",
+      lifeShort: "Life",
+      riskShort: "Risk",
+      principlesShort: "Basis",
     },
     pro: {
       label: "Pro mode",
+      labelShort: "Pro",
       // P10fix E6 键值变更①：C2 desc 副行 en ≤35（§11.1 行 2，槽内宽 ≈248px @1366）
       desc: "Direct access to all nine panels",
       backLabel: "Back to task navigation",
@@ -214,10 +228,14 @@ const en = {
     // render point deleted; the tab subtitle already explains itself)
     // P10 §7 新键（L1 life 页 5 组新分段标签：规划 = 积累+养老组、资产 = 负债+收租组）
     lifeGroupPlan: "Planning",
+    // M-01 ③：<480 en L1 分段短形态（资产组全称 "Assets" 自身即短，不设键）
+    lifeGroupPlanShort: "Plan",
     lifeGroupAsset: "Assets",
     // P10 §7 新键（槽切换条通用两段标签：图 / 参数，跨 L4/K3/R4 复用）
     slotChart: "Charts",
     slotParams: "Parameters",
+    // M-01 ④：<640 en L4 槽条段短形态（图段全称 "Charts" 自身即短，不设键）
+    slotParamsShort: "Params",
     // 骨架修复轮新键（A1 显式回退横幅，红线 9——不支持零滚动的高度回退滚动并明示）
     scrollFallback: "Viewport height is limited — compact layout engaged.",
   },
@@ -300,11 +318,17 @@ const en = {
     evidenceShort: "Officially verified = read from the source page; media-verified = confirmed by 2+ independent outlets; video claim = not independently verified.",
     // P10 §7 新键（原理档案 5 条目标签 E1–E5；docs/p10-spec.md §1.4 P1）
     entryFormula: "Formula & terms",
+    // M-01 ②（docs/handover.md §9.4 第 6 项）：<640 en P1 条目短形态；evidence 段
+    // en 全称 "Evidence" 自身即短（其余四段短形态让位后内容宽恒可容），不设键
+    entryFormulaShort: "Formula",
     entryChain: "Assumption chain",
+    entryChainShort: "Basis",
     entryData: "Data & sources",
+    entryDataShort: "Data",
     // P10fix E6 键值变更⑧：P1 条目标签 en ≤16（§11.1 行 8）
     entryEvidence: "Evidence",
     entryNotice: "Statements",
+    entryNoticeShort: "Notice",
     evidenceNote1:
       "Tag legend: “officially verified” = read directly from the official source page; “media-verified” = an officially published figure confirmed consistent by two or more independent media outlets; “video claim” = seen only in the original video or an analytical assumption, with no independent authoritative source found.",
     evidenceNote2:
@@ -790,6 +814,8 @@ const en = {
   },
   seq: {
     title: "Sequence-risk comparison (deterministic)",
+    // M-01 ④：<640 en L4 序列段短形态（「确定性」移入提示由既有 title/aria 承载）
+    titleShort: "Seq. risk",
     modeRolling: "Rolling start years",
     modeReorder: "Three-order comparison",
     direction: "Cash-flow direction",
@@ -831,6 +857,8 @@ const en = {
     deleted: "Deleted scenario “{{name}}”",
     versionMismatch: "Cannot load (version or data mismatch)",
     compareTitle: "Key metric comparison (recomputed per scenario by the deterministic calculation core)",
+    // M-01 ⑥（docs/handover.md §9.4 第 6 项）：<640 en K3/K4 槽条段短形态
+    compareTitleShort: "Compare",
     spendRowNote:
       "The first row, “Annual spending (base year)”, is each scenario's saved input (it only drives the Monte Carlo simulation); the remaining 8 rows are deterministic metrics recomputed per scenario and do not change with it — to compare depletion probabilities, load a scenario and run the simulation.",
     metricCritical: "Financial freedom reference line",
@@ -846,6 +874,7 @@ const en = {
     exportDone: "Comparison image exported",
     exportFailed: "Failed to export the comparison image",
     overlaySwitch: "Scenario overlay",
+    overlaySwitchShort: "Overlay",
     overlayLegendBase: "Baseline path",
     overlayLegendScenario: "Scenario path",
     overlayChartAria: "Baseline vs scenario “{{name}}” asset path overlay (x: age, y: closing assets)",
@@ -918,6 +947,8 @@ const en = {
   sensitivity: {
     // P10fix E6 键值变更③：F3/F7/K1/L4/R4 槽条段 en ≤16（§11.1 行 4）
     title: "Sensitivity",
+    // M-01 ⑦：<480 en hero 入口行短形态（320 档单词无法折行曾恒省略）
+    titleShort: "Sens.",
     plusRow: "+{{pct}}%",
     minusRow: "−{{pct}}%",
     note: "At a given multiplier, the reference line moves linearly and proportionally with the monthly expense: for every {{pct}}% change in monthly expense the reference line moves by about {{delta}}; the children, health and major-investment reserves are unaffected by the monthly expense — the “appetite that can never be filled” shows up here exactly as how far the reference line rises.",
@@ -944,6 +975,8 @@ const en = {
   },
   life: {
     trajectoryTitle: "Trajectory overview",
+    // M-01 ③：<480 en L1 人生轨迹分段短形态（资产组全称 "Assets" 自身即短，不设键）
+    trajectoryTitleShort: "Summary",
     fiFirstYear: "FI first reached (mean path)",
     fiNotReached: "Not reached",
     fiAtStart: "Already met at the start",
@@ -968,6 +1001,7 @@ const en = {
     lensAfterDepleted: "Depleted — all later years stay at 0",
     // ---- P9 life events (docs/p9-spec.md §10 key budget) ----
     eventsTitle: "Life events",
+    eventsTitleShort: "Events",
     // P10-F 修复轮（375×667 en life 溢出归因）：104 字符折三行（+54px）——缩至单行，
     // 语义由按钮就近承载；zh/zh-Hant 原文 CJK 37 字 ≤2 行不动。
     eventsEmpty: "No life events yet — add the first one below.",

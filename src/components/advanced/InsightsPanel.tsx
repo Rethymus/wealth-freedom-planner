@@ -59,6 +59,15 @@ const ENTRY_KEYS: { id: string; labelKey: string }[] = [
   { id: "notice", labelKey: "insights.entryNotice" },
 ];
 
+/** M-01 ② 短形态键（docs/handover.md §9.4 第 6 项；evidence 段 en 全称已短，不设短键） */
+const SHORT_KEYS: Record<string, string | undefined> = {
+  formula: "insights.entryFormulaShort",
+  chain: "insights.entryChainShort",
+  data: "insights.entryDataShort",
+  evidence: undefined,
+  notice: "insights.entryNoticeShort",
+};
+
 /** P5 §5：全文提示按「≤1 行内联短句 + 全文 tooltip」双通道下沉。原文全文键为满足
  *  「zh-CN ≥140 字符界面串 0 条」门禁（§8 #19）按句界拆为 2–3 段拼接键，全文无损、
  *  三语同构；拼接以空格相连（CJK 句读自身承载分隔，en 词界由空格承载） */
@@ -311,16 +320,23 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
 
   return (
     <div className="wf-insights">
-      {/* P1 条目切换条（5 条目；≥1200 左轨竖排由样式层承载，高度不变） */}
+      {/* P1 条目切换条（5 条目；≥1200 左轨竖排由样式层承载，高度不变）。
+          M-01 ②（handover §9.4 第 6 项）：<640 en 短形态（Formula/Basis/Data/Notice；
+          E4 段 en 全称 "Evidence" 8 字符在其余四段短形态让位后 flex 内容宽恒可容，
+          零省略不再单列短键），完整名恒入可访问名，中文零变化 */}
       <SegBar
         name="wf-insights-entry"
+        className="wf-insights-entrybar"
         ariaLabel={t("atlas.nav.principles")}
         value={entryId}
         onChange={(v: string) => {
           setEntryId(v);
           setSecPage(0);
         }}
-        options={ENTRY_KEYS.map((e) => ({ value: e.id, label: t(e.labelKey) }))}
+        options={ENTRY_KEYS.map((e) => {
+          const shortKey = SHORT_KEYS[e.id];
+          return { value: e.id, label: t(e.labelKey), shortLabel: shortKey ? t(shortKey) : undefined };
+        })}
       />
 
       {/* —— E1 公式与口径（pro 页签槽变体：2 页；原理档案页：1/2/3 最小页数，§7-2 R1；

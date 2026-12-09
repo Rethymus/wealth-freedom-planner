@@ -15,14 +15,18 @@ import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ATLAS_TASK_IDS } from "../services/routeState";
 import type { AtlasTaskId } from "../services/routeState";
+import { hasShortForm } from "./slots";
 
-/** 切换条 5 项的三语键映射（label 兼作 role=tab 的可见名；desc 为副行披露） */
-const TASK_NAV_KEYS: Record<AtlasTaskId, { labelKey: string; descKey: string; pro?: boolean }> = {
-  freedom: { labelKey: "atlas.nav.freedom", descKey: "atlas.nav.freedomDesc" },
-  life: { labelKey: "atlas.nav.life", descKey: "atlas.nav.lifeDesc" },
-  risk: { labelKey: "atlas.nav.risk", descKey: "atlas.nav.riskDesc" },
-  principles: { labelKey: "atlas.nav.principles", descKey: "atlas.nav.principlesDesc" },
-  pro: { labelKey: "atlas.pro.label", descKey: "atlas.pro.desc", pro: true },
+/** 切换条 5 项的三语键映射（label 兼作 role=tab 的可见名；desc 为副行披露）。
+ *  M-01（docs/handover.md §9.4 第 6 项）：*Short 键为英文移动端短形态——完整名恒由
+ *  按钮 aria-label 承载（可访问名零改动），短形态显隐由样式层 html[lang="en"] <480
+ *  承载；中文 *Short 值 = 完整中文文案，hasShortForm 判等后不引入包装 span。 */
+const TASK_NAV_KEYS: Record<AtlasTaskId, { labelKey: string; shortKey: string; descKey: string; pro?: boolean }> = {
+  freedom: { labelKey: "atlas.nav.freedom", shortKey: "atlas.nav.freedomShort", descKey: "atlas.nav.freedomDesc" },
+  life: { labelKey: "atlas.nav.life", shortKey: "atlas.nav.lifeShort", descKey: "atlas.nav.lifeDesc" },
+  risk: { labelKey: "atlas.nav.risk", shortKey: "atlas.nav.riskShort", descKey: "atlas.nav.riskDesc" },
+  principles: { labelKey: "atlas.nav.principles", shortKey: "atlas.nav.principlesShort", descKey: "atlas.nav.principlesDesc" },
+  pro: { labelKey: "atlas.pro.label", shortKey: "atlas.pro.labelShort", descKey: "atlas.pro.desc", pro: true },
 };
 
 interface TaskSwitcherProps {
@@ -98,9 +102,19 @@ export default function TaskSwitcher({ active, onSelect }: TaskSwitcherProps) {
             aria-controls={`atlas-${id}`}
             tabIndex={isActive ? 0 : -1}
             title={t(meta.descKey)}
+            aria-label={t(meta.labelKey)}
             onClick={() => onSelect(id)}
           >
-            <span className="atlas-switch-tab-label">{t(meta.labelKey)}</span>
+            <span className="atlas-switch-tab-label">
+              {hasShortForm(t(meta.labelKey), t(meta.shortKey)) ? (
+                <>
+                  <span className="wf-lbl-full">{t(meta.labelKey)}</span>
+                  <span className="wf-lbl-short">{t(meta.shortKey)}</span>
+                </>
+              ) : (
+                t(meta.labelKey)
+              )}
+            </span>
             <span className="atlas-switch-tab-desc" aria-hidden="true">
               {t(meta.descKey)}
             </span>

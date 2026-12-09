@@ -142,22 +142,31 @@ const zhHant = {
     "groupAnalysis": "分析工具",
     "tabsKbdHint": "估算面板：左右方向鍵切換標籤；數字鍵 1/2/3 切換分組（輸入框內不生效）",
     "reverseTitle": "反向估算",
+    // M-01 ⑤（docs/handover.md §9.4 第 6 項）：<480 en 頁籤短形態鍵；中文值 = 既有完整中文文案
+    "reverseTitleShort": "反向估算",
     "reverseDesc": "已有資產能支撐每月花多少",
     "loanTitle": "貸款計算",
+    "loanTitleShort": "貸款計算",
     "loanDesc": "月供、總利息與攤銷表",
     "rentalTitle": "買房收租",
+    "rentalTitleShort": "買房收租",
     "rentalDesc": "年度淨現金流與回本年限",
     "mcTitle": "蒙特卡洛模擬",
+    "mcTitleShort": "蒙特卡洛模擬",
     "mcDesc": "耗盡概率與財富分佈",
     "taxTitle": "稅務估算",
+    "taxTitleShort": "稅務估算",
     "taxDesc": "多幣種口徑校驗",
     "accumulationTitle": "打工模擬",
+    "accumulationTitleShort": "打工模擬",
     "accumulationDesc": "靠工資攢到目標需要多少年",
     "pensionTitle": "社保養老金",
+    "pensionTitleShort": "社保養老金",
     "pensionDesc": "退休後每月能領多少",
     "scenarioTitle": "多情景對比",
     "scenarioDesc": "命名保存參數並排對比",
     "insightsTitle": "公式原理",
+    "insightsTitleShort": "公式原理",
     "insightsDesc": "480 從哪裏來：推導、假設與出處"
   },
   "atlas": {
@@ -165,27 +174,36 @@ const zhHant = {
     "nav": {
       "label": "任務導航",
       "freedom": "自由刻度",
+      // M-01 ①（docs/handover.md §9.4 第 6 項）：一級導航 <480 en 短形態鍵；中文值 = 完整中文文案
+      "freedomShort": "自由刻度",
       "freedomDesc": "我需要多少錢",
       "life": "人生軌跡",
+      "lifeShort": "人生軌跡",
       "lifeDesc": "我何時有機會退休",
       "risk": "風險實驗室",
+      "riskShort": "風險實驗室",
       "riskDesc": "我的計劃承受得住變化嗎",
       "principles": "原理檔案",
-      "principlesDesc": "為什麼這樣計算",
-      // P10fix §11.2 降檔登記（§9.2 降檔序④）：五個 <480 短形態標籤鍵整組下一輪隨渲染接線一併補齊
+      "principlesShort": "原理檔案",
+      "principlesDesc": "為什麼這樣計算"
     },
     "pro": {
       "label": "專業模式",
+      "labelShort": "專業模式",
       "desc": "原九面板工具直達入口",
       "backLabel": "返回任務導航"
     },
     // P16 §3-1：migrate.notice 鍵三語退役（遷移氣泡渲染點已刪；C2 頁籤副行已自解釋）
     // P10 §7 新鍵（L1 life 頁 5 組新分段標籤：規劃 = 積累+養老組、資產 = 負債+收租組）
     "lifeGroupPlan": "規劃",
+    // M-01 ③：<480 en L1 分段短形態鍵（資產組 en 全稱 "Assets" 自身即短，不設鍵）
+    "lifeGroupPlanShort": "規劃",
     "lifeGroupAsset": "資產",
     // P10 §7 新鍵（槽切換條通用兩段標籤：圖 / 參數，跨 L4/K3/R4 復用）
     "slotChart": "圖表",
     "slotParams": "參數",
+    // M-01 ④：<640 en L4 槽條段短形態鍵（圖段 en 全稱 "Charts" 自身即短，不設鍵）
+    "slotParamsShort": "參數",
     // 骨架修復輪新鍵（A1 顯式回退橫幅，紅線 9——不支持零捲動的高度回退捲動並明示）
     "scrollFallback": "視窗高度有限，已切換緊湊檢視。"
   },
@@ -240,10 +258,15 @@ const zhHant = {
     "evidenceShort": "官方核證 = 直讀原文；媒體核證 = 兩家以上獨立媒體一致；視頻口徑 = 未獨立查證。",
     // P10 §7 新鍵（原理檔案 5 條目標籤 E1–E5；docs/p10-spec.md §1.4 P1）
     "entryFormula": "公式與口徑",
+    // M-01 ②（docs/handover.md §9.4 第 6 項）：<640 en P1 條目短形態鍵；中文值 = 完整中文
+    "entryFormulaShort": "公式與口徑",
     "entryChain": "假設鏈條",
+    "entryChainShort": "假設鏈條",
     "entryData": "數據與來源",
+    "entryDataShort": "數據與來源",
     "entryEvidence": "醫療與證據",
     "entryNotice": "聲明",
+    "entryNoticeShort": "聲明",
     "evidenceNote1": "標註說明：「官方核證」= 官方原文頁面已直讀；「媒體核證」= 官方發佈數字經兩家及以上獨立媒體轉載覈對一致；「視頻口徑」= 僅見於原視頻或屬分析假設、未找到獨立權威來源。",
     "evidenceNote2": "各條年份與口徑以行內標註為準；查證記錄見 docs/research-video-data.md。",
     // P11 §3.3 新鍵（數據時效三檔 + 複核受限 + E5 清單；docs/p11-spec.md §3）
@@ -641,6 +664,8 @@ const zhHant = {
   },
   "seq": {
     "title": "序列風險對照（確定性）",
+    // M-01 ④：<640 en L4 序列段短形態鍵；中文值 = 完整中文
+    "titleShort": "序列風險對照（確定性）",
     "modeRolling": "起點滾動",
     "modeReorder": "三序對照",
     "direction": "現金流方向",
@@ -680,6 +705,8 @@ const zhHant = {
     "deleted": "已刪除情景「{{name}}」",
     "versionMismatch": "無法載入（版本或數據不符）",
     "compareTitle": "關鍵指標對比（確定性計算核心逐景復算）",
+    // M-01 ⑥：<640 en K3/K4 槽條段短形態鍵；中文值 = 完整中文
+    "compareTitleShort": "關鍵指標對比（確定性計算核心逐景復算）",
     "spendRowNote":
       "首行「年支出（基期）」為各情景保存時的輸入值（僅驅動蒙特卡洛模擬）；其餘 8 行為確定性指標復算，不隨該值變化——需比較耗盡概率時，可載入情景後運行蒙特卡洛。",
     "metricCritical": "財富自由參考線",
@@ -695,6 +722,7 @@ const zhHant = {
     "exportDone": "對比圖片已導出",
     "exportFailed": "導出圖片失敗",
     "overlaySwitch": "情景疊影",
+    "overlaySwitchShort": "情景疊影",
     "overlayLegendBase": "基準路徑",
     "overlayLegendScenario": "情景路徑",
     "overlayChartAria": "基準與情景「{{name}}」資產路徑疊影圖（橫軸年齡，縱軸期末資產）",
@@ -751,6 +779,8 @@ const zhHant = {
   },
   "sensitivity": {
     "title": "月開銷敏感性",
+    // M-01 ⑦：<480 en hero 入口行短形態鍵；中文值 = 完整中文
+    "titleShort": "月開銷敏感性",
     "plusRow": "+{{pct}}%",
     "minusRow": "−{{pct}}%",
     "note": "同一乘數下參考線與月開銷線性同比例：月開銷每變動 {{pct}}%，參考線約變動 {{delta}}；育兒、健康與重大投入預留不受月開銷影響——「慾壑難填」在這裏就是參考線的抬升幅度。",
@@ -773,6 +803,8 @@ const zhHant = {
   },
   "life": {
     "trajectoryTitle": "軌跡總覽",
+    // M-01 ③：<480 en L1 分段短形態鍵；中文值 = 完整中文
+    "trajectoryTitleShort": "軌跡總覽",
     "fiFirstYear": "FI 首達年（均值路徑）",
     "fiNotReached": "未達成",
     "fiAtStart": "期初已達標",
@@ -796,6 +828,7 @@ const zhHant = {
     "lensClosing": "期末資產",
     "lensAfterDepleted": "已耗盡——此後各年恆為 0",
     "eventsTitle": "人生事件",
+    "eventsTitleShort": "人生事件",
     "eventsEmpty": "還沒有人生事件——添加第一條，購房、育兒或醫療階段將在時間線中生效",
     "eventAdd": "新增事件",
     "eventCount": "{{count}} / 20",

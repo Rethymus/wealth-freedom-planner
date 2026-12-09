@@ -29,11 +29,16 @@ import AccumulationPanel from "./advanced/AccumulationPanel";
 import PensionPanel from "./advanced/PensionPanel";
 import ScenarioPanel from "./advanced/ScenarioPanel";
 import InsightsPanel from "./advanced/InsightsPanel";
+import { hasShortForm } from "./slots";
 
 /** 单个面板定义：key 与历史折叠版一致（分享链接 / 情景库不引用面板 key，无兼容负担） */
 interface PanelDef {
   key: string;
   titleKey: string;
+  /** M-01 ⑤（docs/handover.md §9.4 第 6 项）：<480 en 页签短形态键；缺省 = 无短形态
+   *  （Scenarios 全称自身即短）。完整名恒入可访问名（aria-label），title 提示与
+   *  键盘漫游语义零改动。 */
+  shortKey?: string;
   descKey: string;
   node: ReactNode;
 }
@@ -51,27 +56,27 @@ const GROUPS: GroupDef[] = [
     id: "plan",
     labelKey: "advanced.groupPlan",
     panels: [
-      { key: "reverse", titleKey: "advanced.reverseTitle", descKey: "advanced.reverseDesc", node: <ReversePanel /> },
-      { key: "accumulation", titleKey: "advanced.accumulationTitle", descKey: "advanced.accumulationDesc", node: <AccumulationPanel /> },
-      { key: "pension", titleKey: "advanced.pensionTitle", descKey: "advanced.pensionDesc", node: <PensionPanel /> },
+      { key: "reverse", titleKey: "advanced.reverseTitle", shortKey: "advanced.reverseTitleShort", descKey: "advanced.reverseDesc", node: <ReversePanel /> },
+      { key: "accumulation", titleKey: "advanced.accumulationTitle", shortKey: "advanced.accumulationTitleShort", descKey: "advanced.accumulationDesc", node: <AccumulationPanel /> },
+      { key: "pension", titleKey: "advanced.pensionTitle", shortKey: "advanced.pensionTitleShort", descKey: "advanced.pensionDesc", node: <PensionPanel /> },
     ],
   },
   {
     id: "housing",
     labelKey: "advanced.groupHousing",
     panels: [
-      { key: "loan", titleKey: "advanced.loanTitle", descKey: "advanced.loanDesc", node: <LoanPanel /> },
-      { key: "rental", titleKey: "advanced.rentalTitle", descKey: "advanced.rentalDesc", node: <RentalPanel /> },
+      { key: "loan", titleKey: "advanced.loanTitle", shortKey: "advanced.loanTitleShort", descKey: "advanced.loanDesc", node: <LoanPanel /> },
+      { key: "rental", titleKey: "advanced.rentalTitle", shortKey: "advanced.rentalTitleShort", descKey: "advanced.rentalDesc", node: <RentalPanel /> },
     ],
   },
   {
     id: "analysis",
     labelKey: "advanced.groupAnalysis",
     panels: [
-      { key: "monte-carlo", titleKey: "advanced.mcTitle", descKey: "advanced.mcDesc", node: <MonteCarloPanel /> },
-      { key: "tax", titleKey: "advanced.taxTitle", descKey: "advanced.taxDesc", node: <TaxPanel /> },
+      { key: "monte-carlo", titleKey: "advanced.mcTitle", shortKey: "advanced.mcTitleShort", descKey: "advanced.mcDesc", node: <MonteCarloPanel /> },
+      { key: "tax", titleKey: "advanced.taxTitle", shortKey: "advanced.taxTitleShort", descKey: "advanced.taxDesc", node: <TaxPanel /> },
       { key: "scenario", titleKey: "advanced.scenarioTitle", descKey: "advanced.scenarioDesc", node: <ScenarioPanel /> },
-      { key: "insights", titleKey: "advanced.insightsTitle", descKey: "advanced.insightsDesc", node: <InsightsPanel /> },
+      { key: "insights", titleKey: "advanced.insightsTitle", shortKey: "advanced.insightsTitleShort", descKey: "advanced.insightsDesc", node: <InsightsPanel /> },
     ],
   },
 ];
@@ -152,6 +157,21 @@ export default function AdvancedPanel({ initialPanelKey, onBack }: AdvancedPanel
     }, 0);
   };
 
+  /** M-01 ⑤ 页签标题双形态（docs/handover.md §9.4 第 6 项）：完整名恒入可访问名
+   *  （包装 span aria-label = 全称），短形态显隐由样式层 html[lang="en"] <480 承载；
+   *  中文短键值 = 完整中文，hasShortForm 判等后零包装 span（DOM 与既有逐字节同形） */
+  const tabTitle = (p: PanelDef) => {
+    const full = t(p.titleKey);
+    const short = p.shortKey ? t(p.shortKey) : undefined;
+    if (!hasShortForm(full, short)) return <span title={t(p.descKey)}>{full}</span>;
+    return (
+      <span title={t(p.descKey)} aria-label={full} className="wf-lbl">
+        <span className="wf-lbl-full">{full}</span>
+        <span className="wf-lbl-short">{short}</span>
+      </span>
+    );
+  };
+
   return (
     /* P10 登记注记：原 Card 壳（卡头 46px 标题行）退役——pro 页零滚动预算不含卡头
         （R1/R2 = 分段 44 + 标签 40），标题信息由本区域 aria-label 承载
@@ -210,7 +230,7 @@ export default function AdvancedPanel({ initialPanelKey, onBack }: AdvancedPanel
             {g.panels.map((p) => (
               <Tabs.TabPane
                 key={p.key}
-                title={<span title={t(p.descKey)}>{t(p.titleKey)}</span>}
+                title={tabTitle(p)}
               >
                 {p.node}
               </Tabs.TabPane>

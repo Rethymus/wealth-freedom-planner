@@ -498,16 +498,20 @@ export default function MonteCarloPanel() {
           参数语义；槽外固定区只留 K1 叶条 + 槽 + 运行钮 + C3 dock——页框实测回填）。 */}
 
       {/* P10 L4 槽切换条（三态；段标签复用 advanced.mcTitle 语境既有键——图表/参数为 §7 新键，
-          序列段复用 seq.title） */}
+          序列段复用 seq.title）。M-01 ④（handover §9.4 第 6 项）：<640 en 短形态
+          Params / Seq. risk——长段「Sequence-risk comparison (deterministic)」曾把
+          Charts/Parameters 两侧挤压裁切（480 实测文字矩形双负缘），完整名恒入可访问名，
+          中文零变化 */}
       <SegBar
         name="wf-mc-slot"
+        className="wf-mc-slotbar"
         ariaLabel={t("advanced.mcTitle")}
         value={slot}
         onChange={(v: string) => setSlot(v as "out" | "params" | "seq")}
         options={[
           { value: "out", label: t("atlas.slotChart") },
-          { value: "params", label: t("atlas.slotParams") },
-          { value: "seq", label: t("seq.title") },
+          { value: "params", label: t("atlas.slotParams"), shortLabel: t("atlas.slotParamsShort") },
+          { value: "seq", label: t("seq.title"), shortLabel: t("seq.titleShort") },
         ]}
       />
       <SlotBox height={200}>

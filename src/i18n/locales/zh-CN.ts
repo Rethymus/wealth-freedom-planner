@@ -151,22 +151,32 @@ const zhCN = {
     groupAnalysis: "分析工具",
     tabsKbdHint: "估算面板：左右方向键切换标签；数字键 1/2/3 切换分组（输入框内不生效）",
     reverseTitle: "反向估算",
+    // M-01 ⑤（docs/handover.md §9.4 第 6 项）：<480 en 页签短形态键；中文值 = 既有
+    // 完整中文文案（短形态仅 html[lang="en"] 窄档渲染，zh 恒显完整标签，键集三语一致）
+    reverseTitleShort: "反向估算",
     reverseDesc: "已有资产能支撑每月花多少",
     loanTitle: "贷款计算",
+    loanTitleShort: "贷款计算",
     loanDesc: "月供、总利息与摊销表",
     rentalTitle: "买房收租",
+    rentalTitleShort: "买房收租",
     rentalDesc: "年度净现金流与回本年限",
     mcTitle: "蒙特卡洛模拟",
+    mcTitleShort: "蒙特卡洛模拟",
     mcDesc: "耗尽概率与财富分布",
     taxTitle: "税务估算",
+    taxTitleShort: "税务估算",
     taxDesc: "多币种口径校验",
     accumulationTitle: "打工模拟",
+    accumulationTitleShort: "打工模拟",
     accumulationDesc: "靠工资攒到目标需要多少年",
     pensionTitle: "社保养老金",
+    pensionTitleShort: "社保养老金",
     pensionDesc: "退休后每月能领多少",
     scenarioTitle: "多情景对比",
     scenarioDesc: "命名保存参数并排对比",
     insightsTitle: "公式原理",
+    insightsTitleShort: "公式原理",
     insightsDesc: "480 从哪里来：推导、假设与出处",
   },
   atlas: {
@@ -175,20 +185,24 @@ const zhCN = {
     nav: {
       label: "任务导航",
       freedom: "自由刻度",
+      // M-01 ①（docs/handover.md §9.4 第 6 项）：一级导航 <480 en 短形态键——P10fix
+      // §11.2 降档序④预留行随渲染接线补齐；中文值 = 完整中文文案（zh 恒显完整标签，
+      // hasShortForm 判等后不引入包装 span）
+      freedomShort: "自由刻度",
       freedomDesc: "我需要多少钱",
       life: "人生轨迹",
+      lifeShort: "人生轨迹",
       lifeDesc: "我何时有机会退休",
       risk: "风险实验室",
+      riskShort: "风险实验室",
       riskDesc: "我的计划承受得住变化吗",
       principles: "原理档案",
+      principlesShort: "原理档案",
       principlesDesc: "为什么这样计算",
-      // P10fix §11.2 降档登记（§9.2 降档序④ 缩施工面）：五个 <480 短形态标签键
-      // （freedom/life/risk/principles/proShort，≤3 字硬门禁对象）整组下一轮随渲染
-      // 接线一并补齐——本轮 TaskSwitcher 组件零改动（U4 红线 5），短键零消费点；
-      // <480 现行单行省略＋aria 全文兜底机制延续，check:i18n 行 1 门禁随键一同登记。
     },
     pro: {
       label: "专业模式",
+      labelShort: "专业模式",
       desc: "原九面板工具直达入口",
       backLabel: "返回任务导航",
     },
@@ -196,10 +210,14 @@ const zhCN = {
     // C2 页签副行已自解释——p16-audit §7-C）
     // P10 §7 新键（L1 life 页 5 组新分段标签：规划 = 积累+养老组、资产 = 负债+收租组）
     lifeGroupPlan: "规划",
+    // M-01 ③：<480 en L1 人生轨迹分段短形态（资产组 en 全称 "Assets" 自身即短，不设键）
+    lifeGroupPlanShort: "规划",
     lifeGroupAsset: "资产",
     // P10 §7 新键（槽切换条通用两段标签：图 / 参数，跨 L4/K3/R4 复用）
     slotChart: "图表",
     slotParams: "参数",
+    // M-01 ④：<640 en L4 槽条段短形态（图段 en 全称 "Charts" 自身即短，不设键）
+    slotParamsShort: "参数",
     // 骨架修复轮新键（A1 显式回退横幅，红线 9——不支持零滚动的高度回退滚动并明示）
     scrollFallback: "视口高度有限，已切换紧凑视图。",
   },
@@ -267,10 +285,16 @@ const zhCN = {
     evidenceShort: "官方核证 = 直读原文；媒体核证 = 两家以上独立媒体一致；视频口径 = 未独立查证。",
     // P10 §7 新键（原理档案 5 条目标签 E1–E5；docs/p10-spec.md §1.4 P1）
     entryFormula: "公式与口径",
+    // M-01 ②（docs/handover.md §9.4 第 6 项）：<640 en P1 条目短形态键；中文值 = 完整
+    // 中文（evidence 段 en 全称已短，三语同不设键）
+    entryFormulaShort: "公式与口径",
     entryChain: "假设链条",
+    entryChainShort: "假设链条",
     entryData: "数据与来源",
+    entryDataShort: "数据与来源",
     entryEvidence: "医疗与证据",
     entryNotice: "声明",
+    entryNoticeShort: "声明",
     evidenceNote1:
       "标注说明：「官方核证」= 官方原文页面已直读；「媒体核证」= 官方发布数字经两家及以上独立媒体转载核对一致；「视频口径」= 仅见于原视频或属分析假设、未找到独立权威来源。",
     evidenceNote2: "各条年份与口径以行内标注为准；查证记录见 docs/research-video-data.md。",
@@ -703,6 +727,8 @@ const zhCN = {
   },
   seq: {
     title: "序列风险对照（确定性）",
+    // M-01 ④：<640 en L4 序列段短形态键；中文值 = 完整中文
+    titleShort: "序列风险对照（确定性）",
     modeRolling: "起点滚动",
     modeReorder: "三序对照",
     direction: "现金流方向",
@@ -745,6 +771,8 @@ const zhCN = {
     deleted: "已删除情景「{{name}}」",
     versionMismatch: "无法载入（版本或数据不符）",
     compareTitle: "关键指标对比（确定性计算核心逐景复算）",
+    // M-01 ⑥（docs/handover.md §9.4 第 6 项）：<640 en K3/K4 槽条段短形态键；中文值 = 完整中文
+    compareTitleShort: "关键指标对比（确定性计算核心逐景复算）",
     spendRowNote:
       "首行「年支出（基期）」为各情景保存时的输入值（仅驱动蒙特卡洛模拟）；其余 8 行为确定性指标复算，不随该值变化——需比较耗尽概率时，可载入情景后运行蒙特卡洛。",
     metricCritical: "财富自由参考线",
@@ -760,6 +788,7 @@ const zhCN = {
     exportDone: "对比图片已导出",
     exportFailed: "导出图片失败",
     overlaySwitch: "情景叠影",
+    overlaySwitchShort: "情景叠影",
     overlayLegendBase: "基准路径",
     overlayLegendScenario: "情景路径",
     overlayChartAria: "基准与情景「{{name}}」资产路径叠影图（横轴年龄，纵轴期末资产）",
@@ -820,6 +849,8 @@ const zhCN = {
   },
   sensitivity: {
     title: "月开销敏感性",
+    // M-01 ⑦：<480 en hero 入口行短形态键；中文值 = 完整中文
+    titleShort: "月开销敏感性",
     plusRow: "+{{pct}}%",
     minusRow: "−{{pct}}%",
     note: "同一乘数下参考线与月开销线性同比例：月开销每变动 {{pct}}%，参考线约变动 {{delta}}；育儿、健康与重大投入预留不受月开销影响——「欲壑难填」在这里就是参考线的抬升幅度。",
@@ -843,6 +874,8 @@ const zhCN = {
   },
   life: {
     trajectoryTitle: "轨迹总览",
+    // M-01 ③：<480 en L1 人生轨迹分段短形态键；中文值 = 完整中文
+    trajectoryTitleShort: "轨迹总览",
     fiFirstYear: "FI 首达年（均值路径）",
     fiNotReached: "未达成",
     fiAtStart: "期初已达标",
@@ -867,6 +900,7 @@ const zhCN = {
     lensAfterDepleted: "已耗尽——此后各年恒为 0",
     // ---- P9 人生事件（docs/p9-spec.md §10 键预算；22 新键之一部分） ----
     eventsTitle: "人生事件",
+    eventsTitleShort: "人生事件",
     eventsEmpty: "还没有人生事件——添加第一条，购房、育儿或医疗阶段将在时间线中生效",
     eventAdd: "添加事件",
     eventCount: "{{count}} / 20",

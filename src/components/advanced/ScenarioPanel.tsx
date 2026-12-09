@@ -531,15 +531,19 @@ export default function ScenarioPanel() {
         ) : null}
       </div>
 
-      {/* P10 §1.3 K3/K4 槽切换条：叠影图 ⇄ 对比表（等高互换，槽 320） */}
+      {/* P10 §1.3 K3/K4 槽切换条：叠影图 ⇄ 对比表（等高互换，槽 320）。
+          M-01 ⑥（handover §9.4 第 6 项）：<640 en 短形态 Overlay / Compare——长段
+          「Key metric comparison (…)」在 480 曾双侧对称裁切（flex 居中载体 ellipsis
+          不生效，F-02 口径），完整名恒入可访问名，中文零变化 */}
       <SegBar
         name="wf-scenario-slot"
+        className="wf-scenario-slotbar"
         ariaLabel={t("advanced.scenarioTitle")}
         value={slot}
         onChange={(v: string) => setSlot(v as "overlay" | "table")}
         options={[
-          { value: "overlay", label: t("scenario.overlaySwitch") },
-          { value: "table", label: t("scenario.compareTitle") },
+          { value: "overlay", label: t("scenario.overlaySwitch"), shortLabel: t("scenario.overlaySwitchShort") },
+          { value: "table", label: t("scenario.compareTitle"), shortLabel: t("scenario.compareTitleShort") },
         ]}
       />
       {/* P16 §2.2 紧矮档（320×568）槽下限降档：pro 页签槽可用高 143（en 段标签 44 档 +
