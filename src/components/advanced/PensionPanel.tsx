@@ -303,6 +303,7 @@ export default function PensionPanel() {
                     md={12}
                     label={t("pension.contribIndex")}
                     tooltip={t("pension.contribIndexTooltip")}
+                    lensId="lensContribIndex"
                     value={pensionInputs.contribIndex}
                     onChange={(v) => setPensionInputs({ contribIndex: v })}
                     limit={LIMITS.contribIndex}
@@ -351,6 +352,7 @@ export default function PensionPanel() {
                     xs={12}
                     md={12}
                     label={t("pension.avgWage")}
+                    lensId="lensPensionWage"
                     /* P5 §5 冗长治理：原「来源行」整段（wf-panel-note）删除——数据口径全文
                        并入本字段提示（一句话出处由 tooltip 值内联承载） */
                     tooltip={`${t("pension.avgWageTooltip")}；${PENSION_WAGE_SOURCE_NOTE}`}
@@ -366,6 +368,7 @@ export default function PensionPanel() {
                     key={`months-sync-${monthsSyncEpoch}`}
                     label={t("pension.monthsDivisor")}
                     tooltip={t("pension.monthsDivisorTooltip")}
+                    lensId="lensPensionMonths"
                     value={effectiveMonths}
                     onChange={(v) => {
                       setPensionInputs({ monthsDivisor: v });

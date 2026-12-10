@@ -870,6 +870,7 @@ export default function BasicCalculator() {
       key={"me-" + resetKey}
       label={t("basic.monthlyExpense")}
       tooltip={t("basic.monthlyExpenseTooltip")}
+      lensId="lensMonthlyExpense"
       highlighted={anatomyActive === "X"}
       value={baseline.monthlyExpense}
       onChange={(v) => setBaseline({ monthlyExpense: v })}
@@ -905,6 +906,7 @@ export default function BasicCalculator() {
       className={isCompact || isWorkbench ? "wf-col-full" : undefined}
       label={t("basic.nominalReturn")}
       tooltip={t("basic.nominalReturnTooltip")}
+      lensId="lensNominalReturn"
       value={baseline.nominalReturnPct}
       onChange={(v) => setBaseline({ nominalReturnPct: v })}
       suffix="%"
@@ -945,6 +947,7 @@ export default function BasicCalculator() {
       md={24}
       label={t("basic.inflation")}
       tooltip={t("basic.inflationTooltip")}
+      lensId="lensInflation"
       value={baseline.inflationPct}
       onChange={(v) => setBaseline({ inflationPct: v })}
       suffix="%"
@@ -986,6 +989,7 @@ export default function BasicCalculator() {
         key={"cc-" + resetKey}
         label={t("basic.childCount")}
         tooltip={t("basic.childCountTooltip")}
+        lensId="lensChildCount"
         highlighted={anatomyActive === "N"}
         value={baseline.childCount}
         onChange={(v) => setBaseline({ childCount: v })}
@@ -997,6 +1001,7 @@ export default function BasicCalculator() {
         key={"kc-" + resetKey}
         label={t("basic.childCost")}
         tooltip={t("basic.childCostTooltip")}
+        lensId="lensCostPerChild"
         highlighted={anatomyActive === "K"}
         value={baseline.costPerChild}
         onChange={(v) => setBaseline({ costPerChild: v })}
@@ -1042,6 +1047,7 @@ export default function BasicCalculator() {
       key={"hr-" + resetKey}
       label={t("basic.healthReserve")}
       tooltip={t("basic.healthReserveTooltip")}
+      lensId="lensHealthReserve"
       highlighted={anatomyActive === "H"}
       value={baseline.healthReserve}
       onChange={(v) => setBaseline({ healthReserve: v })}
@@ -1057,6 +1063,7 @@ export default function BasicCalculator() {
       md={12}
       key={"mi-" + resetKey}
       label={t("basic.majorInvestment")}
+      lensId="lensMajorInvestment"
       tooltip={
         majorHintInTip
           ? `${t("basic.majorInvestmentTooltip")} ${t("basic.majorInvestmentHint")}`

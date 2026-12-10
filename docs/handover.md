@@ -233,6 +233,7 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 | L-18 | MC 结果读数表三元链条件误重（两分支同为 `roPage.p1a`）——「初始支取率」行是死分支，自 P2-F1 设计起从未渲染过任何视口。 | **H-02 批修复（见 §6.7 验收修正）**：条件改 `roPage.p1b`，行在 p1b 页真实出现（320×568 zh/en 亲读截图：2.19% = 35,880 ÷ 参考线 1,635,200，恰为 H-02 联动口径自证） |
 | L-19 | MC 结果态窄档逐页溢出族（H-02 首屏化才整体暴露；P16 §2.2 当年仅实测 p0/p1 两页）：① 320×568 读数表常驻块被值列 squeeze 成一字一行（zh 445>321、en 343>321、哨兵触发）；② 图页 zh 413>321 / en 498>321、MDD 页 en 357>321；③ **二次修正（全量矩阵抓出）**：pro 宿主同视口槽仅 265px（risk 宿主 321），p0a 共页态 en 296>265（zh 262 靠 3px 侥幸）——分页器 span 推出槽底与 wf-mc-actions 相交，330 主组 radio:4/6 与存档 radio:10 同一状态三度判挂。 | **H-02 批修复（见 §6.7 验收修正）**：① `<768` 纵排接线（`:191` 既有设计意图落地）；② 紧档深矮档读数表**只在 p0b/p1a/p1b 读数页渲染**（p0a = 耗尽概率独立页、图/MDD 页让位，两宿主双语言裕量 ≥34px）+ 图 150→130；新常驻探针 `verify-h02-pages.mjs`（4 种子 × 全部 6 页 = 24 页态）逐页守收口 |
 | L-20 | 原理档案 E5 数据时效清单在桌面极矮档（≤599.9 高，在册 1093×508）末页静默裁切 43–103px（page 容器 overflow hidden 吞掉；矩阵 P1 只量文档级、哨兵不进矩阵断言——三门禁皆盲）。**线上 fcc4c5e 同态 pageOver=103 实证为批前潜伏缺陷**（批 1 验收探针经哨兵抓出）。 | **P20 批 1 修复（见 §6.8）**：ultra 档 freshness 6 行/页（实测预算 266px ≥ 6×40px 行高），其余档零变化 |
+| L-21 | en 双提示钮行（FieldTip + AssumptionTip）在工作台双栏 175px 行宽放不下——第二枚钮换行致标签行 17→31px、槽爆 3px（1280×631 en family 预设 radio:1，全量矩阵两轮复现；批 2 预设改变输入 + 批 3 透镜触发器两因叠加才暴露）。 | **P20 批 3 修复（见 §6.10）**：透镜行 en 标签 nowrap + 省略号化（max-width 预留双钮位 44px；v1 仅收窄被 L-05 盒内换行反噬 159>153 的教训一并登记），行高恒 17px；完整语义由双弹层承载 |
 
 ### 6.1 本轮修复记录（2026-12-04）
 
@@ -519,6 +520,23 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 1. **本批降维验证**：零 UI 改动（assumptions.ts 未被任何模块引用、树摇零入包；locale 仅新增惰性键），浏览器矩阵在 390873d 同 UI 字节上已 390 组全绿——本批跳过 --full 矩阵，以 build + 全部快速门禁（data 13 组 / share / i18n / naming / param-sync 14 行 / lifecycle 107 项 / wasm-smoke 23 项）承载，全量矩阵并入批 3 验收（届时两批同池）。批 3 有新增可见元素，矩阵不可再免。
 2. 组 M 断言 ② 覆盖域 = chainRef 指向者两条（lensNominalReturn/lensInflation）——market/child/health 条目无 labelKey 字段无法纳入机读断言；#1/#5 逐字复制为人工执行。扩断言需登记表加第二引用字段，待批 3/收口裁定。
 3. assumptions.ts minified +4.2 KB 高于任务书 ≈+1 KB 估算（批 3 入包后才实际发生；总盘 dist 1,635,937 B 余 364,063 B，批 3 预算内无忧）。
+
+---
+
+### 6.10 P20 批 3 收口（2026-12-10）：① 假设透镜 UI（AssumptionTip + 七宿主 19 处接线 + check-data 组 M3）
+
+**改动提交**：本节随批提交（含批 2+3 同池全量矩阵验收）。单路子代理施工 + 主会话补挂 CurrencySection 引用句 + 主会话交互探针三轮定档。
+
+**改动面**：`fields.tsx`（`NumberFieldProps.lensId` + `AssumptionTip`——Arco Tooltip `trigger=["hover","focus","click"]` + **escToClose**（主会话验收补：Arco 默认 false，子代理「组件库自带」判断有误；键盘路径 = Tab 聚焦触发器 focus 即开 → Esc 关，Arco onKeyDown 绑触发器元素 Trigger/index.js:824-826）+ snapshot 档 VERIFICATION 映射（gray Tag，零新组件字节，Tooltip/Tag CSS 在册））；七宿主 19 处 `lensId` prop（Basic 7 / Reverse 4 / Pension 3 / MC σ×2 / Acc σ×2 / Loan 1；Reverse totalAssets/childReserve 无同源登记条目不接线——spec「同名字段复用同 id」口径，M3-1 值域断言钉住）；`global.css` `.wf-lens-tip` 族（max-width min(280px, 100vw−48px)）；`insights.tagSnapshot` 键 ×3 语；`check-data` 组 M3（M3-1 lensId 值域合法 + M3-2 逐宿主接线计数双钉 + M3-3 lensFxSnapshot 零触发器负断言；子代理变异验证双向证据在案）；`CurrencySection` 引用句（主会话补挂——台账 limit 冻结警示接在 sourceLine 动态行后，零新键零布局变化，spec §1.2 第 13 条「只挂引用句零触发器」口径）。
+
+**主会话验收探针 `verify-p20c-lens.mjs`（4 种子：zh/en 1366 + zh-Hant/en 320，三轮修正定稿）**：
+
+**L-21 验收补丁（全量矩阵两轮抓出，2026-12-10）**：en 双提示钮行（FieldTip + 透镜触发器）在工作台双栏 175px 行宽换行致槽爆 3px（1280×631 en family 预设态——批 2 预设输入 + 批 3 触发器两因叠加；独立走查不点预设不复现，矩阵历史依赖）。v1 仅收窄 max-width 被 L-05 的 en white-space:normal 盒内换行反噬（159>153）；v2 定稿 = 透镜行 en 标签 nowrap + 省略号化，行高恒 17px（台账 L-21 在册；复现探针 `diag-p20c-wb2.mjs` 预设+radio 全走查零溢出）。
+1. v1 假阴性：Arco 组合触发器下 click=切换（探针 click 前的 hover 先开再被 click 关）——桌面改 hover 开、触屏路径 DOM click。
+2. v2 教训：320 触屏流混入 hover 会让指针驻留弹层、**Arco hover 迟滞顶住 Esc**（`diag-p20c-esc.mjs` 双路径实证：320 指针移走后 Esc 正常关、1366 无此象——弹层不覆指针）——320 改纯触屏流（无 hover）。该窄档边角（桌面 hover + 弹层覆指针 + Esc）登记 §10 候选，不阻塞：触屏无 hover、键盘 Esc 在指针离场后语义完整。
+3. 终版断言：触发器在位 / 弹层四行标签 + 核证 Tag + 无裸键 / 弹层宽 ≤ 100vw−16 / focus+Esc 收起 / 触屏 tap 开 + 外点收起 / 哨兵安静——**4/4 全过**。
+
+**降维验证回补**：批 2 的全量矩阵欠账随本批同池清偿——本批全量 --full 390 组结果见 `tmp-sweepdrv/check-all-p20c.log`（批 2 零 UI + 批 3 新可见元素同验）。Mimosa 批 3 终态树深扫 **0 发现**，seal `sha256:fd67c62b6287ae9dafb14781582447b6f8e090dcef706482e2c11ca67e33b697`（scanId `scan-2026-12-10T04-20-20.373Z-4199efc33c7f`；批 1 树 seal `ab47e329…`、批 2 前树 seal `20e76f78…`）。
 
 ---
 

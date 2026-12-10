@@ -166,6 +166,11 @@ export default function CurrencySection({
                   fetchedAt: formatTimestamp(rates.fetchedAt, t("currency.noTimestamp")),
                   note: rates.note ? `；${rates.note}` : "",
                 })}
+                {/* P20 批 3 ①（主会话补挂）：lensFxSnapshot 引用句——spec §1.2 第 13 条
+                    「只挂引用句、零触发器」口径；批 3 子代理文件边界未含本文件。台账
+                    limit 句（冻结警示）补足动态行不承载的换汇警示，零新键零布局变化。 */}
+                {" "}
+                {t("insights.lens.lensFxSnapshot.limit")}
               </Text>
             </div>
           ) : null}

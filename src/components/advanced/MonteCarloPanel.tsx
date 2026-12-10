@@ -809,6 +809,7 @@ export default function MonteCarloPanel() {
             md={12}
             label={t("mc.returnStd")}
             tooltip={t("mc.returnStdTooltip")}
+            lensId="lensReturnVol"
             value={inputs.nominalReturnStdPct}
             onChange={(v) => setInputs({ nominalReturnStdPct: v })}
             suffix="%"
@@ -828,6 +829,7 @@ export default function MonteCarloPanel() {
           md={12}
           label={t("mc.inflationStd")}
           tooltip={t("mc.inflationStdTooltip")}
+          lensId="lensReturnVol"
           value={inputs.inflationStdPct}
           onChange={(v) => setInputs({ inflationStdPct: v })}
           suffix="%"

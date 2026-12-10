@@ -173,6 +173,7 @@ export default function LoanPanel() {
                 md={12}
                 label={t("loan.annualRate")}
                 tooltip={t("loan.annualRateTooltip")}
+                lensId="lensLoanRate"
                 value={inputs.annualRatePct}
                 onChange={(v) => setInputs({ annualRatePct: v })}
                 suffix="%"

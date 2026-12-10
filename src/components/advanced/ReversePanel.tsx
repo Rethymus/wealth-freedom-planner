@@ -103,6 +103,9 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       {...span}
       label={t("common.healthReserve")}
       tooltip={t("common.healthReserveTooltip")}
+      /* P20 ①：反向卡同名字段与基线卡同源共用同一透镜（spec §1.2「复用同一 lensId」）；
+         totalAssets / childReserve 在 LENS_REGISTRY 无同源条目，不接线 */
+      lensId="lensHealthReserve"
       value={disp.healthReserve}
       onChange={(v) => setInputs({ healthReserve: v })}
       disabled={reverseSynced}
@@ -117,6 +120,7 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       {...span}
       label={t("common.majorInvestment")}
       tooltip={t("common.majorInvestmentTooltip")}
+      lensId="lensMajorInvestment"
       value={disp.majorInvestment}
       onChange={(v) => setInputs({ majorInvestment: v })}
       disabled={reverseSynced}
@@ -131,6 +135,7 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       {...span}
       label={t("common.nominalReturn")}
       tooltip={t("common.nominalReturnTooltip")}
+      lensId="lensNominalReturn"
       value={disp.nominalReturnPct}
       onChange={(v) => setInputs({ nominalReturnPct: v })}
       readOnly={reverseSynced}
@@ -141,6 +146,7 @@ function ReverseFields({ twoUp, half, page, perPage = 2 }: { twoUp: boolean; hal
       {...span}
       label={t("common.inflation")}
       tooltip={t("common.inflationTooltip")}
+      lensId="lensInflation"
       value={disp.inflationPct}
       onChange={(v) => setInputs({ inflationPct: v })}
       readOnly={reverseSynced}

@@ -237,6 +237,9 @@ const zhHant = {
     "tagOfficial": "官方核證",
     "tagMedia": "媒體核證",
     "tagVideo": "視頻口徑",
+    // P20 批 3 ①：核證 Tag 第四檔（assumptions.ts LensVerification snapshot 專屬檔——
+    // FX 匯率快照不屬三級核證體系；預算登記見 check-i18n-budget 豁免註，短標籤不入硬表）
+    "tagSnapshot": "快照",
     "anchorTitle": "直觀換算錨點",
     "anchorNote": "以下錨點按乘數 480（實際回報 2.5%）的算術演示給出，人民幣口徑；實際參數可自行調整，乘數隨實際回報率變化。",
     "anchorExpense1": "月開支 1 萬 → 需要本金 480 萬",

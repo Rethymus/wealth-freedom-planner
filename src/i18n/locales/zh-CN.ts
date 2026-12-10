@@ -259,6 +259,9 @@ const zhCN = {
     tagOfficial: "官方核证",
     tagMedia: "媒体核证",
     tagVideo: "视频口径",
+    // P20 批 3 ①：核证 Tag 第四档（assumptions.ts LensVerification snapshot 专属档——
+    // FX 汇率快照不属三级核证体系；预算登记见 check-i18n-budget 豁免注，短标签不入硬表）
+    tagSnapshot: "快照",
     anchorTitle: "直观换算锚点",
     anchorNote:
       "以下锚点按乘数 480（实际回报 2.5%）的算术演示给出，人民币口径；实际参数可自行调整，乘数随实际回报率变化。",

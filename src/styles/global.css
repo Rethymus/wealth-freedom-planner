@@ -2160,6 +2160,25 @@ body {
   color: var(--wf-primary, #4a6fa5);
 }
 
+/* P20 批 3 ① 假设透镜（fields.tsx AssumptionTip）：触发器与 FieldTip 同族、独立类区分
+   （语义色提亮，避免 330 组回归面扩大）；弹层内容宽度上限 + 折行（spec §1.7——320 档
+   弹层盖触发器属在册覆盖层豁免口径，max-width 280px 上限并以视口宽兜底，实测定值收口） */
+.wf-lens-tip-trigger {
+  color: var(--wf-primary, #4a6fa5);
+}
+.wf-lens-tip {
+  max-width: min(280px, calc(100vw - 48px));
+  display: grid;
+  gap: 4px;
+  font-size: var(--wf-text-caption, 12px);
+  line-height: 1.5;
+}
+.wf-lens-tip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-lens-tip-value { font-weight: 600; overflow-wrap: anywhere; }
+.wf-lens-tip-row { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: start; }
+.wf-lens-tip-label { color: var(--wf-text-secondary, #646e7a); white-space: nowrap; }
+.wf-lens-tip-text { overflow-wrap: anywhere; }
+
 .wf-field-hint {
   font-size: var(--wf-text-caption);
   line-height: 18px;
@@ -3049,6 +3068,21 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
    nowrap 口径与 flex-wrap 让钮行为原样保留（在册孤行仅 en 档，中文零回归）。 */
 html[lang="en"] .wf-field-label > .arco-typography:first-child {
   max-width: calc(100% - 20px);
+}
+
+/* L-21（P20 批 3 验收，2026-12-10，v2 定稿）：双提示钮行（FieldTip + AssumptionTip
+   透镜触发器）在工作台双栏 175px 行宽放不下——L-05 的 20px 预留只计一枚钮，第二枚
+   18px 把提示钮挤到第二行（标签行 17→31px，槽爆 3px：1280×631 en family 预设
+   radio:1 全量矩阵两轮在案）。v1 仅收窄 max-width 被 L-05 的 en white-space:normal
+   盒内换行反噬（159>153 更高）——v2 定稿 = 透镜行 en 标签 nowrap + 省略号化
+   （max-width 预留双钮位 44px，文本截断让位，双钮恒与标签单线同行、行高恒 17px）。
+   完整字段语义由 FieldTip/透镜弹层承载；仅 en 域（zh/zh-Hant 标签短沿上方 nowrap）；
+   无透镜触发器的行零变化（:has 门槛）。 */
+html[lang="en"] .wf-field-label:has(> .wf-lens-tip-trigger) > .arco-typography:first-child {
+  white-space: nowrap;
+  max-width: calc(100% - 44px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* S16 输出卡因果闪亮：① 汇总/乘数行容器 key 重挂挂 .wf-flash（重挂承载）、② 明细区

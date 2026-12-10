@@ -282,6 +282,10 @@ const en = {
     tagOfficial: "Officially verified",
     tagMedia: "Media-verified",
     tagVideo: "Video claim",
+    // P20 batch 3 (lens tip): 4th verification tier — FX offline snapshot (assumptions.ts
+    // LensVerification "snapshot"; not part of the 3-tier system). Budget: exemption note
+    // in check-i18n-budget (short label, not in the hard table).
+    tagSnapshot: "Snapshot",
     anchorTitle: "Intuitive conversion anchors",
     // 第 3 轮验收 ZS-01：chain 锚点页 375×667 实测 dy=73（note 3 行 + 4 行锚点各 2 行）——
     // note 压至 2 行、锚点行压至单行（「→」结构保留，语义零丢失）。zh/zh-Hant 单行达标不动。

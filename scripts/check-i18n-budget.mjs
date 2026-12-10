@@ -217,6 +217,10 @@ const BUDGET = [
   // scope / limit，弹层长文多行折行档，wf-lens-tip max-width 承载）——除上表
   // insights.lens.open（触发器 aria 插值档）外全部入 FieldTip / 提示句长文多行折行档
   // 同款豁免（非版面单行关键文案）。
+  // P20 批 3 ①（核证 Tag 第四档 snapshot 专属档，2026-12-10）：insights.tagSnapshot
+  // （AssumptionTip 弹层头部核证徽标短标签，CJK 2 字 / en 7 字符远低于行 15 档上限；
+  // 与 InsightsPanel E2 的 tagOfficial/tagMedia/tagVideo 三枚同族同档——Tag 徽标非版面
+  // 单行关键文案，短标签不入硬表）——FieldTip / 提示句长文多行折行档同款豁免。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];

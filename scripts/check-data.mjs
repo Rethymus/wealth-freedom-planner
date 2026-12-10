@@ -902,6 +902,7 @@ try {
   // P20 批 2 扩展（docs/p20-spec.md §1.6 ①②；A–L 零变化锁定）：组 M 台账三语一致性。
   // assumptions.ts 只存键不存值，zh-CN 台账四字段与 insights.ts 被引用条目双源并存——
   // 本组即防双源漂移硬闸（insights.ts 数据层本体 P20 轮零改动）。
+  // P20 批 3 扩展（§1.6 ③，2026-12-10）：M3 宿主接线存在性（批 2 留的占位注释在此兑现）。
   // ===========================================================================
 
   // ---- 组 M 假设透镜台账三语一致性 ----------------------------------------
@@ -929,12 +930,52 @@ try {
       );
     }
   }
-  // spec §1.6 第 ③ 项（lens id 与宿主接线存在性断言）不在本批落——宿主批 3 才接线，
-  // 本批落会误挂；批 3 接线后在组 M 内补占位兑现（check-param-sync.mjs 机制 B 同风格）。
+  // 断言 M3（③ lens id 与宿主接线存在性）：源码字面匹配，check-param-sync.mjs 机制 B
+  // 同风格（readFileSync + 正则计数，每条附宿主 file 注；摘除/改名任一 lensId 即判挂）。
+  // 七宿主分布（spec §1.2 触发位）：BasicCalculator 首屏七参数；ReversePanel 反向卡
+  // 同名字段与基线卡同源共用同一透镜（totalAssets/childReserve 在 LENS_REGISTRY 无同源
+  // 条目，不接线——spec §1.2「反向卡同名字段（复用同一 lensId）」同口径）；Pension 三
+  // 字段；MC/Accumulation σ 两字段同挂 lensReturnVol；LoanPanel 利率。
+  // lensFxSnapshot 专属档按 spec §1.2「只挂引用句、不加触发器」：不入接线断言，以 M3-3
+  // 负断言钉「六宿主零 lensFxSnapshot 触发器字面量」（CurrencySection 引用句挂载为
+  // 零触发器、零布局变化的后续登记项，不属本断言管辖）。
+  const LENS_HOST_FILES = [
+    ["../src/components/BasicCalculator.tsx", { lensMonthlyExpense: 1, lensNominalReturn: 1, lensInflation: 1, lensChildCount: 1, lensCostPerChild: 1, lensHealthReserve: 1, lensMajorInvestment: 1 }],
+    ["../src/components/advanced/ReversePanel.tsx", { lensHealthReserve: 1, lensMajorInvestment: 1, lensNominalReturn: 1, lensInflation: 1 }],
+    ["../src/components/advanced/PensionPanel.tsx", { lensContribIndex: 1, lensPensionWage: 1, lensPensionMonths: 1 }],
+    ["../src/components/advanced/MonteCarloPanel.tsx", { lensReturnVol: 2 }],
+    ["../src/components/advanced/AccumulationPanel.tsx", { lensReturnVol: 2 }],
+    ["../src/components/advanced/LoanPanel.tsx", { lensLoanRate: 1 }],
+  ];
+  for (const [hostRel, expected] of LENS_HOST_FILES) {
+    const hostSrc = readFileSync(new URL(hostRel, import.meta.url), "utf8");
+    // M3-1：值域合法——宿主源码出现的每个 lensId 字面量 ∈ LENS_REGISTRY 13 条键
+    for (const literal of hostSrc.match(/lensId="([^"]+)"/g) ?? []) {
+      const id = literal.slice('lensId="'.length, -1);
+      assert.ok(
+        Object.hasOwn(LENS_REGISTRY, id),
+        `断言 M3-1 失败：${hostRel} 出现非法 lensId 字面量 ${literal}（不在 LENS_REGISTRY 13 条值域内）`,
+      );
+    }
+    // M3-2：逐条接线计数（存在性 + 数量双钉——同一透镜多字段接线如 σ 两处不漏）
+    for (const [lensId, count] of Object.entries(expected)) {
+      const hits = (hostSrc.match(new RegExp(`lensId="${lensId}"`, "g")) ?? []).length;
+      assert.equal(
+        hits,
+        count,
+        `断言 M3-2 失败：${hostRel} 应恰有 ${count} 处 lensId="${lensId}" 接线（实测 ${hits}——摘除/改名即挂）`,
+      );
+    }
+    // M3-3：snapshot 档零触发器（spec §1.2：汇率快照区不加触发器）
+    assert.ok(
+      !hostSrc.includes('lensId="lensFxSnapshot"'),
+      `断言 M3-3 失败：${hostRel} 不得挂 lensFxSnapshot 触发器（spec §1.2：快照区只挂引用句、零触发器）`,
+    );
+  }
 
   cleanup();
   console.log(
-    "[check-data] 十三组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等）",
+    "[check-data] 十三组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）",
   );
 } catch (e) {
   cleanup();

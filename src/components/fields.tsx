@@ -7,11 +7,13 @@
  * - 清空输入时保留上次有效值并恢复显示（传入 opt-in `onEmpty` 的字段除外——清空
  *   即回调，承载「空 = 关闭」语义字段，如 MC 回撤容忍阈值置 undefined）。
  */
-import { Grid, InputNumber, Tooltip, Typography } from "@arco-design/web-react";
+import { Grid, InputNumber, Tag, Tooltip, Typography } from "@arco-design/web-react";
 import { IconQuestionCircle } from "@arco-design/web-react/icon";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { LENS_REGISTRY } from "../data/assumptions";
+import type { LensId, LensVerification } from "../data/assumptions";
 import { LIMITS } from "../data/defaults";
 import type { NumberInputLimit } from "../data/types";
 import { formatNumber } from "../services/format";
@@ -47,6 +49,11 @@ export interface NumberFieldProps {
   label: ReactNode;
   /** 财务术语通俗解释（悬停图标展示） */
   tooltip?: string;
+  /** 假设透镜 id（P20 ①，docs/p20-spec.md §1.2；可选，assumptions.ts LENS_REGISTRY
+   *  13 条值域）。有值时在标签行 FieldTip 旁渲染 AssumptionTip 触发器（结构化台账
+   *  弹层：核证 Tag + 值 + 来源/年份/口径/局限 + 可选链条引用句）——不进 InputNumber
+   *  后缀（后缀参与换算模式渲染，会引入币种耦合）；缺省不传 = 既有行为零变化。 */
+  lensId?: string;
   /** 当前值（受控，CNY 规范值） */
   value: number;
   /** 合法数值变更回调（非有限数不会触发；落库恒为 CNY 规范值） */
@@ -101,6 +108,7 @@ export interface NumberFieldProps {
 export function NumberField({
   label,
   tooltip,
+  lensId,
   value,
   onChange,
   limit,
@@ -186,6 +194,11 @@ export function NumberField({
             {label}
           </Text>
           {tooltip ? <FieldTip text={tooltip} /> : null}
+          {/* P20 ① 假设透镜触发器：标签行 FieldTip 旁独立图标（不进 InputNumber 后缀——
+              后缀参与换算模式渲染，会引入币种耦合；aria 名走 insights.lens.open 插值） */}
+          {lensId ? (
+            <AssumptionTip lensId={lensId} name={typeof label === "string" ? label : ""} />
+          ) : null}
         </div>
         <InputNumber
           key={inputEpoch}
@@ -237,6 +250,77 @@ export function FieldTip({ text }: { text: string }) {
   return (
     <Tooltip content={text} trigger={["hover", "focus"]}>
       <span className="wf-field-tip" tabIndex={0} aria-label={text}>
+        <IconQuestionCircle />
+      </span>
+    </Tooltip>
+  );
+}
+
+/** 透镜核证等级 → i18n 键与 Tag 色（InsightsPanel 同名映射的透镜版扩档：P20 assumptions.ts
+ *  LensVerification 含 snapshot 专属档——FX 汇率快照不属三级核证体系，insights.tagSnapshot
+ *  第四档。色语义：绿=官方 / 蓝=媒体 / 橙=视频口径 / 灰=离线快照；静态映射，禁模板串拼键） */
+const VERIFICATION: Record<LensVerification, { key: string; color: string }> = {
+  official: { key: "insights.tagOfficial", color: "green" },
+  media: { key: "insights.tagMedia", color: "blue" },
+  video: { key: "insights.tagVideo", color: "orange" },
+  snapshot: { key: "insights.tagSnapshot", color: "gray" },
+};
+
+/**
+ * 假设透镜触发器（P20 ①，docs/p20-spec.md §1.2）：按 lensId 读 LENS_REGISTRY 登记条目，
+ * 弹层 = 结构化内容（核证 Tag + 台账值 + 来源/年份/口径/局限四行 + 可选链条引用句——
+ * chainRef 指向者经既有 insights.entryChain 键作行标签，零新键）。与 FieldTip 同一交互
+ * 家族并新增 click 触发（触屏无 hover 态，spec §1.7 iOS Safari 实况）：tabIndex=0 键盘
+ * 可达、focus 即开弹层（click 仅服务触屏，故同 FieldTip 不挂 role="button"）；aria-label
+ * = t("insights.lens.open", { name })，name = 宿主字段标签文本。弹层排版 .wf-lens-tip
+ * （global.css；Tooltip/Tag JS 与 CSS 均在 main.tsx 按需引入在册，零新组件字节）。
+ */
+export function AssumptionTip({ lensId, name }: { lensId: string; name: string }) {
+  const { t } = useTranslation();
+  const entry = LENS_REGISTRY[lensId as LensId];
+  if (!entry) return null;
+  const ver = VERIFICATION[entry.verification];
+  return (
+    <Tooltip
+      trigger={["hover", "focus", "click"]}
+      escToClose
+      content={
+        <div className="wf-lens-tip">
+          <div className="wf-lens-tip-head">
+            <Text bold>{t("insights.lens.title")}</Text>
+            <Tag color={ver.color}>{t(ver.key)}</Tag>
+          </div>
+          <div className="wf-lens-tip-value">{t(entry.valueKey)}</div>
+          <div className="wf-lens-tip-row">
+            <span className="wf-lens-tip-label">{t("insights.lens.sourceLabel")}</span>
+            <span className="wf-lens-tip-text">{t(entry.sourceKey)}</span>
+          </div>
+          <div className="wf-lens-tip-row">
+            <span className="wf-lens-tip-label">{t("insights.lens.yearLabel")}</span>
+            <span className="wf-lens-tip-text">{t(entry.yearKey)}</span>
+          </div>
+          <div className="wf-lens-tip-row">
+            <span className="wf-lens-tip-label">{t("insights.lens.scopeLabel")}</span>
+            <span className="wf-lens-tip-text">{t(entry.scopeKey)}</span>
+          </div>
+          <div className="wf-lens-tip-row">
+            <span className="wf-lens-tip-label">{t("insights.lens.limitLabel")}</span>
+            <span className="wf-lens-tip-text">{t(entry.limitKey)}</span>
+          </div>
+          {entry.chainRef ? (
+            <div className="wf-lens-tip-row">
+              <span className="wf-lens-tip-label">{t("insights.entryChain")}</span>
+              <span className="wf-lens-tip-text">{t(entry.chainRef)}</span>
+            </div>
+          ) : null}
+        </div>
+      }
+    >
+      <span
+        className="wf-field-tip wf-lens-tip-trigger"
+        tabIndex={0}
+        aria-label={t("insights.lens.open", { name })}
+      >
         <IconQuestionCircle />
       </span>
     </Tooltip>
