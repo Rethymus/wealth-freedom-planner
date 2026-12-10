@@ -40,6 +40,30 @@ const en = {
     importFailed: "Import failed: unsupported file format or version",
     print: "Print",
   },
+  // P20 batch 4 ④ printable report (docs/p20-spec.md §3.2/§3.4): 18 keys ×3 languages.
+  // Consumed by PlanReport.tsx (assembled in the print-trigger frame) and the shared
+  // assembly used by PlanFileActions / App; budget: report.title in the hard table
+  // (A4 title-line guard), the other 17 keys in the long-text exemption note.
+  report: {
+    title: "Wealth Freedom Plan · Report",
+    meta: "Generated {{time}} · computed locally · engine semantics and data dates: see Principles",
+    dataNote: "Produced by the browser print pipeline; values match on-screen readings.",
+    secParams: "Parameters",
+    secFreedom: "Freedom baseline",
+    secLife: "Life trajectory",
+    secRisk: "Risk lab",
+    secScenarios: "Scenario comparison",
+    secAssumptions: "Key assumptions",
+    secNotice: "Notice",
+    thParam: "Parameter",
+    thValue: "Value",
+    mcNotRun: "Monte Carlo not run",
+    noScenarios: "No saved scenarios",
+    lifeNotReady: "Compute core not ready; try again later",
+    secLifeEmpty: "No life-trajectory readings yet",
+    openAria: "Plan report document",
+    genFailed: "Report assembly failed; fell back to plain print",
+  },
   units: {
     yuan: "yuan",
     yuanPerMonth: "/mo",

@@ -2482,7 +2482,16 @@ body {
 .wf-sens-note { margin-top: 8px; }
 .wf-share-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .wf-plan-actions { display: inline-flex; align-items: center; gap: 6px; }
+/* ===== P20 批 4 ④ 可打印报告（docs/p20-spec.md §3.2；M-15 孤立页码修复）：
+   报告根 .wf-report 只活在打印触发帧（App.tsx flushSync 挂载 → window.print() →
+   afterprint 卸载），屏显恒隐藏；@media print 双形态——
+   ① 门闩形态 html[data-wf-print]：报告文档独占——.wf-layout 应用树整体隐藏，M-15
+      「每次只打当前任务当前页快照 + 孤立页码」的病根随任务页整体隐藏自然消失；
+   ② 无门闩 = 报告组装失败回退（report.genFailed）或其它非报告打印：沿用旧屏显快照
+      规则（放开 overflow/height + 隐藏按钮族），行为与批 4 前一致。 —— */
+.wf-report { display: none; }
 @media print {
+  /* —— ② 回退形态（旧屏显快照规则原样保留，作无门闩保底） —— */
   .wf-header, .atlas-switch-anchor, .wf-fallback-banner, .wf-plan-actions, button { display: none !important; }
   html, body, #root, .wf-layout, .wf-main, .atlas-region, .atlas-page:not([hidden]),
   .wf-slot, .wf-slot-body, .wf-reverse-card, .wf-risk-leaf, .arco-tabs-content-item-active {
@@ -2495,6 +2504,45 @@ body {
   .atlas-page:not([hidden]) { animation: none !important; }
   html, body { background: #fff !important; }
   * { color: #111 !important; background: transparent !important; box-shadow: none !important; text-shadow: none !important; }
+
+  /* —— ① 门闩形态：报告文档独占（应用树与 body 级弹层容器整体隐藏；
+        body/#root 放开 overflow/height，报告文档流从页首自然分页） —— */
+  html[data-wf-print] .wf-layout,
+  html[data-wf-print] .wf-skip-link,
+  html[data-wf-print] .arco-message,
+  html[data-wf-print] .arco-modal,
+  html[data-wf-print] .arco-drawer,
+  html[data-wf-print] .arco-trigger-popup { display: none !important; }
+  html[data-wf-print] body,
+  html[data-wf-print] #root {
+    overflow: visible !important;
+    height: auto !important;
+    display: block !important;
+    background: #fff !important;
+  }
+  html[data-wf-print] .wf-report { display: block !important; }
+
+  /* —— 报告排版（A4 文档流，仅在门闩打印形态可见；黑白由上方 * 强制规则承载） —— */
+  html[data-wf-print] .wf-report { font-size: 12px; line-height: 1.6; padding: 0 4px; }
+  html[data-wf-print] .wf-report h1 { font-size: 20px; margin: 0 0 4px; }
+  html[data-wf-print] .wf-report-meta { font-size: 11px; margin: 0 0 16px; }
+  html[data-wf-print] .wf-report h2 { font-size: 15px; margin: 0 0 8px; padding-bottom: 2px; border-bottom: 1px solid #999; }
+  html[data-wf-print] .wf-report-sec { break-inside: avoid; margin-bottom: 18px; }
+  html[data-wf-print] .wf-report-params { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  html[data-wf-print] .wf-report-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  html[data-wf-print] .wf-report-table caption { text-align: left; font-weight: bold; padding-bottom: 2px; }
+  html[data-wf-print] .wf-report-table th,
+  html[data-wf-print] .wf-report-table td { border: 1px solid #bbb; padding: 2px 6px; text-align: left; vertical-align: top; }
+  html[data-wf-print] .wf-report-table th { font-weight: normal; width: 40%; }
+  html[data-wf-print] .wf-report-table thead th { font-weight: bold; width: auto; }
+  html[data-wf-print] .wf-report p { margin: 2px 0; }
+  html[data-wf-print] .wf-report-note { margin: 4px 0 0; }
+  /* 情景对比表（列多）：缩字号 + 允许列名折行（A4 页宽内不横向溢出） */
+  html[data-wf-print] .wf-report-scen { font-size: 10px; }
+  html[data-wf-print] .wf-report-scen th { width: auto; white-space: normal; word-break: break-all; }
+  /* 关键假设台账（长文单元格）：缩字号 + 顶对齐折行 */
+  html[data-wf-print] .wf-report-assump { font-size: 11px; }
+  html[data-wf-print] .wf-report-assump th { width: auto; }
 }
 /* ===== P2 冲刺设计打磨（docs/p2-spec.md §6.1/§6.3，采纳清单 C1/C3 落地的两组） ===== */
 /* C1 龙卷风图（.wf-sens-chart 一组）：图表容器 + 方向图例两行（C1 ⑧，数据表替代见其下数值行）。

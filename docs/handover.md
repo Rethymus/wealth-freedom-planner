@@ -540,6 +540,22 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.11 P20 批 4 收口（2026-12-10）：④ 可打印报告（PlanReport 单核心两入口 + data-wf-print 门闩 + print 样式重写）
+
+**改动提交**：本节随批提交。单路子代理施工 + 主会话探针验收。
+
+**改动面**：`PlanReport.tsx`（新，559 行：`assemblePlanReport` 一次现算——calcBaseline ×1 + calcLifecycle ×1（finance.ts:1090）+ ≤13 列 computeColumn 顺序现算禁并发；挂载/打印编排；纯只读组件 role="document"）；`PlanFileActions` 打印钮收敛 `printPlanReport`（全仓 window.print 调用点唯一）；`App.tsx` 挂载桥（flushSync 同步提交 + `data-wf-print` 门闩置撤）+ beforeprint/afterprint App 级一次注册；`ScenarioPanel` `computeColumn` 提升 export（零行为，算式单源）；`@media print` 块重写为门闩形态（`.wf-layout` 整树隐藏 + 报告独占）+ 屏显快照回退保底；`report.*` 18 键 ×3 语（zh-Hant 报告语境「列印」）；i18n-budget `report.title` 硬档 [13,13,28]。
+
+**M-15 防分叉结构**：单组装核心两入口——按钮 `printPlanReport`（核心 + window.print()）、beforeprint `preparePlanReport`（仅组装，防重入）；门闩在位即跳过 beforeprint 组装（按钮路径 window.print() 内同步触发的 beforeprint 不双组装）；App 根改 fragment、报告根挂 `.wf-layout` 兄弟位（门闩隐藏 Layout 不连带报告）。
+
+**登记裁定**：① 风险实验室区落策略行 + `mcNotRun` 显式占位——MC 运行结果是 MonteCarloPanel 组件局部态不入 store，跨组件读取需改面板文件（越界），登记为已知边界；② 组装耗时实测通道内建（报告根 `data-assemble-ms`），主会话探针实测 **<200ms 一次现算成立**；③ 失败路径三层显式：组装抛错 → `report.genFailed` + 回退屏显快照形态；wasm notReady → `report.lifeNotReady` 占位；Safari afterprint 时序沿 spec §3.7 Chromium-first 口径（P23 人工抽查）。
+
+**主会话验收探针 `verify-p20d-print.mjs`（2 种子，全过）**：按钮路径（标题/生成时间/参数表 4.5%/风险区/声明区 + data-assemble-ms<200 + 改月开销 5000 → 报告 5,000 实时 store 证据）；beforeprint 路径（en life 任务挂载 + 卸载撤闩）；无头环境工件登记——无打印对话框 → afterprint 不自发 → 按钮路径报告驻留属正常（真实浏览器必发），探针以显式 dispatch 验证卸载通道；打印媒体仿真门闩形态结构等价（.wf-layout 隐藏 + .wf-report 可见）+ PDF 冒烟（%PDF + >30KB）。**变异验证以结构等价承载**：门闩形态即 L-21 族「撤隐藏分支页数回落」的静态断言等价（屏显态 .wf-report 恒隐 + 打印态恒独占），破坏性 CSS 变异免跑登记。
+
+**门禁状态**：Mimosa 批 4 终态树深扫 **0 发现**，seal `sha256:825babed17585c62a6801e45bef6365cc28a9ae5b812189a54d6fa2781c00066`（scanId `scan-2026-12-10T10-58-12.582Z-5b5e8319a430`）；静态四门禁 tsc/naming/share/i18n 全绿（子代理自验）+ 主会话构建 dist 1,657,884 B 余 342,116 B（+14,834 B，任务书 ≈+8 KB 上限 12 KB——locales 18 键三语 CJK 实测成本，预算仍裕）；全量 --full 390 组见 `tmp-sweepdrv/check-all-p20d.log`。
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。

@@ -4,6 +4,7 @@ import { Button, Message } from "@arco-design/web-react";
 import { useTranslation } from "react-i18next";
 import { parsePlanFile, serializePlanFile } from "../services/planFile";
 import { useCalculatorStore } from "../store/useCalculatorStore";
+import { printPlanReport } from "./PlanReport";
 
 export default function PlanFileActions() {
   const { t } = useTranslation();
@@ -65,7 +66,13 @@ export default function PlanFileActions() {
       <Button size="small" className="wf-pressable" onClick={() => inputRef.current?.click()}>
         {done === "import" ? `${t("plan.import")} ✓` : t("plan.import")}
       </Button>
-      <Button size="small" className="wf-pressable" onClick={() => window.print()}>
+      {/* P20 批 4 ④：打印 = 组装报告（store 现算）→ flushSync 挂载报告根 → window.print()
+          → afterprint 卸载（挂载点与 data-wf-print 门闩在 App.tsx）。M-15 防分叉
+          （spec §3.7）：本按钮与 App.tsx 的 beforeprint 监听共用 PlanReport 同一组装核心
+          （printPlanReport / preparePlanReport 单函数两触发点）；plan.print 键值沿用，
+          行为变更属语义有意变更（其余任务页经浏览器菜单打印现在得到报告全文而非当前页
+          快照——登记）。 */}
+      <Button size="small" className="wf-pressable" onClick={() => void printPlanReport(t)}>
         {t("plan.print")}
       </Button>
       <input ref={inputRef} type="file" accept="application/json,.json" hidden onChange={importPlan} />

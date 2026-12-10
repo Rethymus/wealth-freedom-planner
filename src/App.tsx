@@ -29,6 +29,13 @@ import { FieldTip } from "./components/fields";
 import BasicCalculator from "./components/BasicCalculator";
 import ErrorBoundary from "./components/ErrorBoundary";
 import AdvancedPanel from "./components/AdvancedPanel";
+import PlanReport, {
+  isPlanReportMounted,
+  preparePlanReport,
+  unmountPlanReport,
+  wirePlanReportMount,
+} from "./components/PlanReport";
+import type { PlanReportData } from "./components/PlanReport";
 import TaskSwitcher from "./components/TaskSwitcher";
 import LifeTaskPage from "./components/TaskPages";
 import RiskPage from "./components/RiskPage";
@@ -243,6 +250,36 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
   const applyShareState = useCalculatorStore((s) => s.applyShareState);
   const resetBusinessInputs = useCalculatorStore((s) => s.resetBusinessInputs);
   const shareHandledRef = useRef(false);
+  /** P20 批 4 ④ 可打印报告（docs/p20-spec.md §3.2）：报告根挂载态——只在打印触发帧有值
+   *  （屏幕态零 DOM）；挂载点在 .wf-layout 之外（见 return 处）、data-wf-print 门闩随
+   *  挂载/卸载置撤（打印 CSS 以它切换「报告文档独占 / 屏显快照回退」两形态）。 */
+  const [reportData, setReportData] = useState<PlanReportData | null>(null);
+  useEffect(() => {
+    /** M-15 防分叉（spec §3.7）：浏览器菜单打印（beforeprint）与自由刻度页打印按钮
+     *  （PlanFileActions → printPlanReport）共用 PlanReport 同一组装核心——本桥是唯一
+     *  挂载通道，flushSync 同步提交保证 window.print() 快照前报告 DOM 完成布局；
+     *  门闩置撤集中于此（挂载置 html[data-wf-print]、卸载撤闩）。 */
+    wirePlanReportMount((data) => {
+      flushSync(() => setReportData(data));
+      if (data === null) document.documentElement.removeAttribute("data-wf-print");
+      else document.documentElement.setAttribute("data-wf-print", "");
+    });
+    /** beforeprint：门闩已在位 = 按钮路径已挂载（window.print() 内触发的 beforeprint，
+     *  防双组装）；否则仅组装 + 挂载——浏览器已进入打印流程，本路径不得再调
+     *  window.print()（重入打印请求）。App 级一次注册防重复（spec §3.7）。 */
+    const onBeforePrint = () => {
+      if (isPlanReportMounted()) return;
+      void preparePlanReport(t);
+    };
+    const onAfterPrint = () => unmountPlanReport();
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+      wirePlanReportMount(null);
+    };
+  }, [t]);
   /** ⑤ App 级换算提示（p4-spec §3.7）：分三态——loading 态不渲染横幅（静默过渡，
    *  getRates 超时上限 8s，字段已按符号-only 渲染，横幅闪变比误报更伤）；
    *  落定后 rate 可用 → 换算说明（含汇率时点）；rate null（离线 / 缺币种）→ 符号-only 回退说明 */
@@ -505,7 +542,8 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
   };
 
   return (
-    <Layout className="wf-layout">
+    <>
+      <Layout className="wf-layout">
       {/* A1 跳过链接（p4-spec §7）：置 Layout 首个子元素（Header 之前）——须先于重复块成为
           首 Tab 停留点方有效；Enter 后焦点落 #wf-main（Content tabIndex={-1}） */}
       <a className="wf-skip-link" href="#wf-main">
@@ -702,6 +740,11 @@ export default function App({ wasmBootstrap }: AppProps = {}) {
         </div>
         </ErrorBoundary>
       </Content>
-    </Layout>
+      </Layout>
+      {/* P20 批 4 ④：报告根挂载点——.wf-layout 的兄弟节点（门闩形态打印 CSS 隐藏 .wf-layout
+          整树后报告子树独占；若挂在 Layout 内部，隐藏父容器会连带隐藏报告，故必须在外）。
+          屏幕态双保险：非打印帧不挂载（reportData=null）+ .wf-report display:none。 */}
+      {reportData ? <PlanReport data={reportData} /> : null}
+    </>
   );
 }

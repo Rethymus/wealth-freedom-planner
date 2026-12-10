@@ -194,6 +194,10 @@ const BUDGET = [
   // mc.assetsSyncHint：MC 面板当前资产字段锁态 hint（≥768 非紧档渲染、hint 行可折行，
   // 与 mc.meanSyncHint 同槽位档）；登记口径取三语实测值即守成上限（再增长即挂），hard 档。
   { key: "mc.assetsSyncHint", limits: [26, 26, 77], hard: true, why: "H-02 资产锁态 hint（三语实测值即守成上限：CJK 26 字 / en 77 字符；hint 行折行档）" },
+  // —— P20 批 4 ④ 可打印报告（docs/p20-spec.md §3.2/§3.4，2026-12-10）——
+  // report.title：A4 报告首页标题行（h1 单行；报告文档宽度非 320 槽档，版面口径不同），
+  // 登记口径取三语实测值即守成上限（再增长即挂），hard 档（app.docTitle 同款先例）。
+  { key: "report.title", limits: [13, 13, 28], hard: true, why: "P20 批 4 A4 报告标题行（三语实测值即守成上限：CJK 13 字 / en 28 字符；A4 版面口径，app.docTitle 先例同款）" },
   // 不设短键的三处（en 全称自身即短或两行夹紧已完整，接线处注记）：insights.entryEvidence
   // （en 全称 "Evidence" 8 字符，其余四段短形态让位后 flex 内容宽恒可容）、
   // atlas.lifeGroupAsset（"Assets" 即全称）、advanced.scenarioTitle（"Scenarios" 即全称）。
@@ -221,6 +225,13 @@ const BUDGET = [
   // （AssumptionTip 弹层头部核证徽标短标签，CJK 2 字 / en 7 字符远低于行 15 档上限；
   // 与 InsightsPanel E2 的 tagOfficial/tagMedia/tagVideo 三枚同族同档——Tag 徽标非版面
   // 单行关键文案，短标签不入硬表）——FieldTip / 提示句长文多行折行档同款豁免。
+  // P20 批 4 ④（可打印计划报告，2026-12-10）：report.meta（{{time}} 插值长句）/ dataNote /
+  // secParams / secFreedom / secLife / secRisk / secScenarios / secAssumptions / secNotice /
+  // thParam / thValue / mcNotRun / noScenarios / lifeNotReady / secLifeEmpty / openAria /
+  // genFailed 十七键——A4 报告文档流多行折行档（报告页宽非 320 槽版面单行约束）：
+  // sec* 为 A4 区题、thParam/thValue 为表头短词、mcNotRun/noScenarios/secLifeEmpty/
+  // lifeNotReady 为占位句、openAria 为 aria 文档名（不参与版面）、genFailed 为 Message
+  // 气泡反馈短句（批 1-A exportCsvDone/Failed 同款豁免口径）。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];

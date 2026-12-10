@@ -93,8 +93,10 @@ const METRIC_KEYS = [
 ] as const;
 
 /** 单条情景的 8 项指标复算（确定性 wasm 函数；任一失败返回 failed 列）。
- *  ⑤ 金额经 money / moneyFixed（展示币种换算；p4-spec §3.4）——已存载荷恒为 CNY 规范值 */
-async function computeColumn(
+ *  ⑤ 金额经 money / moneyFixed（展示币种换算；p4-spec §3.4）——已存载荷恒为 CNY 规范值。
+ *  P20 批 4 ④（spec §3.7 原文方向，主会话拍板）：提升为模块导出——PlanReport 打印报告的
+ *  情景对比区复用同一八指标算式（算式单源、禁第二套复算路径）；零行为变化。 */
+export async function computeColumn(
   entry: ScenarioEntry,
   money: (v: number) => string,
   moneyFixed: (v: number) => string,

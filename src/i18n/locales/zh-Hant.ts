@@ -33,6 +33,28 @@ const zhHant = {
     "importFailed": "無法匯入：文件格式或版本不受支援",
     "print": "列印"
   },
+  // P20 批 4 ④ 可列印報告（docs/p20-spec.md §3.2/§3.4）：18 鍵 ×3 語。zh-Hant 報告語境
+  // 用「列印」、屏顯讀數用「螢幕」（臺灣用語）；簡繁直轉，鍵結構以 zh-CN.ts 為準。
+  "report": {
+    "title": "財富自由規劃 · 計劃報告",
+    "meta": "生成時間 {{time}} · 本地計算 · 引擎口徑與資料時點見原理檔案",
+    "dataNote": "本報告由瀏覽器列印管線生成，數值與螢幕讀數同源。",
+    "secParams": "參數彙總",
+    "secFreedom": "自由刻度",
+    "secLife": "人生軌跡",
+    "secRisk": "風險實驗室",
+    "secScenarios": "情景對比",
+    "secAssumptions": "關鍵假設",
+    "secNotice": "聲明",
+    "thParam": "參數",
+    "thValue": "數值",
+    "mcNotRun": "未執行蒙地卡羅模擬",
+    "noScenarios": "無已存情景",
+    "lifeNotReady": "計算核心未就緒，請稍後重試",
+    "secLifeEmpty": "人生軌跡暫無讀數",
+    "openAria": "計劃報告文件",
+    "genFailed": "報告組裝失敗，已回退為普通列印"
+  },
   "units": {
     "yuan": "元",
     "yuanPerMonth": "元/月",

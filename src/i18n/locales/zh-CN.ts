@@ -41,6 +41,30 @@ const zhCN = {
     importFailed: "无法导入：文件格式或版本不受支持",
     print: "打印",
   },
+  // P20 批 4 ④ 可打印报告（docs/p20-spec.md §3.2/§3.4）：18 键 ×3 语。消费侧 =
+  // PlanReport.tsx（打印触发帧组装）+ PlanFileActions / App（共用组装函数）；预算登记：
+  // report.title 入 check-i18n-budget 硬表（A4 标题行实测守成），其余 17 键入长文多行
+  // 折行档豁免注（A4 报告文档宽度非 320 槽版面单行约束）。
+  report: {
+    title: "财富自由规划 · 计划报告",
+    meta: "生成时间 {{time}} · 本地计算 · 引擎口径与数据时点见原理档案",
+    dataNote: "本报告由浏览器打印管线生成，数值与屏幕读数同源。",
+    secParams: "参数汇总",
+    secFreedom: "自由刻度",
+    secLife: "人生轨迹",
+    secRisk: "风险实验室",
+    secScenarios: "情景对比",
+    secAssumptions: "关键假设",
+    secNotice: "声明",
+    thParam: "参数",
+    thValue: "数值",
+    mcNotRun: "未运行蒙特卡洛模拟",
+    noScenarios: "无已存情景",
+    lifeNotReady: "计算核心未就绪，请稍后重试",
+    secLifeEmpty: "人生轨迹暂无读数",
+    openAria: "计划报告文档",
+    genFailed: "报告组装失败，已回退为普通打印",
+  },
   units: {
     yuan: "元",
     yuanPerMonth: "元/月",
