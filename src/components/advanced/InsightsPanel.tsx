@@ -50,6 +50,18 @@ const INSIGHT_ANCHOR_KEYS: readonly string[] = [
   "insights.anchorAsset2",
 ];
 
+/** P20 批 1-B ② 模型卡 v0.2 七节键（字面量静态映射，禁用模板串拼键；排列顺序即展示
+ *  顺序：用途/方法/输入输出/边界/已知限制/不做/数据时点；各键值自带节名前缀） */
+const MODEL_CARD_KEYS: readonly string[] = [
+  "insights.modelPurpose",
+  "insights.modelMethod",
+  "insights.modelIo",
+  "insights.modelBoundaries",
+  "insights.modelKnownLimits",
+  "insights.modelNotDo",
+  "insights.modelDataNote",
+];
+
 /** P10 §1.4 条目定义（id → 分节渲染；顺序 = 条目切换条展示序） */
 const ENTRY_KEYS: { id: string; labelKey: string }[] = [
   { id: "formula", labelKey: "insights.entryFormula" },
@@ -162,6 +174,21 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
   const isVeryShort = useVeryShortViewport();
   const isUltraShort = useUltraShortViewport();
   const isEn = i18n.language.startsWith("en");
+  /** P20 批 1-B 验收补丁（2026-12-10，逐页实测 + 全量矩阵两轮定档）：模型卡 v0.2
+   *  七节内容量 ≈2× v0.1 且块级化后桌面矮档也超——档案页按档拆页：compact en 每
+   *  1 节一页（en 320 实测 2 节/页仍超 73px，~32 字符/行）/ compact CJK 每 2 节 /
+   *  桌面矮档 en 按 ultra（≤599.9 高）2 节、其余 3 节（矩阵实测 4 节 530>522 超
+   *  8px；3 节在 1093×508 ultra 又超 27px——可用高 522 vs 395 两档并存在册）、
+   *  CJK 统一 4 节（zh_1366 7 节超 36px、zh ultra 4 节矩阵绿）/ 高桌面单页七节；
+   *  noticeBase 同步 1 + 页数，freshness 页偏移经既有 noticePage − noticeBase
+   *  机制自然承接（E5 内自包含，其余条目零变化）。 */
+  const modelKeysPerPage = isCompact
+    ? isEn ? 1 : 2
+    : isShort ? (isEn ? (isUltraShort ? 2 : 3) : 4) : 7;
+  const modelCardChunks: string[][] = [];
+  for (let i = 0; i < MODEL_CARD_KEYS.length; i += modelKeysPerPage) {
+    modelCardChunks.push([...MODEL_CARD_KEYS].slice(i, i + modelKeysPerPage));
+  }
   /** P16 主会话裁决 2026-12-02（§7-2 R1 分页律 + §8-C6）：原理档案页（page=true）
    *  全部 5 条目按各视口实际可用高度取最小页数（1 页装得下时退役分页器，卡片随内容
    *  自然增长至可用高度、不拉伸）；pro 页签槽变体（page=false）保持原槽预算零改动。 */
@@ -207,9 +234,13 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
   const evidencePage = Math.min(secPage, evidenceTotal - 1);
   const noticeOnePage = !page && (!isShort || (!isCompact && isVeryShort && !isUltraShort));
   const noticeSplitCompact = !page && isCompact;
-  const noticeListPerPage = page ? (isCompact ? (isUltraShort ? 4 : 5) : 9) : chainPerPage;
+  /** L-20（批 1 验收发现 2026-12-10，线上 fcc4c5e 同态 pageOver=103 实证为批前潜伏）：
+   *  桌面极矮档（≤599.9 高，在册 1093×508）freshness 9 行/页静默裁切 43–103px——
+   *  矩阵 P1 量文档级、容器 overflow hidden 吞掉、哨兵不进矩阵断言，三门禁皆盲。
+   *  ultra 6 行/页（实测预算 266px ≥ 6×40px 行高）；其余档零变化。 */
+  const noticeListPerPage = page ? (isCompact ? (isUltraShort ? 4 : 5) : isUltraShort ? 6 : 9) : chainPerPage;
   const listPages = Math.ceil(FILE_FRESHNESS.length / noticeListPerPage);
-  const noticeBase = noticeSplitCompact ? 2 : page ? 2 : 1;
+  const noticeBase = noticeSplitCompact ? 2 : page ? 1 + modelCardChunks.length : 1;
   const noticeTotal = noticeOnePage ? 1 : noticeBase + listPages;
   const noticePage = Math.min(secPage, noticeTotal - 1);
   const listRows = noticeOnePage
@@ -289,12 +320,15 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
       </div>
     </div>
   );
-  const modelCardSection = (
+  /** P20 批 1-B ②：模型卡 v0.2 七节结构化（渲染位与分页页数常量零改动——内容增长由
+   *  R1 最小页数自适应判定族承接；七节顺序 = MODEL_CARD_KEYS） */
+  const modelCardChunk = (keys: readonly string[]) => (
     <div className="wf-model-card">
       <SectionTitle titleKey="insights.modelTitle" />
       <div className="wf-entry-reading">
-        <Text type="secondary">{t("insights.modelBody")}</Text>
-        <Text type="secondary">{t("insights.modelLimits")}</Text>
+        {keys.map((key) => (
+          <Text key={key} type="secondary">{t(key)}</Text>
+        ))}
       </div>
     </div>
   );
@@ -513,8 +547,8 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
               ) : null}
             </div>
           </div>
-        ) : page && noticePage === 1 ? (
-          modelCardSection
+        ) : page && noticePage >= 1 && noticePage <= modelCardChunks.length ? (
+          modelCardChunk(modelCardChunks[noticePage - 1])
         ) : noticeSplitCompact && noticePage === 1 ? (
           <div className="wf-entry-sec">
             <SectionTitle titleKey="insights.entryNotice" />

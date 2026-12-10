@@ -346,9 +346,16 @@ const en = {
     freshnessRestricted:
       "Verification restricted: latest release unverified; archived figure shown.",
     freshnessListTitle: "Data freshness",
-    modelTitle: "Model card · v0.1",
-    modelBody: "For education and scenario comparison only. Inputs: household cash flow, ages, assets, debts, return/inflation assumptions and life events. Outputs: deterministic paths, probabilities, depletion and drawdown risk.",
-    modelLimits: "Not investment, tax or legal advice; not a forecast or independently audited. Sources and dates: Data & sources. Model changes require a version and regression cases.",
+    // P20 批 1-B ② 模型卡 v0.2 七节结构化（删 modelBody / modelLimits；「已知限制」
+    // 与 docs/handover.md §6 在册缺陷对齐：M-10 税表、敏感性单变量、长寿固定年限、养老金两层简化）
+    modelTitle: "Model card · v0.2",
+    modelPurpose: "Purpose: an educational planning and scenario-comparison tool; outputs help you understand the consequences of assumptions and are not the sole basis for real decisions.",
+    modelMethod: "Method: deterministic cash-flow recursion with lifecycle assembly (incl. two-phase pension bridge); Monte Carlo with normal and historical bootstrap returns, three withdrawal strategies and sequence comparison.",
+    modelIo: "Inputs and outputs: inputs cover household cash flow, ages, assets and debts, return/inflation assumptions, life events, tax and multi-currency; outputs cover deterministic paths, probability distributions, depletion and drawdown risk, and goal attainment with gaps.",
+    modelBoundaries: "Boundaries: educational estimation for personal lifecycle planning; results are sensitive to inputs, and changed parameters or semantics make past readings incomparable (model changes must keep a version and regression cases).",
+    modelKnownLimits: "Known limits: overseas tax tables (JP/SG/AU/CA) reflect 2025 and have restricted re-verification; sensitivity is single-variable; longevity risk uses fixed horizons, no life tables; pension is a two-layer simplification without crediting rate or base growth.",
+    modelNotDo: "What this is not: not investment, tax or legal advice; no market forecasts, no product recommendations; no accounts, no backend, no data upload.",
+    modelDataNote: "Data dates: every ledger value carries a verification level and freshness verdict; see the assumption chain for the three verification levels and the freshness list for per-file dates.",
   },
   pension: {
     formulaNote:
@@ -879,6 +886,10 @@ const en = {
     exportNote: "Computed locally · Not investment advice",
     exportDone: "Comparison image exported",
     exportFailed: "Failed to export the comparison image",
+    exportCsv: "Export CSV",
+    exportCsvDone: "Comparison CSV exported",
+    exportCsvFailed: "Failed to export CSV",
+    csvMetricHeader: "Metric",
     overlaySwitch: "Scenario overlay",
     overlaySwitchShort: "Overlay",
     overlayLegendBase: "Baseline path",

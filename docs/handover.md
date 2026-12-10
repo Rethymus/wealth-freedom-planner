@@ -232,6 +232,7 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 | L-17 | 情景对比页的「导出图片」是可用按钮，但底色与文字色和禁用态的分页箭头相同（`rgb(78,89,105)` / `rgb(242,243,245)`），看起来像不可点（英文 1536×758、中文 1366×635 实测 DOM：`disabled: false`）。 | 登记（设计判断，P23） |
 | L-18 | MC 结果读数表三元链条件误重（两分支同为 `roPage.p1a`）——「初始支取率」行是死分支，自 P2-F1 设计起从未渲染过任何视口。 | **H-02 批修复（见 §6.7 验收修正）**：条件改 `roPage.p1b`，行在 p1b 页真实出现（320×568 zh/en 亲读截图：2.19% = 35,880 ÷ 参考线 1,635,200，恰为 H-02 联动口径自证） |
 | L-19 | MC 结果态窄档逐页溢出族（H-02 首屏化才整体暴露；P16 §2.2 当年仅实测 p0/p1 两页）：① 320×568 读数表常驻块被值列 squeeze 成一字一行（zh 445>321、en 343>321、哨兵触发）；② 图页 zh 413>321 / en 498>321、MDD 页 en 357>321；③ **二次修正（全量矩阵抓出）**：pro 宿主同视口槽仅 265px（risk 宿主 321），p0a 共页态 en 296>265（zh 262 靠 3px 侥幸）——分页器 span 推出槽底与 wf-mc-actions 相交，330 主组 radio:4/6 与存档 radio:10 同一状态三度判挂。 | **H-02 批修复（见 §6.7 验收修正）**：① `<768` 纵排接线（`:191` 既有设计意图落地）；② 紧档深矮档读数表**只在 p0b/p1a/p1b 读数页渲染**（p0a = 耗尽概率独立页、图/MDD 页让位，两宿主双语言裕量 ≥34px）+ 图 150→130；新常驻探针 `verify-h02-pages.mjs`（4 种子 × 全部 6 页 = 24 页态）逐页守收口 |
+| L-20 | 原理档案 E5 数据时效清单在桌面极矮档（≤599.9 高，在册 1093×508）末页静默裁切 43–103px（page 容器 overflow hidden 吞掉；矩阵 P1 只量文档级、哨兵不进矩阵断言——三门禁皆盲）。**线上 fcc4c5e 同态 pageOver=103 实证为批前潜伏缺陷**（批 1 验收探针经哨兵抓出）。 | **P20 批 1 修复（见 §6.8）**：ultra 档 freshness 6 行/页（实测预算 266px ≥ 6×40px 行高），其余档零变化 |
 
 ### 6.1 本轮修复记录（2026-12-04）
 
@@ -481,6 +482,30 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 5. **check-lifecycle L5③ 性能预算（≤50ms）环境性判挂（非代码回归）**：全量首跑实测 67.62ms、复测 62–81ms——wasm 字节与本批零改动、finance 打包图未触碰（H-02 改动面 = store/UI/locales/门禁，均不在 esbuild 打包入口 finance.ts 图内）；根因 = 收口窗口期本机 CPU 负载 76–84%（宿主机另有游戏进程在跑）。处置：不动宿主机进程，挂后台守望循环（lifecycle 绿 → 自动接跑全量 --full），提交以全量绿为准；该断言对后台负载敏感的脆弱性登记为 §10 候选教训。
 
 验收记录：`verify-h02-autorun.mjs` 4/4、`verify-h02-pages.mjs` 4/4（24 页态零溢出零哨兵）、p17-motion 49/49、param-sync 14 行（#13 三态）、functional 94 项全过、MC-pro 宿主诊断四态 265/265；320×568 zh/en 首屏与 p3（初始支取率页）亲读截图存 `tmp-sweepdrv/h02-shots/`、`h02-pages-shots/`。全量 16 步 --full 结果见守望循环落盘日志 `tmp-sweepdrv/check-all-h02.log`。
+
+---
+
+### 6.8 P20 批 1 收口（2026-12-10）：⑥ 情景 CSV 导出 + ② 模型卡升版 v0.2
+
+**改动提交**：本节随批提交。两路并行子代理施工（文件边界：1-A = exportScenarios/ScenarioPanel/scenario 键；1-B = InsightsPanel/model* 键；locale×3 与 check-i18n-budget 为共享文件、区域互斥 + 唯一锚 Edit 纪律，合龙零冲突），主会话统一构建、亲审 diff、写行为探针、读图验收。
+
+**批 1-A ⑥ 情景对比 CSV 导出**：
+- `src/services/exportScenarios.ts` :211-275：`escapeCsvCell`（`" , \r \n` → 整格双引号 + 内部翻倍）/ `neutralizeCsvFormulaCell`（OWASP 注入卫生，**作用域写死仅表头列名行**——值行负数金额合法不中和）/ `buildScenarioCsv`（值直取屏显 `c.values`/`c.spend` 字符串，与导出图片同款「逐字符一致」纪律；失败列整列「—」）/ `downloadCsvText`（UTF-8 **BOM** + CRLF + 隐形 a[download]，PlanFileActions 同款管线）；零新依赖。
+- `ScenarioPanel.tsx` :455-480 `onExportCsv` + :672-682 槽头按钮（`disabled={validCols.length === 0}` 同导出图片口径）。
+- **有意偏离 p20-spec §5.2（主会话拍板）**：文件名 `scenario-compare-<lang>-YYYY-MM-DD.csv` 含语言与日期段（多语言产品导出可区分）；`buildExportFilename` 为 PNG 专属（.png + HHmm）不复用，名构新写。
+- 验收探针 `verify-p20a-csv.mjs`（主会话，仓外）：**4 组合全过**（{zh 1366, en 320} × {risk 情景叶, pro 深链}）——应用内导航切任务（v1 教训：月开销字段在自由刻度页，URL goto 整页重载废弃）；断言 BOM/文件名/行数/列数/`¥42,000`（基准 3500×12）vs `¥60,000`（存档冻结 5000×12）/注入负样本 `=1+1,"x"` 整格转义且首字符 `'` 中和（撇号仅表头一格，值行零中和）；参考线读数 `1,880,000 = 3500×480+200,000` 数学自洽。
+- `check-i18n-budget`：`scenario.exportCsv` 入硬表行 15（21/21/42，⌊(320−21)/14⌋ 推导 why）；Done/Failed/Header 三键入豁免注。
+
+**批 1-B ② 模型卡升版 v0.2**：
+- locale×3 insights 区：删 `modelBody`/`modelLimits`、改 `modelTitle` 值（·v0.2）、增七节键 `modelPurpose/modelMethod/modelIo/modelBoundaries/modelKnownLimits/modelNotDo/modelDataNote`（三语同轮落地，check-share 键集断言过）；「已知限制」句与 §6 在册缺陷逐句对齐（M-10 税表 / 敏感性单变量 / 长寿固定年限 / 养老金两层简化——只读核对，未宣称已修复）。
+- `InsightsPanel.tsx`：`MODEL_CARD_KEYS` 字面量静态映射 + 七节结构化渲染（渲染位不变）。
+- **主会话验收补丁（子代理「R1 自适应承接」判断被实测推翻，两轮定档）**：
+  1. **CSS 块级化**（global.css `.wf-model-card` 域内）：七节 Text inline 拼成文字墙不可读——display block + 6px 节距，仅此卡作用域（其余 entry-reading 载体零变化）。
+  2. **按档拆页（三轮实测定档）**：v0.2 内容 ≈2× v0.1，E5 声明条目 noticePage===1 单页在 compact en 爆视口（320×568 哨兵触发；首版 2 节/页实测仍超 73px——en 实际 ~32 字符/行；第二版桌面矮档 CJK/en 统一 4 节/页被全量矩阵抓出 en 530>522 仅超 8px）。终档：**compact en 1 节/页 / compact CJK 2 节/页 / 桌面矮档（<850 高）en 3 节、CJK 4 节 / 高桌面 7 节单页**；`noticeBase = 1 + 页数`，freshness 页偏移经既有 `noticePage − noticeBase` 机制自然承接（E5 内自包含）。取证 `diag-p20b-leak.mjs` 逐页走查：zh_1366 4 页 / en_320 11 页全部 leak=false 无越界元素；终版 `diag-p20b-en1366.mjs` en_1366 5 页全绿；`diag-p20b-modelcard.mjs` 双档截图亲读（en_320 单节一卡 + 2/11 分页器）。
+- **L-20（批前潜伏缺陷，验收探针经哨兵抓出）**：桌面极矮档（≤599.9 高，在册 1093×508）E5 数据时效清单末页静默裁切 43–103px——矩阵 P1 只量文档级、容器 overflow hidden 吞掉、哨兵不进矩阵断言，三门禁皆盲；线上 fcc4c5e 同态 pageOver=103 实证非本批引入。修复：ultra 档 freshness 6 行/页（预算 266px ≥ 6×40px 行高），其余档零变化；复测双语三时点全零。台账 L-20 在册。
+- dist 字节：构建实测 1,619,452 B（批前 1,614,527 → **+4,925 B**，locales CJK 全角 3 字节/字符是主要成本；总预算余 380,548 B）。
+
+**门禁状态**：p17-motion 49/49（模型卡可见 + 320 正文 ≥14px 复跑绿）；i18n-budget/check-share/check-naming/tsc 全绿（合龙态）；零滚动终版矩阵 330 主组 + 存档 60 组 **0 失败**（`tmp-sweepdrv/check-zs-p20a-r3.log`；首轮抓 en_1366 模型卡 530>522 定档修正、L-20 两轮）。Mimosa 深扫（批 1 终态树）**0 发现**，seal `sha256:ab47e32961e4945e4ebe3e35151f22214cef23bf63598da3211ccf747f700b41`（scanId `scan-2026-12-10T03-44-02.684Z-4b6091c91f2b`；H-02 批树另有 seal `20e76f78…`）。**遗留（登记不阻塞）**：check-functional 的 CSV 下载事件断言门禁化为 P24 候选；320×568 存档情景态槽头新按钮宽度已由全量矩阵实证（P16 §2.2 单行化机制在册收口）。
 
 ---
 

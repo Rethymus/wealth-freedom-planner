@@ -27,8 +27,10 @@ import { formatNumber } from "../../services/format";
 import { cnyToDisplay } from "../../services/currency";
 import {
   buildExportFilename,
+  buildScenarioCsv,
   buildScenarioTableBitmap,
   downloadCanvasPng,
+  downloadCsvText,
 } from "../../services/exportScenarios";
 import { resolveThemeTokens } from "../../data/defaults";
 import { effectiveMonthsDivisor } from "../../data/pensionParams";
@@ -453,6 +455,30 @@ export default function ScenarioPanel() {
     });
   };
 
+  /** ⑥ 导出对比表 CSV（P20 批 1-A）：与屏显 tableData 同源同序——值直取 c.values /
+   *  c.spend 屏显字符串（与导出图片同款纪律，禁自建第二套格式化）；UTF-8 BOM + CRLF +
+   *  逗号分隔，公式注入卫生仅表头列名行（值行负数金额合法，不中和——p20-spec §5.2
+   *  方案 5 作用域写死）。文件名含语言与日期段 scenario-compare-<lang>-YYYY-MM-DD.csv
+   *  （对 p20-spec §5.2 的有意偏离，主会话收口登记 handover）；buildExportFilename 是
+   *  PNG 专属（.png 后缀 + HHmm 段），文件名构造新写不复用。失败列整列「—」（与屏显
+   *  同形）；valid 列数为 0 时按钮禁用（同导出图片口径）。 */
+  const onExportCsv = () => {
+    if (shownCols.length === 0) return;
+    try {
+      const csv = buildScenarioCsv(
+        shownCols.map((c) => ({ name: c.name, failed: c.failed, values: c.values, spend: c.spend })),
+        [t("mc.annualSpend"), ...METRIC_KEYS.map((key) => t(key))],
+        t("scenario.csvMetricHeader"),
+      );
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      downloadCsvText(csv, `scenario-compare-${i18n.language}-${stamp}.csv`);
+      Message.success(t("scenario.exportCsvDone"));
+    } catch {
+      Message.error(t("scenario.exportCsvFailed"));
+    }
+  };
+
   /** 对比表数据：行 = 指标、列 = 合法情景（§4.3「对每条合法情景解码后复算」；
    *  解码失败的条目在场景库列表标记 versionMismatch，不入对比列）；失败列整列「—」。
    *  P9 基准列（wf06 F4）：validCols = 存档情景列（不含伪条目——叠影/空态判定均按存档
@@ -642,6 +668,16 @@ export default function ScenarioPanel() {
             onClick={onExport}
           >
             {t("scenario.export")}
+          </Button>
+          {/* ⑥ 导出 CSV 按钮（P20 批 1-A）：导出图片钮旁；disabled 同既有口径
+              （valid 列数为 0 禁用，p4-spec §8.1 同款） */}
+          <Button
+            size="small"
+            className="wf-pressable"
+            disabled={validCols.length === 0}
+            onClick={onExportCsv}
+          >
+            {t("scenario.exportCsv")}
           </Button>
           <FieldTip text={t("scenario.spendRowNote")} />
         </div>

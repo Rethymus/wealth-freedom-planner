@@ -310,9 +310,16 @@ const zhCN = {
     freshnessHardDetail: "官方已于 {{date}} 发布 {{newValue}}，当前展示值为 {{oldValue}}（{{year}} 年度）。",
     freshnessRestricted: "复核受限：最新官方发布未能核验，以在案口径展示",
     freshnessListTitle: "数据时效清单",
-    modelTitle: "模型卡 · v0.1",
-    modelBody: "用途：个人教育性规划与情景比较。输入包括家庭现金流、年龄、资产负债、回报与通胀假设、人生事件；输出包括确定性轨迹、概率分布、耗尽与回撤风险。",
-    modelLimits: "边界：不构成投资、税务或法律建议，不是收益预测，也未经过独立精算或持牌审计。数据快照与来源见「数据与来源」；模型变更必须保留版本与回归算例。",
+    // P20 批 1-B ② 模型卡 v0.2 七节结构化（删 modelBody / modelLimits；「已知限制」
+    // 与 docs/handover.md §6 在册缺陷对齐：M-10 税表、敏感性单变量、长寿固定年限、养老金两层简化）
+    modelTitle: "模型卡 · v0.2",
+    modelPurpose: "用途与定位：个人教育性规划与情景比较工具；输出用于理解假设后果，不作为现实决策的唯一依据。",
+    modelMethod: "方法：确定性现金流递推与生命周期装配（含养老金两段式桥接）；蒙特卡洛支持正态与历史自助两种回报生成、三类支取策略与序列对照。",
+    modelIo: "输入与输出：输入包括家庭现金流、年龄、资产负债、回报与通胀假设、人生事件、税务与多币种；输出包括确定性轨迹、概率分布、耗尽与回撤风险、目标达成率与缺口。",
+    modelBoundaries: "适用边界：面向个人生命周期规划的教育性测算；结果对输入假设敏感，参数或口径变更会使历史读数不可比（模型变更必须保留版本与回归算例）。",
+    modelKnownLimits: "已知限制：境外税表（JP/SG/AU/CA）为 2025 口径且复核受限；敏感性为单变量分析；长寿风险以固定年限表达、未接入生命表；养老金为两层简化公式，不含记账利率与计发基数增长。",
+    modelNotDo: "不做什么：不构成投资、税务或法律建议；不预测市场、不推荐任何产品；无账户体系、无后端，不上传任何数据。",
+    modelDataNote: "数据时点：全部台账数值带核证等级与时效判据；三级核证说明见「假设链条」，逐文件时效见「数据时效清单」。",
   },
   pension: {
     formulaNote:
@@ -795,6 +802,10 @@ const zhCN = {
     exportNote: "本地计算 · 不构成投资建议",
     exportDone: "对比图片已导出",
     exportFailed: "导出图片失败",
+    exportCsv: "导出 CSV",
+    exportCsvDone: "对比表 CSV 已导出",
+    exportCsvFailed: "导出 CSV 失败",
+    csvMetricHeader: "指标",
     overlaySwitch: "情景叠影",
     overlaySwitchShort: "情景叠影",
     overlayLegendBase: "基准路径",

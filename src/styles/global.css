@@ -4451,6 +4451,15 @@ html[lang="en"] .wf-field-label > .arco-typography:first-child {
   background: var(--wf-bg-tint);
 }
 .wf-model-card .wf-entry-reading { margin-top: 4px; }
+/* P20 批 1-B 验收补丁（2026-12-10）：v0.2 七节 Text inline 拼接成文字墙（节名互相
+   粘连不可读）——模型卡域内块级化 + 节距；仅此卡作用域，其余 entry-reading 载体
+   （双段 inline 既有形态）零变化。 */
+.wf-model-card .wf-entry-reading .arco-typography {
+  display: block;
+}
+.wf-model-card .wf-entry-reading .arco-typography + .arco-typography {
+  margin-top: 6px;
+}
 @media (min-width: 1920px) {
   .wf-empty-stage { max-height: 525px; }
 }
