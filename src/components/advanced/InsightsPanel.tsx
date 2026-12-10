@@ -13,9 +13,11 @@
  *   零改动；E2 链条行 ≤480 档 3 行/页、其余 4 行/页。
  * - P5 §5 冗长治理既有口径保留：FieldTip 全文下沉、核证 Tag 三色、S4 行 hover 原样；
  *   数据行挂 T4 行级 hover 读数。
- * 纯展示面板（无输入、无计算调用）；数据来自 src/data/insights.ts，环节标签走 i18n。
+ * 纯展示面板（无输入控件；计算调用仅 P20 批 5 ⑤ 对账段「复算本机引擎」——显式点击后
+ * 串行确定性复算，挂载零计算）；数据来自 src/data/insights.ts 与 src/data/reconciliation.ts
+ * （对账锚点单一事实来源），环节标签走 i18n。
  */
-import { Divider, Tag, Typography } from "@arco-design/web-react";
+import { Button, Divider, Tag, Typography } from "@arco-design/web-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +31,10 @@ import {
 import type { InsightEntry, InsightVerification } from "../../data/insights";
 import { FILE_FRESHNESS, INSIGHT_FRESHNESS } from "../../data/freshness";
 import type { InsightFreshness } from "../../data/freshness";
+import { buildLifecycleInput, RECON_CASES } from "../../data/reconciliation";
+import type { ReconAnchor, ReconAnchorId, ReconCase, ReconCaseLifecycle } from "../../data/reconciliation";
+import { assembleTimeline, calcLifecycle, derivePurchasingPower } from "../../services/finance";
+import type { LifecycleInput, LifecycleOutput, PurchasingPowerSummary } from "../../services/finance";
 import { FieldTip } from "../fields";
 import { SegBar, SlotPager } from "../slots";
 import { useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useShortViewport, useUltraShortViewport, useVeryShortViewport } from "../hooks";
@@ -61,6 +67,127 @@ const MODEL_CARD_KEYS: readonly string[] = [
   "insights.modelNotDo",
   "insights.modelDataNote",
 ];
+
+/** P20 批 5 ⑤ 对账段（E1 page 变体尾页）：复算态（idle → running → done；wasm 未就绪 /
+ * 引擎失败 → notReady/failed 终态——按钮禁用 + report.lifeNotReady 占位，不静默） */
+type ReconPhase = "idle" | "running" | "done" | "notReady" | "failed";
+/** notReady 失败标记（computeReconRows 以带此 message 的 Error 上抛，runRecon 捕获分流） */
+const RECON_NOT_READY = "wf-recon-not-ready";
+/** 单条锚点的引擎对照（engine = 本机实测全精度值；match = |差| ≤ 0.01，断言容差同值） */
+interface ReconLine {
+  engine: number;
+  match: boolean;
+}
+/** 单算例对照结果（lines 顺序 = RECON_CASES[i].fields 顺序） */
+interface ReconCaseResult {
+  caseId: string;
+  lines: ReconLine[];
+}
+
+/** P20 批 5 ⑤：锚点/引擎双列展示口径——金额 round2 到分（千分位）、达标率百分比、
+ *  FI 首达年整数（round2 与 check-lifecycle.mjs:120 同名函数同式） */
+const reconRound2 = (x: number): number => Math.round(x * 100) / 100;
+function reconValueLabel(id: ReconAnchorId, value: number): string {
+  if (id === "fiFirstYear") return String(value);
+  if (id === "metShare") return `${Math.round(value * 100)}%`;
+  return reconRound2(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** 生命周期锚点取引擎实测值（closingDelta = 事件路径行值 − 本算例 base 路径同行值） */
+function reconEngineValue(
+  c: ReconCaseLifecycle,
+  out: LifecycleOutput,
+  outputs: Map<string, LifecycleOutput>,
+  keyByCase: Map<string, string>,
+  f: ReconAnchor,
+): number {
+  const row = f.row !== undefined ? out.timeline[f.row - 1] : undefined;
+  switch (f.id) {
+    case "pensionMonthly":
+      return out.summary.pensionMonthly;
+    case "bridgeFundingNeeded":
+      return out.summary.bridgeFundingNeeded;
+    case "closingAssets":
+    case "withdrawal":
+    case "contribution": {
+      if (!row) throw new Error(`recon: ${c.id}/${f.id}@r${f.row} 缺行（timeline ${out.timeline.length} 行）`);
+      if (f.id === "closingAssets") return row.closingAssets;
+      return f.id === "withdrawal" ? row.withdrawal : row.contribution;
+    }
+    case "fiFirstYear":
+      return out.summary.fiFirstYear;
+    case "metShare":
+      return out.summary.purchasingPower.metShare;
+    case "cumulativeGap":
+      return out.summary.purchasingPower.cumulativeGap;
+    case "realPensionSum":
+      // 非领取段 realPension 恒 0（check-lifecycle L11-D 断言在册）→ 全行求和 = 领取段合计
+      return out.timeline.reduce((s, r) => s + r.realPension, 0);
+    case "closingDelta": {
+      const baseKey = keyByCase.get(`${c.id}\u0000base`);
+      const baseOut = baseKey ? outputs.get(baseKey) : undefined;
+      if (!row || !baseOut) throw new Error(`recon: ${c.id}/closingDelta@r${f.row} 缺事件或基线结果（base timeline ${baseOut ? baseOut.timeline.length : "无"} 行）`);
+      if (!baseOut.timeline[(f.row ?? 1) - 1]) throw new Error(`recon: ${c.id}/closingDelta@r${f.row} 基线时间线越界（${baseOut.timeline.length} 行）`);
+      return row.closingAssets - baseOut.timeline[(f.row ?? 1) - 1].closingAssets;
+    }
+  }
+}
+
+/**
+ * 对账复算（显式点击后才调用——挂载零计算；确定性调用、不碰 MonteCarlo）：
+ * ① 生命周期子运行按输入 JSON 去重（L1.main ≡ L13.base、L8.base ≡ L10.g0 同输入共享调用，
+ *   实际 wasm 调用 9 次）；② 串行 await 执行；③ L11-F 纯函数缝直测（assembleTimeline +
+ *   derivePurchasingPower，零 wasm）；④ 逐锚点判差（|差| ≤ 0.01 = 一致）。
+ */
+async function computeReconRows(): Promise<ReconCaseResult[]> {
+  const inputKeys = new Map<string, LifecycleInput>();
+  const keyByCase = new Map<string, string>();
+  for (const c of RECON_CASES) {
+    if (c.engine !== "lifecycle") continue;
+    for (const run of Object.keys(c.variants)) {
+      const input = buildLifecycleInput(c, run);
+      const key = JSON.stringify(input);
+      keyByCase.set(`${c.id}\u0000${run}`, key);
+      if (!inputKeys.has(key)) inputKeys.set(key, input);
+    }
+  }
+  const outputs = new Map<string, LifecycleOutput>();
+  for (const [key, input] of inputKeys) {
+    const res = await calcLifecycle(input);
+    if (!res.ok) {
+      throw new Error(res.notReady ? RECON_NOT_READY : res.error);
+    }
+    outputs.set(key, res.data);
+  }
+  const pureByCase = new Map<string, Map<string, PurchasingPowerSummary>>();
+  for (const c of RECON_CASES) {
+    if (c.engine !== "timelinePure") continue;
+    const byRun = new Map<string, PurchasingPowerSummary>();
+    for (const [run, args] of Object.entries(c.variants)) {
+      // minLivingAnnual = 月开销 × 12（= 35,880，check-lifecycle L11-F 的 E 同值）；
+      // workEnd 0 = 已停工（统计域 = 整个停工后窗口）
+      byRun.set(run, derivePurchasingPower(assembleTimeline(args), args.monthlyExpense * 12, 0));
+    }
+    pureByCase.set(c.id, byRun);
+  }
+  return RECON_CASES.map((c) => {
+    const lines = c.fields.map((f) => {
+      let engine: number;
+      if (c.engine === "timelinePure") {
+        const pp = pureByCase.get(c.id)?.get(f.run ?? "main");
+        if (!pp) throw new Error(`recon: ${c.id}/${f.run ?? "main"} 纯函数结果缺失`);
+        engine = f.id === "metShare" ? pp.metShare : pp.cumulativeGap;
+      } else {
+        const key = keyByCase.get(`${c.id}\u0000${f.run ?? "main"}`);
+        const out = key ? outputs.get(key) : undefined;
+        if (!out) throw new Error(`recon: ${c.id}/${f.run ?? "main"} 引擎结果缺失`);
+        engine = reconEngineValue(c, out, outputs, keyByCase, f);
+      }
+      return { engine, match: Math.abs(engine - f.anchor) <= 0.01 };
+    });
+    return { caseId: c.id, lines };
+  });
+}
 
 /** P10 §1.4 条目定义（id → 分节渲染；顺序 = 条目切换条展示序） */
 const ENTRY_KEYS: { id: string; labelKey: string }[] = [
@@ -169,6 +296,22 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
   /** P1 条目切换（默认首条目；App visitedTasks 门控下本面板首展挂载） */
   const [entryId, setEntryId] = useState<string>(ENTRY_KEYS[0].id);
   const [secPage, setSecPage] = useState(0);
+  /** P20 批 5 ⑤ 对账段复算态（显式点击后才跑——挂载零计算、50ms 串行纪律不受影响） */
+  const [reconPhase, setReconPhase] = useState<ReconPhase>("idle");
+  const [reconRows, setReconRows] = useState<ReconCaseResult[]>([]);
+  const runRecon = () => {
+    setReconPhase("running");
+    computeReconRows().then(
+      (rows) => {
+        setReconRows(rows);
+        setReconPhase("done");
+      },
+      (e: unknown) => {
+        (window as unknown as { __reconErr?: string }).__reconErr = String(e); // 诊断临时行（主会话 2026-12-10；terser 剥 console，定案后移除）
+        setReconPhase(e instanceof Error && e.message === RECON_NOT_READY ? "notReady" : "failed");
+      },
+    );
+  };
   const isCompact = useIsCompactViewport();
   const isShort = useShortViewport();
   const isVeryShort = useVeryShortViewport();
@@ -193,15 +336,37 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
    *  全部 5 条目按各视口实际可用高度取最小页数（1 页装得下时退役分页器，卡片随内容
    *  自然增长至可用高度、不拉伸）；pro 页签槽变体（page=false）保持原槽预算零改动。 */
   const compactEnFormula = page && isCompact && isEn;
-  const formulaTotal = !page
+  /** P20 批 5 ⑤：对账段追加为 E1 尾页组（仅 page 变体；pro 槽 formulaTotal 恒 2 零改动）。
+   *  formulaBase = 内容页判定族；formulaTotal = 内容页 + 对账尾页数；对账尾页按算例分块
+   *  （高桌面非矮档单页承载 8 条；其余 2 条/页、compact en 1 条/页——L-22）。
+   *  L-24（批 5 验收，2026-12-10）：桌面矮档 CJK 内容由 1 页改 2 页——对账尾页组使
+   *  分页器在原「单页退役」档回归（+28px），zh/繁 E1 单页 421+28 恰超 522/518 预算
+   *  5px（1280×631/1366×635 全量矩阵四态在案）；拆页后页 0 = 公式推导（318px）、
+   *  页 1 = 其余节，均含分页器裕量。en 档同族：高桌面（1920×947）内容单页 863+分页器
+   *  29px 超预算（矩阵二轮四态在案）→ en 高桌面亦拆 2 页；CJK 高桌面单页 449 ≤ 834
+   *  零变化。 */
+  const formulaBase = !page
     ? 2
     : compactEnFormula
       ? 3
-      : !isShort || (!isCompact && !isUltraShort && !isEn)
-        ? 1
+      : !isShort
+        ? isEn ? 2 : 1
         : isEn && (isUltraShort || (isCompact && isVeryShort))
           ? 3
           : 2;
+  /** L-22（批 5 验收定档，2026-12-10）：对账卡 en 文本长（每卡实测 ~260px），compact 档
+   *  2 卡/页溢出 216–358px（320×568 en 探针实测）——compact en 1 卡/页、compact CJK
+   *  2 卡/页、桌面矮档 2 卡/页、高桌面单页 8 条；intro/复算钮仅在首块页（既有）。 */
+  const reconCasesPerPage = !page
+    ? RECON_CASES.length
+    : isCompact
+      ? isEn ? 1 : 2
+      : isShort ? 2 : RECON_CASES.length;
+  const reconChunks: (readonly ReconCase[])[] = [];
+  for (let i = 0; i < RECON_CASES.length; i += reconCasesPerPage) {
+    reconChunks.push(RECON_CASES.slice(i, i + reconCasesPerPage));
+  }
+  const formulaTotal = formulaBase + (page ? reconChunks.length : 0);
   const formulaPage = Math.min(secPage, formulaTotal - 1);
   const isNarrow = true;
   void useIsNarrowViewport;
@@ -352,6 +517,84 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
     </div>
   );
 
+  /** P20 批 5 ⑤：E1「独立推导对账」页（page 变体尾页组；chunk 0 = 标题 + 导语 + 复算按钮
+   *  + 首批算例，其后块续排算例）。复算按钮 on-demand：idle 态引擎列显 —、done 后逐字段
+   *  写入实测值；一致判定 = |引擎 − 锚点| ≤ 0.01（round2 到分展示），徽标挂算例级（全字段
+   *  通过 = 一致）；wasm 未就绪（notReady）→ 按钮禁用 + report.lifeNotReady 占位（批 4 键
+   *  复用零新键）。锚点/引擎双列自描述（列名内联前缀）+ 推导口径注全文下沉 FieldTip——
+   *  同一 DOM 随 wf-insight-main 折行，320 档自然纵排（四列栅格样式待收口轮实测定档）。 */
+  const reconChunkSection = (chunk: readonly ReconCase[] | undefined, chunkIdx: number) => {
+    if (!chunk) return null;
+    return (
+      <>
+        <div className="wf-entry-sec">
+          <SectionTitle titleKey="insights.reconTitle" />
+          <div className="wf-entry-reading">
+            {chunkIdx === 0 ? (
+              <>
+                <Text type="secondary" className="wf-insights-body">{t("insights.reconIntro")}</Text>
+                <div className="wf-insight-row">
+                  <div className="wf-insight-main">
+                    <Button
+                      size="small"
+                      disabled={reconPhase === "running" || reconPhase === "notReady"}
+                      loading={reconPhase === "running"}
+                      onClick={runRecon}
+                    >
+                      {reconPhase === "running" ? t("insights.reconRunning") : t("insights.reconRun")}
+                    </Button>
+                    {reconPhase === "notReady" || reconPhase === "failed" ? (
+                      <Text type="secondary" role="alert">{t("report.lifeNotReady")}</Text>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            ) : null}
+            <div className="wf-insight-list">
+              {chunk.map((c) => {
+                const caseLines = reconPhase === "done" ? reconRows.find((r) => r.caseId === c.id)?.lines ?? [] : [];
+                const caseMatch = caseLines.length > 0 && caseLines.every((l) => l.match);
+                return (
+                  <div key={c.id} className="wf-insight-row">
+                    <div className="wf-insight-main">
+                      <Text bold className="wf-nowrap">{t(c.labelKey)}</Text>
+                      <FieldTip text={`${t("insights.reconInput")}：${c.inputNote}`} />
+                      {reconPhase === "done" ? (
+                        <Tag size="small" color={caseMatch ? "green" : "red"}>
+                          {t(caseMatch ? "insights.reconMatch" : "insights.reconMismatch")}
+                        </Tag>
+                      ) : null}
+                    </div>
+                    {c.fields.map((f, fi) => {
+                      const line = caseLines[fi];
+                      return (
+                        <div key={`${f.id}-${f.run ?? "main"}-${f.row ?? 0}`} className="wf-insight-main">
+                          {/* L-23（批 5 验收，2026-12-10）：compact 档锚点行下沉 FieldTip
+                              （值随 tip 走，reconAnchor 键复用零新键）——L13 六字段卡在
+                              en 320 实测 218px 静默裁切，单行化后收进槽预算；≥640 档
+                              双行全量零变化 */}
+                          <FieldTip text={isCompact ? `${f.note}；${t("insights.reconAnchor")} ${reconValueLabel(f.id, f.anchor)}` : f.note} />
+                          {!isCompact ? (
+                            <Text type="secondary" className="wf-nowrap">
+                              {t("insights.reconAnchor")} {reconValueLabel(f.id, f.anchor)}
+                            </Text>
+                          ) : null}
+                          <Text className="wf-nowrap">
+                            {`${t("insights.reconEngine")} ${line ? reconValueLabel(f.id, line.engine) : "—"}`}
+                          </Text>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  };
+
   return (
     <div className="wf-insights">
       {/* P1 条目切换条（5 条目；≥1200 左轨竖排由样式层承载，高度不变）。
@@ -373,9 +616,12 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
         })}
       />
 
-      {/* —— E1 公式与口径（pro 页签槽变体：2 页；原理档案页：1/2/3 最小页数，§7-2 R1；
-          2 页态两页均衡分配：页 0 = 导语+body1+body2（375 en 留 body3 于页 0 防页 1 溢出），
-          页 1 = 余段+严格/宽松口径，消除 R3 中优先级 p2 尾空 41.9–50.8%） —— */}
+      {/* —— E1 公式与口径（pro 页签槽变体：2 页；原理档案页：内容页 1/2/3 最小页数，§7-2 R1
+          ＋ P20 批 5 ⑤ 对账尾页组追加（chunk 0 = 导语/按钮/首批算例、chunk 1+ 续排——
+          formulaBase = 内容页判定族逐字节保留、formulaTotal = formulaBase + 对账块数，
+          仅 page 变体生效）；内容页 2 页态两页均衡分配：页 0 = 导语+body1+body2（375 en 留
+          body3 于页 0 防页 1 溢出），页 1 = 余段+严格/宽松口径，消除 R3 中优先级 p2 尾空
+          41.9–50.8%） —— */}
       <div className="wf-entry" hidden={entryId !== "formula"}>
         {formulaPage === 0 ? (
           <>
@@ -389,10 +635,10 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
                     {!compactEnFormula ? (
                       <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody2")}</Text>
                     ) : null}
-                    {formulaTotal === 1 || (formulaTotal === 2 && isCompact && isEn) ? (
+                    {formulaBase === 1 || (formulaBase === 2 && isCompact && isEn) ? (
                       <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody3")}</Text>
                     ) : null}
-                    {formulaTotal === 1 ? (
+                    {formulaBase === 1 ? (
                       <Text type="secondary" className="wf-insights-body">{t("insights.fisherNote")}</Text>
                     ) : null}
                   </>
@@ -408,9 +654,9 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
                 )}
               </div>
             </div>
-            {page && formulaTotal === 1 ? strictSection : null}
+            {page && formulaBase === 1 ? strictSection : null}
           </>
-        ) : page && formulaTotal === 3 && formulaPage === 1 ? (
+        ) : page && formulaBase === 3 && formulaPage === 1 ? (
           <div className="wf-entry-sec">
             <SectionTitle titleKey="insights.formulaTitle" />
             <div className="wf-entry-reading">
@@ -418,7 +664,7 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
               <Text type="secondary" className="wf-insights-body">{t("insights.formulaBody3")}</Text>
             </div>
           </div>
-        ) : page && formulaTotal === 3 && formulaPage === 2 ? (
+        ) : page && formulaBase === 3 && formulaPage === 2 ? (
           <>
             <div className="wf-entry-sec">
               <SectionTitle titleKey="insights.formulaTitle" />
@@ -428,7 +674,11 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
             </div>
             {strictSection}
           </>
-        ) : page && formulaTotal === 2 ? (
+        ) : page && formulaBase === 2 && formulaPage === 1 ? (
+          /* L-24 页码守卫（批 5 验收 2026-12-10）：formulaBase===2 原隐含「末页」，对账
+             尾页组加入后不再成立——无 formulaPage 守卫会把 recon 页全部截胡到本内容页
+             （zh 桌面矮档复算钮不可达，全量矩阵 zh/繁 principles 八态在案） */
+
           <>
             <div className="wf-entry-sec">
               <SectionTitle titleKey="insights.formulaTitle" />
@@ -441,6 +691,10 @@ export default function InsightsPanel({ page = false }: { page?: boolean }) {
             </div>
             {strictSection}
           </>
+        ) : page && formulaPage >= formulaBase ? (
+          /* P20 批 5 ⑤：对账尾页组（formulaPage ∈ [formulaBase, formulaTotal)——追加分页
+             最后一页的挂法先例 strictSection 同构；pro 槽变体 page=false 不进入本分支） */
+          reconChunkSection(reconChunks[formulaPage - formulaBase], formulaPage - formulaBase)
         ) : (
           strictSection
         )}

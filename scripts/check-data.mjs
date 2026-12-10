@@ -24,6 +24,8 @@
  *  H 算例 B 更正——480 法则直除复算 10,000；三语 exampleBNote 差异注在位；
  *  I 假设区间标注——chainNominal 为 video 假设口径（禁「研究表明/历史平均」）、
  *    nominalReturnPct = 4.5、三语折叠头含 4.5%。
+ *  N 对账算例（P20 批 5 ⑤）——RECON_CASES 结构在册、覆写键集 ⊆ defaults 切片键集、
+ *    夹具纪律（社平工资 10,343 覆写线 / L11-D 产品默认线）、E1 段接线存在性。
  *
  * 独立推导纪律：全部数值期望在注释中写明算式（不许「魔法期望数」），可运行处直接运行。
  *
@@ -51,6 +53,20 @@ import { transformSync } from "esbuild";
 // ---------------------------------------------------------------------------
 const tmpDirs = [];
 
+/** 相对说明符 → .mjs 显式扩展名改写（Node ESM 显式扩展名要求；主模块与依赖同式处理——
+ *  P20 批 5 组 N 起依赖代码同样改写：defaults.ts 作为 reconciliation.ts 的依赖入临时目录时，
+ *  其自身 pensionParams/taxTables 说明符也须补扩展名） */
+function rewriteSpecifiers(code) {
+  return code
+    .replace(/from "\.\/pensionParams"/g, 'from "./pensionParams.mjs"')
+    // 骨架修复轮（F6）：taxTables 依赖说明符同步补 .mjs 扩展（Node ESM 显式扩展名）
+    .replace(/from "\.\/taxTables"/g, 'from "./taxTables.mjs"')
+    // P12 组 L：portfolio.ts 依赖 indexSeries——同款说明符重写（Node ESM 显式扩展名）
+    .replace(/from "\.\/indexSeries"/g, 'from "./indexSeries.mjs"')
+    // P20 批 5 组 N：reconciliation.ts 依赖 defaults——同款说明符重写
+    .replace(/from "\.\/defaults"/g, 'from "./defaults.mjs"');
+}
+
 async function loadModule(rel, name, deps = []) {
   const dir = mkdtempSync(join(tmpdir(), `wf-check-data-${name}-`));
   tmpDirs.push(dir);
@@ -61,16 +77,12 @@ async function loadModule(rel, name, deps = []) {
       format: "esm",
       target: "es2020",
     });
-    writeFileSync(join(dir, `${dep.name}.mjs`), depCode, "utf8");
+    writeFileSync(join(dir, `${dep.name}.mjs`), rewriteSpecifiers(depCode), "utf8");
   }
   const source = readFileSync(new URL(rel, import.meta.url), "utf8");
   let { code } = transformSync(source, { loader: "ts", format: "esm", target: "es2020" });
   if (deps.length > 0) {
-    code = code.replace(/from "\.\/pensionParams"/g, 'from "./pensionParams.mjs"');
-    // 骨架修复轮（F6）：taxTables 依赖说明符同步补 .mjs 扩展（Node ESM 显式扩展名）
-    code = code.replace(/from "\.\/taxTables"/g, 'from "./taxTables.mjs"');
-    // P12 组 L：portfolio.ts 依赖 indexSeries——同款说明符重写（Node ESM 显式扩展名）
-    code = code.replace(/from "\.\/indexSeries"/g, 'from "./indexSeries.mjs"');
+    code = rewriteSpecifiers(code);
   }
   const outFile = join(dir, `${name}.mjs`);
   writeFileSync(outFile, code, "utf8");
@@ -973,9 +985,136 @@ try {
     );
   }
 
+  // ===========================================================================
+  // P20 批 5 扩展（docs/p20-spec.md §4.2/§4.6；A–M 零变化锁定）：组 N 对账算例
+  // （src/data/reconciliation.ts RECON_CASES——锚点单一事实来源，check-lifecycle.mjs 与
+  // 原理档案 E1「独立推导对账」段双消费者）。
+  //  N0 结构在册——8 条、id 序逐字、算例名键三语在位；
+  //  N1 覆写键集 ⊆ 对应 defaults 切片键集（防错别字键静默无效——check-lifecycle.mjs
+  //     :139-152 夹具漂移哨兵同思想）＋ opts 键域白名单；
+  //  N2 夹具纪律——L1/L7/L8/L10/L12/L13 全子运行显式覆写社平工资 10343（算例①/⑦手算锚
+  //     输入线，check-lifecycle.mjs SCENARIO_OVERRIDES 同构）；L11-D 产品默认 10,787 不覆写
+  //     （覆写恒空）；L11-F 纯函数缝（timelinePure）无 PensionInputs 切片——工资覆写对其
+  //     结构性不适用（pensionAnnual 为显式输入，锚点与社平工资零耦合）；
+  //  N3 页面接线存在性——InsightsPanel E1 段渲染 RECON_CASES（源码字面锚，
+  //     check-param-sync.mjs 机制 B 同风格；摘除接线即挂）。
+  // ===========================================================================
+  const { mod: recon } = await loadModule("../src/data/reconciliation.ts", "reconciliation", [
+    { rel: "../src/data/defaults.ts", name: "defaults" },
+    { rel: "../src/data/pensionParams.ts", name: "pensionParams" },
+    { rel: "../src/data/taxTables.ts", name: "taxTables" },
+  ]);
+  const RECON_LIST = recon.RECON_CASES;
+  // ---- N0 结构在册 ----
+  assert.equal(RECON_LIST.length, 8, "断言 N0-1 失败：RECON_CASES 第一批应恰 8 条");
+  assert.deepEqual(
+    RECON_LIST.map((c) => c.id),
+    ["L1", "L7", "L8", "L10", "L11D", "L11F", "L12", "L13"],
+    "断言 N0-2 失败：RECON_CASES id 序应逐字在册（顺序 = E1 段展示顺序）",
+  );
+  for (const locale of ["zh-CN", "zh-Hant", "en"]) {
+    for (const c of RECON_LIST) {
+      const label = flats[locale][c.labelKey];
+      assert.ok(
+        typeof label === "string" && label.length > 0,
+        `断言 N0-3 失败：${locale} 应含算例名键 ${c.labelKey}（防裸键）`,
+      );
+    }
+  }
+  // ---- N1 覆写键集 ⊆ defaults 切片键集 ----
+  const RECON_DEFAULT_SLICES = {
+    base: BASELINE_DEFAULTS,
+    accum: ACCUMULATION_DEFAULTS,
+    pension: defaults.PENSION_DEFAULTS,
+    loan: defaults.LOAN_DEFAULTS,
+    rental: defaults.RENTAL_DEFAULTS,
+  };
+  const LIFECYCLE_OPTS_KEYS = ["salaryGrowthPct", "minLivingAnnual"];
+  for (const c of RECON_LIST) {
+    if (c.engine !== "lifecycle") continue;
+    for (const [run, over] of Object.entries(c.variants)) {
+      for (const [slice, patch] of Object.entries(over)) {
+        const real = RECON_DEFAULT_SLICES[slice];
+        if (!real) {
+          // lifeEvents / opts 非 defaults 数值切片：opts 走键域白名单，lifeEvents 结构由
+          // check-lifecycle 实跑承载（事件体不存金额，E1 裁定）
+          if (slice === "opts") {
+            for (const k of Object.keys(patch)) {
+              assert.ok(
+                LIFECYCLE_OPTS_KEYS.includes(k),
+                `断言 N1-O 失败：${c.id}/${run}.opts.${k} 不在 LifecycleOpts 键域白名单`,
+              );
+            }
+          }
+          continue;
+        }
+        for (const k of Object.keys(patch)) {
+          assert.ok(
+            Object.hasOwn(real, k),
+            `断言 N1 失败：${c.id}/${run}.${slice}.${k} 不在 defaults ${slice} 切片键集（错别字键会静默无效——夹具漂移哨兵同思想）`,
+          );
+        }
+      }
+    }
+  }
+  // ---- N2 夹具纪律（两条输入线并存互不污染） ----
+  const RECON_WAGE_CASES = ["L1", "L7", "L8", "L10", "L12", "L13"];
+  for (const c of RECON_LIST) {
+    if (c.engine !== "lifecycle") continue;
+    for (const [run, over] of Object.entries(c.variants)) {
+      const wage = over.pension?.avgMonthlyWage;
+      if (RECON_WAGE_CASES.includes(c.id)) {
+        assert.equal(
+          wage, 10343,
+          `断言 N2-1 失败：${c.id}/${run} 应覆写社平工资 10343（算例手算锚输入线；产品锚点 10,787 不经本覆写）`,
+        );
+      } else {
+        assert.equal(
+          wage, undefined,
+          `断言 N2-2 失败：${c.id}/${run} 不得覆写社平工资（L11-D 产品默认 10,787 直取 defaults 真值——两条输入线互不污染）`,
+        );
+      }
+    }
+  }
+  const reconL11D = RECON_LIST.find((c) => c.id === "L11D");
+  assert.ok(reconL11D && reconL11D.engine === "lifecycle", "断言 N2-3 前置：L11-D 应为 lifecycle 算例");
+  for (const [run, over] of Object.entries(reconL11D.variants)) {
+    assert.equal(
+      Object.keys(over).length, 0,
+      `断言 N2-3 失败：L11-D/${run} 覆写应为空对象（产品默认态用例 = defaults 真值展开）`,
+    );
+  }
+  const reconL11F = RECON_LIST.find((c) => c.id === "L11F");
+  assert.ok(reconL11F && reconL11F.engine === "timelinePure", "断言 N2-4 失败：L11-F 应为纯函数缝算例（timelinePure，零 wasm）");
+  assert.deepEqual(
+    Object.values(reconL11F.variants).map((a) => a.pensionAnnual),
+    [0, 20000],
+    "断言 N2-5 失败：L11-F 两子运行 pensionAnnual 应 = 0 / 20,000（显式输入——无 PensionInputs 切片，工资覆写结构性不适用）",
+  );
+  // ---- N3 页面接线存在性（源码字面锚） ----
+  const insightsPanelSrc = readFileSync(
+    new URL("../src/components/advanced/InsightsPanel.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.ok(
+    insightsPanelSrc.includes("RECON_CASES.map("),
+    "断言 N3-1 失败：InsightsPanel 应以 RECON_CASES.map 逐条渲染对账算例（E1 段接线存在性——摘除即挂）",
+  );
+  assert.ok(
+    insightsPanelSrc.includes("RECON_CASES.length"),
+    "断言 N3-2 失败：InsightsPanel 对账分块应以 RECON_CASES.length 为高桌面整页档（接线存在性）",
+  );
+  assert.ok(
+    insightsPanelSrc.includes("insights.reconTitle") &&
+      insightsPanelSrc.includes("insights.reconRun") &&
+      insightsPanelSrc.includes("insights.reconMatch") &&
+      insightsPanelSrc.includes("insights.reconMismatch"),
+    "断言 N3-3 失败：InsightsPanel 应消费 reconTitle/reconRun/reconMatch/reconMismatch 键（对账段挂载存在性）",
+  );
+
   cleanup();
   console.log(
-    "[check-data] 十三组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）",
+    "[check-data] 十四组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）+ 对账算例（N：结构在册 / 覆写键集 / 夹具纪律 / 接线存在性）",
   );
 } catch (e) {
   cleanup();

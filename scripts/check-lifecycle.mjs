@@ -17,6 +17,11 @@
  *  - 期望值全部为独立推导（docs/p8-spec.md §3 + §3.7 修订对照 D1–D5；
  *    docs/p9-spec.md §4 + docs/research-p9-cases.md §1–§7 手算口径），
  *    不以实现输出为真值；断言容差 ±0.01 元（恰零行 ±0.005）。
+ *  - P20 批 5 ⑤（2026-12-10）：本批算例（L1 / L7 / L8 / L10 / L11-D / L11-F / L12 / L13）
+ *    的期望值字面量改取锚于 src/data/reconciliation.ts RECON_CASES（锚点单一事实来源——
+ *    原理档案 E1「独立推导对账」段消费同一文件做本机引擎对照）。断言表达式与容差
+ *    零 diff，仅换期望值字面量的来源行；L2 / L3 / L4 / L5 / L9 / L11-G/H 与币种锚为
+ *    第二批候选，仍为本文件字面量。
  *  - P9 红线：L1–L6 六组断言区段零 diff（g = 0 逐位回归的承载——L1–L6 全部输入均为
  *    缺省 opts / 无事件，重跑逐字节零变化即「缺省 = 现状」的硬验收，p9-spec §4.2）。
  *
@@ -31,6 +36,8 @@ import { build } from "esbuild";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BUNDLE_TMP = join(ROOT, "src", "services", ".tmp-check-lifecycle-finance.mjs");
 const DEFAULTS_TMP = join(ROOT, "src", "data", ".tmp-check-lifecycle-defaults.mjs");
+// P20 批 5 ⑤：对账算例锚点（RECON_CASES，src/data/reconciliation.ts）——期望值单一事实来源
+const RECON_TMP = join(ROOT, "src", "data", ".tmp-check-lifecycle-recon.mjs");
 
 // ---------------------------------------------------------------------------
 // 1) esbuild 打包 finance.ts（glue external → 相对导入保留，运行时与直接 import
@@ -62,10 +69,43 @@ await build({
   outfile: DEFAULTS_TMP,
 });
 
+// P20 批 5 ⑤：对账算例锚点（reconciliation.ts）同款打包——纯数据模块（defaults.ts 为其
+// 依赖闭包，同款零 wasm 路径）；期望值取锚经下方 caseById/anchorOf，断言本体零 diff。
+await build({
+  entryPoints: [join(ROOT, "src", "data", "reconciliation.ts")],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node18",
+  legalComments: "none",
+  logLevel: "silent",
+  outfile: RECON_TMP,
+});
+
 // 产品真实默认值（M-12，P18 ⑧）：defaults.ts 经 esbuild 打包直接取用——纯数据模块、
 // 无 wasm 依赖。自本轮起它是三份夹具的单一事实来源（夹具 = 真值展开 + 显式算例覆写，
 // 见 §2/§2b），L11-D/G 等需要「产品默认态」的用例也直接取 productDefaults，不经夹具。
 const productDefaults = await import(pathToFileURL(DEFAULTS_TMP).href);
+
+// P20 批 5 ⑤：RECON_CASES 取锚（期望值单一事实来源；文件头注「P20 批 5 ⑤」条）。
+// anchorOf：算例 id ＋ 锚点 id（＋可选子运行键 / 行号）→ 锚点值；缺锚即抛（防静默 undefined
+// 把 near 期望换成 NaN 造成假绿）。
+const caseById = Object.fromEntries(
+  (await import(pathToFileURL(RECON_TMP).href)).RECON_CASES.map((c) => [c.id, c]),
+);
+function anchorOf(caseId, anchorId, pick = {}) {
+  const record = caseById[caseId];
+  if (record === undefined) throw new Error(`[check-lifecycle] RECON_CASES 缺算例 ${caseId}`);
+  const field = record.fields.find(
+    (f) => f.id === anchorId
+      && (pick.run === undefined || f.run === pick.run)
+      && (pick.row === undefined || f.row === pick.row),
+  );
+  if (field === undefined) {
+    throw new Error(`[check-lifecycle] RECON_CASES 缺锚：${caseId}/${anchorId}/${pick.run ?? "main"}${pick.row !== undefined ? `/${pick.row}` : ""}`);
+  }
+  return field.anchor;
+}
 
 const engine = await import(pathToFileURL(BUNDLE_TMP).href);
 const glue = await import(pathToFileURL(join(ROOT, "src", "wasm", "pkg", "finance_core.js")).href);
@@ -195,8 +235,8 @@ try {
     const { timeline: rows, summary } = res.data;
     // ① bridgeYears 恰 = 30 = estimate_pension 口径（60 − max(30,30)）；桥接备资纯生活费
     assert.equal(summary.bridgeYears, 30, "L1① bridgeYears 应 = 30");
-    near(summary.bridgeFundingNeeded, 1435200.0, 0.01, "L1① bridgeFundingNeeded");
-    near(summary.pensionMonthly, 2842.03, 0.01, "L1① pensionMonthly");
+    near(summary.bridgeFundingNeeded, anchorOf("L1", "bridgeFundingNeeded"), 0.01, "L1① bridgeFundingNeeded");
+    near(summary.pensionMonthly, anchorOf("L1", "pensionMonthly"), 0.01, "L1① pensionMonthly");
     assert.equal(summary.error, "", "L1① summary.error 应为空");
     assert.equal(summary.horizon, 60, "L1 horizon 应 = 60");
     assert.equal(rows.length, 60, "L1 timeline 应为 60 行");
@@ -217,7 +257,7 @@ try {
     ok(!rows.slice(31).some((r) => r.pensionStart), "L1③ pensionStart 仅第 31 行");
     // 跨段连续：第 30 行期末 = 第 31 行期初（全精度恒等——无重置、无一次性预留二次计入）
     assert.equal(rows[30].openingAssets, rows[29].closingAssets, "L1② 第 30↔31 行跨段连续");
-    near(rows[29].closingAssets, 3559230.95, 0.01, "L2 表 桥接末行 A_30");
+    near(rows[29].closingAssets, anchorOf("L1", "closingAssets", { row: 30 }), 0.01, "L2 表 桥接末行 A_30");
     near(rows[30].withdrawal, 66291.49 - 34104.36, 0.01, "L1③ 第 31 行净支取 = 生活费 − 年养老金");
     near(rows[30].closingAssets, 3687209.22, 0.01, "L1 表 养老金首行 A_31");
     // ④ 全 60 行 closing > 0 且逐年增量 ≥ 40,182.55（含期初→第 1 年段）
@@ -563,9 +603,9 @@ try {
     const { timeline: rowsB, summary: sumB } = resBase.data;
     const { timeline: rowsE, summary: sumE } = resEv.data;
     // ① 行 5 withdrawal 恰 = P₅（基期名义 × 行通胀因子，非 120 万原值）
-    near(rowsE[4].withdrawal, 1324896.96, 0.01, "L7① 行 5 withdrawal = P₅ = 1,324,896.96");
+    near(rowsE[4].withdrawal, anchorOf("L7", "withdrawal", { row: 5, run: "event" }), 0.01, "L7① 行 5 withdrawal = P₅ = 1,324,896.96");
     ok(rowsE[4].events.length === 1 && rowsE[4].events[0].kind === "homePurchase", "L7⑤ 行 5 tag 恰一条 homePurchase");
-    near(rowsE[4].events[0].amount, 1324896.96, 0.01, "L7⑤ tag amount = 行内名义流出值（§1.3 裁定）");
+    near(rowsE[4].events[0].amount, anchorOf("L7", "withdrawal", { row: 5, run: "event" }), 0.01, "L7⑤ tag amount = 行内名义流出值（§1.3 裁定）");
     // ② 行 1–4 两路径逐行相等（无事件 ⇒ 逐字节同）；行 5 起 Δ 逐行 = −P₅×1.045^{t−5}
     for (let t = 1; t <= 4; t++) {
       assert.equal(rowsE[t - 1].closingAssets, rowsB[t - 1].closingAssets, `L7② 行 ${t} 两路径逐字节相等`);
@@ -575,8 +615,8 @@ try {
     }
     near(rowsE[39].closingAssets - rowsB[39].closingAssets, -6183754.94, 0.01, "L7② 行 40 Δ 锚 = −6,183,754.94");
     // ③ fiFirstYear 基线 7 → 事件 23（首触不提前，research §0.9）
-    assert.equal(sumB.fiFirstYear, 7, "L7③ 基线 fiFirstYear 应 = 7");
-    assert.equal(sumE.fiFirstYear, 23, "L7③ 事件 fiFirstYear 应 = 23（推迟 16 行）");
+    assert.equal(sumB.fiFirstYear, anchorOf("L7", "fiFirstYear", { run: "base" }), "L7③ 基线 fiFirstYear 应 = 7");
+    assert.equal(sumE.fiFirstYear, anchorOf("L7", "fiFirstYear", { run: "event" }), "L7③ 事件 fiFirstYear 应 = 23（推迟 16 行）");
     // ⑤ pensionStart 仍在行 31（事件不触碰养老金族）
     ok(rowsE[30].pensionStart && !rowsE.slice(0, 30).some((r) => r.pensionStart), "L7⑤ pensionStart 仍在行 31");
     // ④ 变体 B（默认 50 万基座）：耗尽落第 5 行、当行投入/支取仍记值、行 6–40 恒 0
@@ -593,7 +633,7 @@ try {
     assert.equal(sumVB.depletedYear, 5, "L7④ 变体 B depletedYear 应 = 5");
     assert.equal(sumVB.fiFirstYear, -1, "L7④ 变体 B fiFirstYear 应 = −1");
     near(rowsVB[4].contribution, 66377.34, 0.01, "L7④ 行 5 投入仍按公式记值 66,377.34");
-    near(rowsVB[4].withdrawal, 1324896.96, 0.01, "L7④ 行 5 支取仍按公式记值 1,324,896.96");
+    near(rowsVB[4].withdrawal, anchorOf("L7", "withdrawal", { row: 5, run: "event" }), 0.01, "L7④ 行 5 支取仍按公式记值 1,324,896.96");
     near(rowsVB[4].realWithdrawal, 1324896.96 / Math.pow(1.02, 5), 0.01, "L7④ 行 5 realWithdrawal = 支取 ÷ cumInfl");
     for (let t = 6; t <= 40; t++) {
       const r = rowsVB[t - 1];
@@ -637,12 +677,12 @@ try {
       near(rowsE[t - 1].withdrawal, 30000 * Math.pow(1.02, t), 0.01, `L8① 行 ${t} 支取 = 30,000×1.02^${t}`);
     }
     // ② 行 20 是成本末行且当行仍计成本（闭区间口径）
-    near(rowsE[19].withdrawal, 44578.42, 0.01, "L8② 行 20 末行 44,578.42（闭区间含入）");
+    near(rowsE[19].withdrawal, anchorOf("L8", "withdrawal", { row: 20, run: "event" }), 0.01, "L8② 行 20 末行 44,578.42（闭区间含入）");
     ok(rowsE[19].events.length === 1 && rowsE[19].events[0].kind === "childBirth", "L8② 行 20 tag = childBirth");
-    near(rowsE[19].events[0].annualCost, 44578.42, 0.01, "L8② tag annualCost = 行内名义值");
+    near(rowsE[19].events[0].annualCost, anchorOf("L8", "withdrawal", { row: 20, run: "event" }), 0.01, "L8② tag annualCost = 行内名义值");
     // ③ fiFirstYear 基线 14 → 事件 20
-    assert.equal(sumB.fiFirstYear, 14, "L8③ 基线 fiFirstYear 应 = 14");
-    assert.equal(sumE.fiFirstYear, 20, "L8③ 事件 fiFirstYear 应 = 20");
+    assert.equal(sumB.fiFirstYear, anchorOf("L8", "fiFirstYear", { run: "base" }), "L8③ 基线 fiFirstYear 应 = 14");
+    assert.equal(sumE.fiFirstYear, anchorOf("L8", "fiFirstYear", { run: "event" }), "L8③ 事件 fiFirstYear 应 = 20");
     // ④ 行 21 Δ 增量 = Δ₂₀×0.045（成本止后差分只按回报复利，无新流出）
     const d20 = rowsE[19].closingAssets - rowsB[19].closingAssets;
     const d21 = rowsE[20].closingAssets - rowsB[20].closingAssets;
@@ -746,14 +786,14 @@ try {
       near(rows4[t - 1].contribution, 96000 * Math.pow(1.0608, t) - 35880 * Math.pow(1.02, t), 0.01, `L10① g=4% 行 ${t} 储蓄闭式`);
     }
     near(rows0[0].contribution, 61322.4, 0.01, "L10① g=0 行 1 恰 61,322.40（P8 现状锚）");
-    near(rows4[0].contribution, 65239.2, 0.01, "L10① g=4% 行 1 恰 65,239.20");
+    near(rows4[0].contribution, anchorOf("L10", "contribution", { row: 1, run: "g4" }), 0.01, "L10① g=4% 行 1 恰 65,239.20");
     // ② 行 30 期末两路 ＋ 差值恰锚
     near(rows0[29].closingAssets, 6616453.35, 0.01, "L10② g=0 行 30 期末 6,616,453.35");
-    near(rows4[29].closingAssets, 12767892.35, 0.01, "L10② g=4% 行 30 期末 12,767,892.35");
+    near(rows4[29].closingAssets, anchorOf("L10", "closingAssets", { row: 30, run: "g4" }), 0.01, "L10② g=4% 行 30 期末 12,767,892.35");
     near(rows4[29].closingAssets - rows0[29].closingAssets, 6151439.0, 0.01, "L10② 两路差恰 6,151,439.00");
     // ③ fiFirstYear 14 → 11（g 增大只提前或不推迟——contribution 随 g 单调增）
-    assert.equal(sum0.fiFirstYear, 14, "L10③ g=0 fiFirstYear 应 = 14");
-    assert.equal(sum4.fiFirstYear, 11, "L10③ g=4% fiFirstYear 应 = 11（提前 3 行）");
+    assert.equal(sum0.fiFirstYear, anchorOf("L10", "fiFirstYear", { run: "g0" }), "L10③ g=0 fiFirstYear 应 = 14");
+    assert.equal(sum4.fiFirstYear, anchorOf("L10", "fiFirstYear", { run: "g4" }), "L10③ g=4% fiFirstYear 应 = 11（提前 3 行）");
     // ④ 行 31 起两路 contribution 恒 0（停工即止）
     ok(rows0.slice(30).every((r) => r.contribution === 0) && rows4.slice(30).every((r) => r.contribution === 0), "L10④ 行 31+ 两路储蓄恒 0");
     // ⑤ 目标族逐行相同（target×1.02^t 与 g 无关）——两路 targetValue 同源、判定只受
@@ -884,8 +924,8 @@ try {
     ok(PD > 0, "L11-D 前置：默认输入养老金 > 0（领取段净额支取成立）");
     const ppD = resD.data.summary.purchasingPower;
     assert.equal(ppD.withdrawalYears, 10, "L11-D withdrawalYears 应 = 10（第 31–40 行）");
-    assert.equal(ppD.metShare, 1, "L11-D metShare 应 = 1（养老金计入后领取段逐行达标）");
-    near(ppD.cumulativeGap, 0, 0.01, "L11-D gap 应 = 0");
+    assert.equal(ppD.metShare, anchorOf("L11D", "metShare"), "L11-D metShare 应 = 1（养老金计入后领取段逐行达标）");
+    near(ppD.cumulativeGap, anchorOf("L11D", "cumulativeGap"), 0.01, "L11-D gap 应 = 0");
     {
       let f = 1;
       let sum = 0;
@@ -901,7 +941,7 @@ try {
         ok(row.realWithdrawal < 35880, `L11-D 行 ${t} 单看净额支取 < 35,880（H-01 成立前提）`);
         sum += row.realPension;
       }
-      near(sum, 175465.53, 0.5, "L11-D 域内养老金实际值合计 ≈ 175,465.53（修复前被误报为缺口）");
+      near(sum, anchorOf("L11D", "realPensionSum"), 0.5, "L11-D 域内养老金实际值合计 ≈ 175,465.53（修复前被误报为缺口）");
     }
     const resD40k = await calcLifecycle(
       mkInput({ pension: productDefaults.PENSION_DEFAULTS, accum: productDefaults.ACCUMULATION_DEFAULTS, opts: { minLivingAnnual: 40000 } }),
@@ -1000,7 +1040,7 @@ try {
         }
         return { dep, met, gap };
       };
-      near(closedForm(100000, 1, 0, 1, 40).gap, 1335200, 1e-6, "L11-F 闭式 gap = 1,335,200");
+      near(closedForm(100000, 1, 0, 1, 40).gap, anchorOf("L11F", "cumulativeGap", { run: "main" }), 1e-6, "L11-F 闭式 gap = 1,335,200");
       const rowsP = assembleTimeline(mkF(20000));
       assert.equal(rowsP.findIndex((r) => r.closingAssets <= 0), 5, "L11-F 变体：耗尽落在第 6 行");
       near(rowsP[5].realFunded, 32628.62, 0.01, "L11-F 变体：耗尽行 realFunded = 14,869.19 ＋ 17,759.43 = 32,628.62");
@@ -1011,7 +1051,7 @@ try {
       const cfP = closedForm(100000, 1, 20000, 1, 40);
       assert.equal(cfP.dep, 6, "L11-F 变体：闭式耗尽年 = 6");
       assert.equal(cfP.met, 5, "L11-F 变体：闭式达标年数 = 5");
-      near(cfP.gap, 788090.42, 0.005, "L11-F 变体：闭式缺口与锚 788,090.42 一致");
+      near(cfP.gap, anchorOf("L11F", "cumulativeGap", { run: "pension" }), 0.005, "L11-F 变体：闭式缺口与锚 788,090.42 一致");
       const ppP = derivePurchasingPower(rowsP, E, 0);
       assert.equal(ppP.withdrawalYears, 40, "L11-F 变体：withdrawalYears 应 = 40");
       assert.equal(ppP.metShare, 0.125, "L11-F 变体：metShare 应 = 5/40 = 12.5%");
@@ -1145,7 +1185,7 @@ try {
     const { timeline: rowsB } = resBase.data;
     const { timeline: rowsAll, summary: sumAll } = resAll.data;
     // ① 重叠行 withdrawal 恰合并闭式
-    near(rowsAll[4].withdrawal, 1358019.39, 0.01, "L12① 行 5 = 1,230,000×1.02⁵ = 1,358,019.39");
+    near(rowsAll[4].withdrawal, anchorOf("L12", "withdrawal", { row: 5 }), 0.01, "L12① 行 5 = 1,230,000×1.02⁵ = 1,358,019.39");
     near(rowsAll[9].withdrawal, 73139.67, 0.01, "L12① 行 10 = 60,000×1.02^10 = 73,139.67");
     near(rowsAll[14].withdrawal, 80752.1, 0.01, "L12① 行 15 = 60,000×1.02^15 = 80,752.10");
     near(rowsAll[4].closingAssets, 168021.64, 0.01, "L12④ 行 5 低谷 168,021.64 ＞ 0");
@@ -1215,11 +1255,11 @@ try {
     ok(rowsE[30].pensionStart, "L13① pensionStart 恒行 31");
     near(sumE.pensionMonthly, 2842.03, 0.01, "L13① pensionMonthly ±0.01");
     // ② 基线五行逐值 = P8 §1 表 ±0.01（跨文档手算对表）
-    near(rowsB[0].closingAssets, 1746408.15, 0.01, "L13② 基线行 1 = 1,746,408.15");
-    near(rowsB[1].closingAssets, 1787666.97, 0.01, "L13② 基线行 2 = 1,787,666.97");
-    near(rowsB[29].closingAssets, 3559230.95, 0.01, "L13② 基线行 30 = 3,559,230.95");
-    near(rowsB[30].closingAssets, 3687209.22, 0.01, "L13② 基线行 31 = 3,687,209.22");
-    near(rowsB[59].closingAssets, 10282865.09, 0.01, "L13② 基线行 60 = 10,282,865.09");
+    near(rowsB[0].closingAssets, anchorOf("L13", "closingAssets", { row: 1 }), 0.01, "L13② 基线行 1 = 1,746,408.15");
+    near(rowsB[1].closingAssets, anchorOf("L13", "closingAssets", { row: 2 }), 0.01, "L13② 基线行 2 = 1,787,666.97");
+    near(rowsB[29].closingAssets, anchorOf("L13", "closingAssets", { row: 30 }), 0.01, "L13② 基线行 30 = 3,559,230.95");
+    near(rowsB[30].closingAssets, anchorOf("L13", "closingAssets", { row: 31 }), 0.01, "L13② 基线行 31 = 3,687,209.22");
+    near(rowsB[59].closingAssets, anchorOf("L13", "closingAssets", { row: 60 }), 0.01, "L13② 基线行 60 = 10,282,865.09");
     // ③ 行 3–20 withdrawal = 65,880×1.02^t、行 21 起回基线支取式
     for (let t = 3; t <= 20; t++) {
       near(rowsE[t - 1].withdrawal, 65880 * Math.pow(1.02, t), 0.01, `L13③ 行 ${t} 支取 = 65,880×1.02^${t}（生活费＋育儿同一因子）`);
@@ -1232,7 +1272,7 @@ try {
     near(rowsE[19].withdrawal, 97894.21, 0.01, "L13③ 行 20 = 97,894.21（成本末行）");
     // ④ ΔA₆₀ 恰锚
     near(rowsE[59].closingAssets, 4503802.13, 0.01, "L13④ 组合 A₆₀ = 4,503,802.13");
-    near(rowsE[59].closingAssets - rowsB[59].closingAssets, -5779062.96, 0.01, "L13④ ΔA₆₀ = −5,779,062.96");
+    near(rowsE[59].closingAssets - rowsB[59].closingAssets, anchorOf("L13", "closingDelta", { row: 60, run: "event" }), 0.01, "L13④ ΔA₆₀ = −5,779,062.96");
     // ⑤ 全 60 行 closing ＞ 0 且 fiFirstYear = 0（期初已达标，事件不回写）
     ok(rowsE.every((r) => r.closingAssets > 0), "L13⑤ 全 60 行 closing ＞ 0");
     assert.equal(sumE.fiFirstYear, 0, "L13⑤ fiFirstYear = 0（t=0 判定，事件不回写）");
@@ -1243,4 +1283,5 @@ try {
 } finally {
   rmSync(BUNDLE_TMP, { force: true });
   rmSync(DEFAULTS_TMP, { force: true });
+  rmSync(RECON_TMP, { force: true });
 }

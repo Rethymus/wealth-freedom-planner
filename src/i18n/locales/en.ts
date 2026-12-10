@@ -384,6 +384,25 @@ const en = {
     modelKnownLimits: "Known limits: overseas tax tables (JP/SG/AU/CA) reflect 2025 and have restricted re-verification; sensitivity is single-variable; longevity risk uses fixed horizons, no life tables; pension is a two-layer simplification without crediting rate or base growth.",
     modelNotDo: "What this is not: not investment, tax or legal advice; no market forecasts, no product recommendations; no accounts, no backend, no data upload.",
     modelDataNote: "Data dates: every ledger value carries a verification level and freshness verdict; see the assumption chain for the three verification levels and the freshness list for per-file dates.",
+    // P20 批 5 ⑤ 独立推导对账（E1 page 变体尾页；docs/p20-spec.md §4.2/§4.4）：骨架 9 键 +
+    // 算例名 8 键。锚点数据层单源 src/data/reconciliation.ts（金额数字不入键）。
+    reconTitle: "Independent reconciliation",
+    reconIntro: "Each anchor is pinned by a repository gate assertion; the engine on this device recomputes it on demand. A difference within CNY 0.01 counts as a match.",
+    reconInput: "Inputs",
+    reconAnchor: "Hand-derived anchor",
+    reconEngine: "On-device engine",
+    reconMatch: "Match (within CNY 0.01)",
+    reconMismatch: "Mismatch — do not trust these readings",
+    reconRun: "Recompute on this device",
+    reconRunning: "Recomputing…",
+    reconCaseL1: "Case · early retirement with pension bridge",
+    reconCaseL7: "Case · one-off home purchase delays FI",
+    reconCaseL8: "Case · child-raising spend window",
+    reconCaseL10: "Case · growing salary",
+    reconCaseL11d: "Case · FI reached once pension counts (previously mis-reported a CNY 175,465.53 gap)",
+    reconCaseL11f: "Case · depletion plan after stop-work",
+    reconCaseL12: "Case · overlapping event years merged",
+    reconCaseL13: "Case · combined scenario",
     // P20 批 2 ①（假设透镜三语基建；docs/p20-spec.md §1.2/§1.4）：骨架 6 + 台账 13×5 = 71 键。
     // en 短字段（value/source/year）直译、scope 一句；zh-CN 台账四字段与 insights.ts 被引用
     // 条目逐字相等，scripts/check-data.mjs 组 M 断言钉住（防双源漂移）。

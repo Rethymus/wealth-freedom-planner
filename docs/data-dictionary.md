@@ -195,3 +195,35 @@
 | lensFxSnapshot | currency.sourceLine | snapshot | — | defaults.ts:229/:232-246 | open.er-api.com，接口时点 2026-11-20；离线快照随实施时点冻结入 limit | 换汇场景手动刷新 | 2026-12-10 | — |
 
 > **批 3 补注**：spec §1.6 第 ③ 项（lens id 与宿主接线存在性断言）随批 3 在 check-data 组 M 占位注释处兑现；本批不落（宿主未接线，落了必误挂）。
+
+## 十二、独立推导对账算例登记表（src/data/reconciliation.ts；P20 批 5 首次登记——纯展示/门禁数据层、不入页面默认值计算、不得被 src/wasm/** 引用，assumptions.ts 头注纪律同文照抄）
+
+> **单一事实来源登记（P20 批 5）**：`RECON_CASES` 8 条的锚点值（fields[].anchor）是
+> `scripts/check-lifecycle.mjs` 本批算例（L1/L7/L8/L10/L11-D/L11-F/L12/L13）断言期望值的
+> **取数源**（断言表达式与容差零 diff、仅换期望值字面量来源行），同时是原理档案 E1
+> 「独立推导对账」段（InsightsPanel.tsx page 变体尾页，显式点击复算本机引擎）的页面
+> 对照基准——双消费者同源，防双源漂移。锚点值全部为 p8/p9-spec 既有的独立推导断言值，
+> 本文件不引入任何新期望值（p20-spec 期望纪律）。夹具 = `defaults.ts` 打包真值 + 显式
+> 覆写（装配唯一入口 `buildLifecycleInput`）：L1/L7/L8/L10/L12/L13 手算锚按社平工资
+> **10,343** 元/月覆写（check-lifecycle.mjs SCENARIO_OVERRIDES 同构）；L11-D 用产品默认
+> **10,787**（PENSION_AVG_WAGE_ANCHOR_CNY）不覆写；L11-F 为纯函数缝算例
+> （assembleTimeline + derivePurchasingPower，零 wasm），pensionAnnual 为显式输入
+> （0/20,000），无 PensionInputs 切片——工资覆写对其结构性不适用。`inputNote` 与
+> `fields[].note` 为简中数据口径单语（惯例同 insights.ts value 字段）；场景名走
+> `insights.reconCase*` 三语键（zh-CN.ts:352-373 一带，批 5 新增 17 键）。
+> 机读镜像：`scripts/check-data.mjs` 组 N（N0 结构在册 / N1 覆写键集 ⊆ defaults 切片键集 /
+> N2 夹具纪律 / N3 E1 段接线存在性）。
+
+| 算例 id | 场景键 | 覆写要点（夹具输入线） | 锚点值（= check-lifecycle 断言期望） | 复核节奏 | 复核 | check:data 组 |
+| --- | --- | --- | --- | --- | --- | --- |
+| L1 | insights.reconCaseL1 | accum.currentAssets 1,706,225.60 / years 60、pension.targetRetireAge 30、工资 10,343 | 月养老金 2,842.03；桥接备资 1,435,200.00；A₃₀ 3,559,230.95 | 输入线变更须重推（断言自动挂） | 2026-12-10 | N0/N1/N2 |
+| L7 | insights.reconCaseL7 | accum.currentAssets 1,000,000、34 岁购房 120 万、工资 10,343；base/event 两子运行 | P₅ 1,324,896.96；fi 基线 7 → 事件 23 | 同上 | 2026-12-10 | N0/N1/N2 |
+| L8 | insights.reconCaseL8 | base.costPerChild 540,000、32 岁育儿、工资 10,343；base/event 两子运行 | 行 3 = 31,836.24；行 20 = 44,578.42；fi 14 → 20 | 同上 | 2026-12-10 | N0/N1/N2 |
+| L10 | insights.reconCaseL10 | opts.salaryGrowthPct 4（g=0 关闭分支同输入去重）、工资 10,343 | 行 1 储蓄 65,239.20；行 30 期末 12,767,892.35；fi 14 → 11 | 同上 | 2026-12-10 | N0/N1/N2 |
+| L11-D | insights.reconCaseL11d | 覆写恒空（产品默认真值展开：工资 10,787） | 达标率 100%；缺口 0；养老金实际值合计 175,465.53（修复前误报缺口） | 同上 | 2026-12-10 | N0/N1/N2 |
+| L11-F | insights.reconCaseL11f | timelinePure：pensionAnnual 0 / 20,000 两子运行（r=i=2% 实口径） | 达标率 5%；缺口 1,335,200；带养老金变体缺口 788,090.42 | 同上 | 2026-12-10 | N0/N2 |
+| L12 | insights.reconCaseL12 | costPerChild 540,000、本金 1,000,000、三事件（32 育 / 34 购 120 万 / 39–44 医 3 万）、工资 10,343 | 行 5 合并支取 1,358,019.39 | 同上 | 2026-12-10 | N0/N1/N2 |
+| L13 | insights.reconCaseL13 | = L1 输入 × 32 岁育儿（基线子运行与 L1 同输入 JSON 去重共享调用） | 基线五行 1,746,408.15 / 1,787,666.97 / 3,559,230.95 / 3,687,209.22 / 10,282,865.09；ΔA₆₀ −5,779,062.96 | 同上 | 2026-12-10 | N0/N1/N2 |
+
+> **第二批候选**（本批不做，沿用 check-lifecycle.mjs 字面量）：L2/L3/L4/L5/L9/L11-G/H 锚点
+> 与币种锚（check-currency.mjs）。

@@ -234,6 +234,9 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 | L-19 | MC 结果态窄档逐页溢出族（H-02 首屏化才整体暴露；P16 §2.2 当年仅实测 p0/p1 两页）：① 320×568 读数表常驻块被值列 squeeze 成一字一行（zh 445>321、en 343>321、哨兵触发）；② 图页 zh 413>321 / en 498>321、MDD 页 en 357>321；③ **二次修正（全量矩阵抓出）**：pro 宿主同视口槽仅 265px（risk 宿主 321），p0a 共页态 en 296>265（zh 262 靠 3px 侥幸）——分页器 span 推出槽底与 wf-mc-actions 相交，330 主组 radio:4/6 与存档 radio:10 同一状态三度判挂。 | **H-02 批修复（见 §6.7 验收修正）**：① `<768` 纵排接线（`:191` 既有设计意图落地）；② 紧档深矮档读数表**只在 p0b/p1a/p1b 读数页渲染**（p0a = 耗尽概率独立页、图/MDD 页让位，两宿主双语言裕量 ≥34px）+ 图 150→130；新常驻探针 `verify-h02-pages.mjs`（4 种子 × 全部 6 页 = 24 页态）逐页守收口 |
 | L-20 | 原理档案 E5 数据时效清单在桌面极矮档（≤599.9 高，在册 1093×508）末页静默裁切 43–103px（page 容器 overflow hidden 吞掉；矩阵 P1 只量文档级、哨兵不进矩阵断言——三门禁皆盲）。**线上 fcc4c5e 同态 pageOver=103 实证为批前潜伏缺陷**（批 1 验收探针经哨兵抓出）。 | **P20 批 1 修复（见 §6.8）**：ultra 档 freshness 6 行/页（实测预算 266px ≥ 6×40px 行高），其余档零变化 |
 | L-21 | en 双提示钮行（FieldTip + AssumptionTip）在工作台双栏 175px 行宽放不下——第二枚钮换行致标签行 17→31px、槽爆 3px（1280×631 en family 预设 radio:1，全量矩阵两轮复现；批 2 预设改变输入 + 批 3 透镜触发器两因叠加才暴露）。 | **P20 批 3 修复（见 §6.10）**：透镜行 en 标签 nowrap + 省略号化（max-width 预留双钮位 44px；v1 仅收窄被 L-05 盒内换行反噬 159>153 的教训一并登记），行高恒 17px；完整语义由双弹层承载 |
+| L-22 | 对账段分块档位（批 5 初版 2 算例/页统一档）：compact en 每卡文本长（~260px/卡）溢出 216–358px。 | **P20 批 5 修复（见 §6.12）**：compact en 1 卡/页、compact CJK 2 卡/页、桌面矮档 2 卡/页、高桌面单页 8 条 |
+| L-23 | L13 六字段卡在 compact en 单卡仍溢出 218px（每字段「锚点 + 实测」双行堆叠）。 | **P20 批 5 修复（见 §6.12）**：compact 档锚点行下沉 FieldTip（reconAnchor 键复用零新键，值随 tip 走），单行实测 + 一致徽标承载结论；≥640 档双行全量零变化 |
+| L-24 | ① E1 分支链 `formulaBase === 2` 条件缺页码守卫——旧语义「formulaBase===2 必为末页」被对账尾页组打破，zh/繁 recon 页全部被截胡到内容页（复算钮不可达，zh 桌面矮档全态在案；en formulaBase===3 各分支本带 formulaPage 守卫故 en 无恙）；② 对账尾页组使分页器在原「单页退役」档回归（+28px），zh/繁 E1 内容单页 421+28 恰超 522/518 预算 5px。 | **P20 批 5 修复（见 §6.12）**：① 分支补 `formulaPage === 1` 守卫；② 桌面矮档 CJK 内容拆 2 页（页 0 公式推导 318px / 页 1 其余节，均含分页器裕量；1093×508 同构由矩阵复验） |
 
 ### 6.1 本轮修复记录（2026-12-04）
 
@@ -556,6 +559,27 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.12 P20 批 5 收口（2026-12-10）：⑤ 独立推导对账段（RECON_CASES 锚点单源化 + E1 尾页组 + P20 五批收官）
+
+**改动提交**：本节随批提交。单路子代理施工（check-lifecycle 改造红线：28 处断言期望值换源、断言调用/容差/label 逐字节零 diff；基线归一化 diff 逐字节一致由主会话复验）+ 主会话验收探针与 L-22/L-23 收口修复。
+
+**改动面**：`src/data/reconciliation.ts`（新：RECON_CASES 8 条——L1/L7/L8/L10/L11-D/L11-F/L12/L13，21 锚点字段；`buildLifecycleInput` 装配唯一入口；夹具纪律 = L1/L7/L8/L10/L12/L13 带社平工资 10,343 覆写、L11-D 产品默认 10,787、L11-F 结构性纯函数缝 0/20,000 显式输入——check-data 组 N2 钉住）；`check-lifecycle.mjs` 取锚单源化；`InsightsPanel` E1 尾页组（`formulaBase` 原判定族逐字节保留 + 对账分块追加；复算 on-demand 零挂载计算；9 次 calcLifecycle 串行（输入 JSON 去重）+ L11-F 2 次纯函数；wasm 未就绪按钮禁用 + lifeNotReady 占位）；`check-data` 组 N（结构/覆写键集/夹具纪律/接线存在性四断言，负样本双向验证）；17 键 ×3 语；data-dictionary §十二。
+
+**主会话验收探针 `verify-p20e-recon.mjs`（zh 1366 + en 320，v4 定稿）**：E1 走到对账段 → 复算 → **8 徽标全「一致」** → 逐块页哨兵安静 + 槽收口。**R2（改月开销后复算）以代码级承载替代浏览器断言**：computeReconRows() 零 store 读取（diff 亲审——输入仅 RECON_CASES/defaults），store 变化无法影响复算输入；v3 在 64% 负载下浏览器断言超时判挂，如实登记。
+
+**验收期修复（主会话，五件）**：
+1. **L-22 对账分块档位**：初版 2 算例/页在 compact en 溢出 216–358px（子代理自警「最大残留风险面」兑现）——compact en 1 卡/页 / CJK 2 卡/页 / 桌面矮档 2 卡/页 / 高桌面单页。
+2. **L-23 L13 六字段卡**：compact en 单卡仍溢出 218px——锚点行下沉 FieldTip（值随 tip 走，reconAnchor 键复用零新键），compact 单行实测 + 徽标；≥640 双行全量零变化。
+3. **复算钮 failed 相位可重试**：瞬时 wasm 资产加载失败（fetch 偶发）原设计永久禁用按钮堵死重试——failed 保持可点（running/notReady 仍禁用）；失败细节经 `window.__reconErr` 可观测（M-16 同款 DOM 哨兵哲学，terser 不剥 window 赋值）。
+4. **L-24① 页码守卫**：E1 分支链 `formulaBase === 2` 缺 `formulaPage` 守卫——对账尾页组入列后 zh recon 页全被截胡（复算钮不可达；en formulaBase===3 各分支自带守卫故 en 无恙）。
+5. **L-24② CJK 桌面矮档拆页**：对账尾页组使分页器回归（+28px）压爆原「单页退役」档内容页（527>522/518，zh/繁 × 1280×631/1366×635 八态在案）——内容拆 2 页均含裕量。
+
+**登记**：① reconTitle BUDGET 硬档由主会话补登记（子代理越界未动本文件）；② 方案 A「全锚点全验证」9 次 wasm 调用超出任务书 ≤4 次预估——子代理经 AskUserQuestion 获用户现场拍板，on-demand/串行/确定性纪律全保留；③ reconIntro 文案含「一致」字样——探针徽标统计按 Tag 元素计数不受文本噪声影响。
+
+**门禁状态**：check-lifecycle 基线归一逐字节一致（红线验收，两轮复验）；check-data 十四组（M+N 新组）/check-share/check-i18n/check-naming/tsc 全绿；dist 1,671,196 B 余 328,804 B；全量 --full 390 组见 `tmp-sweepdrv/check-all-p20e.log`（批 5 终态树）。Mimosa 批 5 终态树深扫 **0 发现**，seal `sha256:85d894931da70e9ebe429f71b266b992746d9a9235075289aa798fc32df34dba`（scanId `scan-2026-12-10T13-27-48.713Z-865b1f92e069`；本 P20 轮 seal 链：批 1 树 `ab47e329…` / H-02 树 `20e76f78…` / 批 3 树 `fd67c62b…` / 批 4 树 `825babed…` / 批 5 树 `85d89493…`）。
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。
@@ -706,6 +730,17 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+- **仓外探针「写好 ≠ 写对」。** 本轮两类假阴性：语言硬编码（读数等待写死中文「耗尽」，en 种子必超时）与前提过时（产品演进后探针仍等旧 DOM 形态）。每个种子都要真实跑过才可信；产品每改一次形态，探针前提同步复审。
+- **跑门禁前先看宿主机负载。** 游戏进程把 CPU 顶到 76–84% 时，确定性性能预算断言（L5③ ≤50ms）实测 67–81ms，纯负载性失败——不修代码，等机器空闲复跑即绿。性能类断言判挂，先 `tasklist`/CPU 采样再动手。
+- **矩阵走查有历史依赖。** 单态独立复现可能 PASS（矩阵在 radio 前先点了预设 chip 改变输入），也可能 FAIL（240ms settle 在负载下变瞬态取样）；反过来亦然。复现矩阵缺陷要连走查前史一起复刻（diag 先复刻「预设步」才复现 156>153）。
+- **收窄宽度修高度前，先锁 white-space 语义。** L-21 v1 只收窄 max-width，被既有 en `white-space: normal` 盒内折行反噬（更高）；v2 补 nowrap+ellipsis 才定稿。凡「让文本让位」的修法，同一条规则里必须写明折行/截断语义。
+- **给分页族追加尾页组时，旧分支的全部隐含假设失效。** 「formulaBase===N 必为末页」不再成立——内容分支缺 `formulaPage` 守卫就把新尾页全截胡（L-24①）；分页器在原「单页退役」档回归的自身高度（+28px）也要计入该档预算（L-24②）。改分页结构，逐分支读一遍条件。
+- **三类溢出观测互有盲区。** 矩阵 P1 量文档级（容器 `overflow:hidden` 吞掉的不报）、哨兵不进矩阵断言、独立探针各有采样时机——L-20 靠哨兵抓出、矩阵全盲。新 UI 状态至少接两类观测；探针采样时机（settle 长短）要写明并与门禁口径对齐。
+- **Arco 组合触发器的真实语义：click=切换，escToClose 非默认且 onKeyDown 绑在触发器元素。** hover 前相下点击=关闭（探针假阴性）；Esc 要先让焦点落在触发器上。交互探针与产品交互设计都按这套语义写（AssumptionTip：hover/focus 开、触屏 DOM tap 开、聚焦后 Esc 收、escToClose 显式声明）。
+- **诊断输出别走 console。** terser `drop_console` 连 `console.error` 一起剥（M-16 同源）——运行时诊断挂 `window.*` 全局（`__reconErr` 先例），terser 不剥 window 赋值。
+
+---
+
 ## 11. 附录
 
 ### 文档地图
@@ -720,6 +755,7 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 | P16 | 用户报告五类缺陷修复 | [p16-spec.md](p16-spec.md)、[p16-audit.md](p16-audit.md)、[p16-report.md](p16-report.md) |
 | P17 | 因果脉冲交互体系 | [p17-design-spec.md](p17-design-spec.md)、[p17-report.md](p17-report.md)、`research-p17-*.md` × 5 |
 | 研究 | 各阶段调研纪要 | `research-*.md` 共 39 份 |
+| P22 预研 | 中国精算升级调研备忘录（第四套生命表 2025 版 2026-01-01 施行 / 记账利率 2025=1.50% 与建模惯例 / 计发基数语义修正 / 个人养老金 87 号文全国口径 / A-B-不做 施工切分）——子代理产出，尚未入库 | `F:/ZCodeData/tmp-sweepdrv/p22-research.md`（仓外；P22 开工时择要转正入 docs/） |
 
 ### 证据与环境
 

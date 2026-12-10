@@ -349,6 +349,26 @@ const zhCN = {
     modelKnownLimits: "已知限制：境外税表（JP/SG/AU/CA）为 2025 口径且复核受限；敏感性为单变量分析；长寿风险以固定年限表达、未接入生命表；养老金为两层简化公式，不含记账利率与计发基数增长。",
     modelNotDo: "不做什么：不构成投资、税务或法律建议；不预测市场、不推荐任何产品；无账户体系、无后端，不上传任何数据。",
     modelDataNote: "数据时点：全部台账数值带核证等级与时效判据；三级核证说明见「假设链条」，逐文件时效见「数据时效清单」。",
+    // P20 批 5 ⑤ 独立推导对账（E1 page 变体尾页；docs/p20-spec.md §4.2/§4.4）：骨架 9 键 +
+    // 算例名 8 键。锚点数据层单源 src/data/reconciliation.ts（金额数字不入键——数字承载于
+    // 数据层 fields[].anchor 与 inputNote）；check-i18n-budget 登记留待收口轮。
+    reconTitle: "独立推导对账",
+    reconIntro: "锚点由仓库门禁逐条断言钉住；本机实测由你打开页面时的计算核心当场复算，差值 ≤ 0.01 元视为一致。",
+    reconInput: "输入",
+    reconAnchor: "独立推导锚点",
+    reconEngine: "本机引擎实测",
+    reconMatch: "一致（差 ≤ 0.01 元）",
+    reconMismatch: "不一致——请勿采信本页读数",
+    reconRun: "复算本机引擎",
+    reconRunning: "复算中…",
+    reconCaseL1: "算例 · 提前退休与养老金桥接",
+    reconCaseL7: "算例 · 大额购房推迟达标",
+    reconCaseL8: "算例 · 育儿支出窗口",
+    reconCaseL10: "算例 · 收入逐年增长",
+    reconCaseL11d: "算例 · 养老金计入后达标（修复前曾误报缺口 175,465.53 元）",
+    reconCaseL11f: "算例 · 停工后的耗尽计划",
+    reconCaseL12: "算例 · 事件重叠年合并",
+    reconCaseL13: "算例 · 全要素组合",
     // P20 批 2 ①（假设透镜三语基建；docs/p20-spec.md §1.2/§1.4）：骨架 6 + 台账 13×5 = 71 键。
     // 台账 value/source/year/scope（chainRef 指向者）与 insights.ts 被引用条目逐字相等——
     // scripts/check-data.mjs 组 M 断言钉住（防双源漂移）；预算登记：lens.open 入

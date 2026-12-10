@@ -315,6 +315,26 @@ const zhHant = {
     "modelKnownLimits": "已知限制：境外稅表（JP/SG/AU/CA）為 2025 口徑且複核受限；敏感性為單變量分析；長壽風險以固定年限表達、未接入生命表；養老金為兩層簡化公式，不含記帳利率與計發基數增長。",
     "modelNotDo": "不做什麼：不構成投資、稅務或法律建議；不預測市場、不推薦任何產品；無帳戶體系、無後端，不上傳任何數據。",
     "modelDataNote": "資料時點：全部台帳數值帶核證等級與時效判據；三級核證說明見「假設鏈條」，逐文件時效見「數據時效清單」。",
+    // P20 批 5 ⑤ 獨立推導對賬（E1 page 變體尾頁；docs/p20-spec.md §4.2/§4.4）：骨架 9 鍵 +
+    // 算例名 8 鍵。錨點資料層單源 src/data/reconciliation.ts；金額數字不入鍵——數字承載於
+    // 資料層 fields[].anchor 與 inputNote。
+    "reconTitle": "獨立推導對賬",
+    "reconIntro": "錨點由倉庫門禁逐條斷言釘住；本機實測由你開啟頁面時的計算核心當場複算，差值 ≤ 0.01 元視為一致。",
+    "reconInput": "輸入",
+    "reconAnchor": "獨立推導錨點",
+    "reconEngine": "本機引擎實測",
+    "reconMatch": "一致（差 ≤ 0.01 元）",
+    "reconMismatch": "不一致——請勿採信本頁讀數",
+    "reconRun": "複算本機引擎",
+    "reconRunning": "複算中…",
+    "reconCaseL1": "算例 · 提前退休與養老金橋接",
+    "reconCaseL7": "算例 · 大額購房推遲達標",
+    "reconCaseL8": "算例 · 育兒支出窗口",
+    "reconCaseL10": "算例 · 收入逐年增長",
+    "reconCaseL11d": "算例 · 養老金計入後達標（修復前曾誤報缺口 175,465.53 元）",
+    "reconCaseL11f": "算例 · 停工後的耗盡計劃",
+    "reconCaseL12": "算例 · 事件重疊年合併",
+    "reconCaseL13": "算例 · 全要素組合",
     // P20 批 2 ①（假設透鏡三語基建；docs/p20-spec.md §1.2/§1.4）：骨架 6 + 台帳 13×5 = 71 鍵。
     // zh-Hant 按體例簡繁直轉（視頻/數據等術語隨既有檔案用字；術語表衝突項登記於施工報告）；
     // zh-CN 台帳四字段與 insights.ts 被引用條目逐字相等，scripts/check-data.mjs 組 M 斷言釘住。
