@@ -13,7 +13,9 @@
  * - 核证等级三级——official=官方核证（官方原文页面已直读）、media=媒体核证（官方发布数字经
  *   两家及以上独立媒体转载核对）、video=视频口径（仅见于原视频或分析假设，未独立查证，
  *   不参与本工具计算，仅供理解假设来源）；
- * - value / source / year / scope 为简中数据口径（不入 i18n，同 presets.note 惯例），
+ * - 透镜台账键（insights.lens.*，src/data/assumptions.ts 登记）自 P20 起三语；数据层本体
+ *   （value / source / year / scope）仍简中，与 locale 副本的一致性由 check-data 断言
+ *   （scripts/check-data.mjs 组 M；P20 惯例推翻登记，原「不入 i18n」条废止）；
  *   链条环节标签走 insights.chain* i18n 键（labelKey 静态映射，禁用模板串拼键）；
  * - 本文件全部为展示数据，不参与任何计算；不得被 src/wasm/** 引用。
  */

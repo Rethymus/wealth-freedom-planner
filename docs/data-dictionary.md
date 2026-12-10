@@ -3,7 +3,7 @@
 > **用途**：全仓数据层默认值与展示数据的唯一人读台账；机读镜像为 `scripts/check-data.mjs`（`npm run check:data`，十一组断言——P11 起扩为 A–I 九组 + 组 J 序列溯源 + 组 K @data-meta 元数据），两处键一一映射——本表每行「check:data 组」列即指向该组断言。
 > **首建基线复核日期：2026-11-21**（每行「复核」列同日；后续改动行须刷新该列）。**P11 采值轮（2026-11-24/25）**：§一/§二表改值行已刷新复核列；§五–§八四表（taxTables / regional / rentParams / indexSeries，共 37 行）为本轮首次全量登记（research-p11-data-audit §1 台账缺口 35 项 + 本轮新增序列 2 项收口）。**文档收口同步（2026-11-25）**：全表「落点」列按 P11 施工后的当前工作树行号逐行校正（defaults / presets / insights / taxTables / regional / indexSeries / freshness 七文件行号整体位移；复核列与各文件 @data-meta CHECKED_AT 逐一比对一致，未虚刷）。
 > **核证等级**：official=官方核证（官方原文页面已直读）；media=媒体核证（官方数字经两家及以上独立媒体转载核对）；video=视频口径（仅见于原视频或分析假设，未独立查证，不参与计算）；工程参数=无外部来源的工程/研究默认值；占位=待数据研究员复核；派生=由其他行算术导出。展示数据表全部行「不参与计算」（纪律见 `src/data/insights.ts:9`）。
-> **简中惯例**：`presets.note` 与 `insights.ts` 的 value/source/year/scope 为简中数据口径、不入 i18n（`presets.ts:4-5`、`insights.ts:7` 头注惯例）；界面标签走 i18n 键空间。
+> **简中惯例**：`presets.note` 与 `insights.ts` 的 value/source/year/scope 为简中数据口径、不入 i18n（`presets.ts:4-5`、`insights.ts:7` 头注惯例）；界面标签走 i18n 键空间。**P20 批 2 惯例推翻**：`insights.lens.*` 透镜台账键自 P20 起三语（例外登记见 §十一；数据层本体仍简中，一致性由 check-data 组 M 断言）。
 > **复核节奏**：国家统计局年度收支每年 1 月（下次 2027-01）；社保基金会年报每年 8–10 月发布（下次注意 7.62% 传导——引用「最新」时用 7.62%，见 §4 句式 5）；SBBI China 年报约每年 4 月；育娲人口报告不定期（2024 版后无固定周期）。
 > **引用句式编号**：指 `docs/research-source-evidence.md` §5 五项成品句（句式 1 消费 / 句式 2 育儿 / 句式 3 社保 2024 / 句式 4 假设区间 / 句式 5 社保 2025 更新口径），全文收录于本文 §4。
 
@@ -173,3 +173,25 @@
 | PORTFOLIO_STRESS_CARDS 三卡 | portfolio.ts:PORTFOLIO_STRESS_CARDS | 2008 [−65.31, +10.45]、2022 [−21.63, +3.30]、2020 年度对照 [+27.21, +2.97] | 压力锚点表：冲击年收益自库内具名序列派生（2008 股=csi300tr 全收益、2022/2020 股=csi300 价格——股类双口径系调研 §3.2 照录的事实混用、逐锚登记）；恢复引擎输入 2008/2022 = 5.0% 年化 × 5 年上限；距峰披露 2008 −8.9% / 2022 −5.6%（恢复未完成两处）；2020 = 数据层披露卡（年内峰谷 −16.08% + 恢复约 3 个月，不走引擎）；美元口径对照（2008 US [−36.55, +20.10] 恢复约 4.1 年、2022 US [−18.04, −17.83]）为 Damodaran 2026-11-29 实读登记、不入引擎与 UI 键 | official（库内四锚）+ official（Damodaran 美元对照） | 年度序列补录后 | 2026-11-29 | L3/L4 |
 
 > 复核节奏：年度序列补录后同步压力锚派生值（seriesValueByYear 单一真源——indexSeries 更新即随动，本表仅登记派生关系不登记数值真值）；组合双口径警示句（历史复算口径 ≠ 预期收益）由 pf.caliberTip 承载、组 I 纪律延伸适用。
+
+## 十一、假设透镜登记表（src/data/assumptions.ts；P20 批 2 首次登记——纯展示数据层、不入计算路径、不得被 src/wasm/** 引用，insights.ts:18 纪律同文照抄）
+
+> **惯例推翻登记（P20 批 2）**：`insights.ts` 头注原「value / source / year / scope 简中口径不入 i18n」对透镜台账**废止**——`insights.lens.*` 键区自 P20 起三语（骨架 6 + 台账 13×5 = 71 键 ×3 语）；数据层本体（insights.ts）零改动仍简中，zh-CN 台账四字段与被引用条目（chainRef 指向者）**逐字相等**由 `scripts/check-data.mjs` 组 M 断言钉住（防双源漂移硬闸；润色需求回 insights.ts 改源）。登记表只存 i18n 键（valueKey/sourceKey/yearKey/scopeKey/limitKey）+ 宿主标签键（hostLabelKey）+ 核证等级 + chainRef，零文案值零数值；批 3 AssumptionTip UI 消费，本批零 UI。核证 snapshot 为透镜专属第四档（FX 离线快照，见 §三「工程快照」），不属三级核证、insights.tag* 三键未覆盖——批 3 渲染时另定标签方案。
+
+| lens id | 宿主标签键 | 核证 | chainRef | zh-CN 取值源 | 口径摘要 | 复核节奏 | 复核 | check:data 组 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lensMonthlyExpense | basic.monthlyExpense | official | — | INSIGHT_MARKET_ENTRIES[1]（逐字复制） | 城镇人均消费支出折月 2,989（年 35,869）；默认 2,990 取整 | NBS 每年 1 月 | 2026-12-10 | —（未设 chainRef，不在组 M 断言域） |
+| lensNominalReturn | basic.nominalReturn | video | insights.chainNominal | chainNominal（逐字复制） | 规划假设 4%–4.5%（默认 4.5% 上沿，非文献结论） | 无固定 | 2026-12-10 | M |
+| lensInflation | basic.inflation | video | insights.chainInflation | chainInflation（逐字复制） | 规划假设 2%；实际 CPI 2022–2025 均值 ≈0.6%，假设偏保守 | 无固定 | 2026-12-10 | M |
+| lensCostPerChild | basic.childCost | media | — | INSIGHT_CHILD_COST_REGIONS[0]（53.8 万） | 报告原文 0–17 岁全国平均；默认 580,000 为视频示例值（勘误入 limit，禁静默替换） | 育娲不定期 | 2026-12-10 | —（条目无 labelKey，不设 chainRef） |
+| lensHealthReserve | basic.healthReserve | video | — | INSIGHT_HEALTH_ENTRIES[1]（逐字复制） | 终身约 20 万（保守区间 15–50 万，2024 价格水平） | 无固定 | 2026-12-10 | —（同上） |
+| lensMajorInvestment | basic.majorInvestment | video | — | 新写（工程默认） | 默认 0；大额一次性支出由用户自填 | — | 2026-12-10 | — |
+| lensChildCount | basic.childCount | video | — | 新写（工程默认） | 默认 0；首屏参考线 = 2,990×480+200,000 | — | 2026-12-10 | — |
+| lensPensionWage | pension.avgWage | official | — | pensionParams.ts:57-62 注释压缩 | NBS 2025 城镇非私营 129,441 元/年 ÷12 取整 10,787（2026-05-15 发布）；私营 71,590 更低入 limit | 年度（工资发布约 5–6 月，下次 2027-05） | 2026-12-10 | — |
+| lensPensionMonths | pension.monthsDivisor | official | — | pensionParams.ts:23-26 压缩 | 国发〔2005〕38 号附表（60→139、55→170、50→195）；未随延迟退休调整入 limit | 修法触发 | 2026-12-10 | — |
+| lensContribIndex | pension.contribIndex | media | — | defaults.ts:193 注释压缩 | 0.6 ≈ 多数省份缴费基数下限（社平 60%）；按本人缴费工资核定的简化入 limit | — | 2026-12-10 | — |
+| lensReturnVol | mc.returnStd | video | — | 新写（规划假设） | σ 12% / 通胀 σ 1%（MC 与积累面板同值）；无权威单一来源入 limit | — | 2026-12-10 | — |
+| lensLoanRate | loan.annualRate | video | — | defaults.ts:104 注释原文入 limit | 3.9% 常见房贷参考占位（待数据研究员校准） | 待校准 | 2026-12-10 | — |
+| lensFxSnapshot | currency.sourceLine | snapshot | — | defaults.ts:229/:232-246 | open.er-api.com，接口时点 2026-11-20；离线快照随实施时点冻结入 limit | 换汇场景手动刷新 | 2026-12-10 | — |
+
+> **批 3 补注**：spec §1.6 第 ③ 项（lens id 与宿主接线存在性断言）随批 3 在 check-data 组 M 占位注释处兑现；本批不落（宿主未接线，落了必误挂）。

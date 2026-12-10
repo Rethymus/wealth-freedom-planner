@@ -898,9 +898,43 @@ try {
     "断言 L5-2 失败：台账行应含相关矩阵与压力锚点表登记名",
   );
 
+  // ===========================================================================
+  // P20 批 2 扩展（docs/p20-spec.md §1.6 ①②；A–L 零变化锁定）：组 M 台账三语一致性。
+  // assumptions.ts 只存键不存值，zh-CN 台账四字段与 insights.ts 被引用条目双源并存——
+  // 本组即防双源漂移硬闸（insights.ts 数据层本体 P20 轮零改动）。
+  // ===========================================================================
+
+  // ---- 组 M 假设透镜台账三语一致性 ----------------------------------------
+  const { mod: assumptions } = await loadModule("../src/data/assumptions.ts", "assumptions");
+  const LENS_REGISTRY = assumptions.LENS_REGISTRY;
+  const zhFlat = flats["zh-CN"];
+  // labelKey → 条目映射（chainRef 唯一合法指向 = INSIGHT_CHAIN_STEPS 的 labelKey 空间；
+  // market/child/health 条目无 labelKey 字段，登记表对三者不设 chainRef）
+  const chainByLabelKey = new Map(INSIGHT_CHAIN_STEPS.map((s) => [s.labelKey, s]));
+  for (const [lensId, entry] of Object.entries(LENS_REGISTRY)) {
+    if (!entry.chainRef) continue;
+    // 断言 M1（①）：每个 chainRef 指向的 insights 条目存在
+    assert.ok(
+      chainByLabelKey.has(entry.chainRef),
+      `断言 M1 失败：${lensId}.chainRef=${entry.chainRef} 应指向 insights.ts INSIGHT_CHAIN_STEPS 既有条目`,
+    );
+    // 断言 M2（②）：zh-CN value/source/year/scope 与被引用条目字段逐字相等
+    // （防双源漂移硬闸；limit 不在断言内——insights 条目无 limit 字段，属透镜新写文案）
+    const lensPrefix = `insights.lens.${lensId}.`;
+    for (const field of ["value", "source", "year", "scope"]) {
+      assert.equal(
+        zhFlat[lensPrefix + field],
+        chainByLabelKey.get(entry.chainRef)[field],
+        `断言 M2 失败：${lensPrefix}${field} 应与 insights.ts ${entry.chainRef} 的 ${field} 字段逐字相等（防双源漂移；润色需求回 insights.ts 改源）`,
+      );
+    }
+  }
+  // spec §1.6 第 ③ 项（lens id 与宿主接线存在性断言）不在本批落——宿主批 3 才接线，
+  // 本批落会误挂；批 3 接线后在组 M 内补占位兑现（check-param-sync.mjs 机制 B 同风格）。
+
   cleanup();
   console.log(
-    "[check-data] 十二组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）",
+    "[check-data] 十三组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等）",
   );
 } catch (e) {
   cleanup();

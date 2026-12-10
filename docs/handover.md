@@ -509,6 +509,19 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.9 P20 批 2 收口（2026-12-10）：① 台账三语基建（assumptions.ts + 71 键 ×3 语 + check-data 组 M 防漂移硬闸；零 UI）
+
+**改动提交**：本节随批提交。单路子代理施工（locale×3 唯一共享资源批间串行），主会话亲审 diff、构建与全部门禁复跑。
+
+**改动面**：`src/data/assumptions.ts`（新，LensEntry 13 条登记表——零文案值零数值，纯键引用 + verification + 可选 chainRef；`LensVerification` 对 spec §1.2 有意扩第四档 `snapshot`（汇率离线快照专属，insights.ts 零改动红线的例外，头注释登记））；locale×3 `insights.lens.*` 键区 71 键（骨架 6 + 台账 13×5；zh-CN 台账四字段**逐字复制** insights.ts 被引用条目）；`check-data.mjs` 组 M（M1 chainRef 指向存在 + M2 zh-CN 四字段逐字相等——**防双源漂移硬闸**，变异验证判挂/复原双向证据在案；§1.6 第③项接线存在性留批 3 占位）；`check-i18n-budget` 硬表 +1 行（lens.open 21/21/42 插值档）+ 豁免注；`insights.ts`/`zh-CN.ts` 头注释惯例推翻登记；`docs/data-dictionary.md` §十一。zh-Hant 术语裁定：**視頻**（跟随仓库既有 12 处用字与 tagVideo 同屏一致性，不用术语表草案的「影片」——按体例优先）。
+
+**主会话验收裁定（登记）**：
+1. **本批降维验证**：零 UI 改动（assumptions.ts 未被任何模块引用、树摇零入包；locale 仅新增惰性键），浏览器矩阵在 390873d 同 UI 字节上已 390 组全绿——本批跳过 --full 矩阵，以 build + 全部快速门禁（data 13 组 / share / i18n / naming / param-sync 14 行 / lifecycle 107 项 / wasm-smoke 23 项）承载，全量矩阵并入批 3 验收（届时两批同池）。批 3 有新增可见元素，矩阵不可再免。
+2. 组 M 断言 ② 覆盖域 = chainRef 指向者两条（lensNominalReturn/lensInflation）——market/child/health 条目无 labelKey 字段无法纳入机读断言；#1/#5 逐字复制为人工执行。扩断言需登记表加第二引用字段，待批 3/收口裁定。
+3. assumptions.ts minified +4.2 KB 高于任务书 ≈+1 KB 估算（批 3 入包后才实际发生；总盘 dist 1,635,937 B 余 364,063 B，批 3 预算内无忧）。
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。

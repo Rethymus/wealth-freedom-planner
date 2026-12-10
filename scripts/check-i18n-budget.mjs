@@ -147,6 +147,8 @@ const BUDGET = [
   { key: "mc.drawdownBreach", limits: [21, 21, 42], hard: true, why: "行15 读数插值档（超限概率行）" },
   // —— P20 批 1-A ⑥（情景对比 CSV 导出，槽头「导出 CSV」按钮标签，pf.corrReset 同款）——
   { key: "scenario.exportCsv", limits: [21, 21, 42], hard: true, why: "行15 整行短句（槽头按钮 ⌊(320−21)/14⌋=21 / ⌊(320−21)/7⌋=42，W=21px 占位常量）" },
+  // —— P20 批 2 ①（假设透镜触发器 aria 插值档；批 3 AssumptionTip aria-label 消费）——
+  { key: "insights.lens.open", limits: [21, 21, 42], hard: true, why: "行15 整行短句（透镜触发器 aria 插值档 ⌊(320−21)/14⌋=21 / ⌊(320−21)/7⌋=42，W=21px 占位常量，pf.corrReset 同款）" },
   // —— M-01 英文移动端短形态键族（docs/handover.md §6 M-01 / §9.4 第 6 项，2026-12-09）——
   // §11.1 行 1（C2 tab label <480 短形态 5 键）随渲染接线补齐登记，另按七处宿主登记
   // 全部新增短键。登记口径：短形态仅 html[lang="en"] 窄档渲染，中文值 = 完整中文文案
@@ -209,6 +211,12 @@ const BUDGET = [
   // scenario.exportCsvFailed（Message 成败反馈短句，气泡非版面单行约束）与
   // scenario.csvMetricHeader（CSV 文件表头单元格，不入 UI 版面）——FieldTip /
   // 提示句长文多行折行档同款豁免。
+  // P20 批 2 ①（假设透镜台账三语基建，2026-12-10）：insights.lens.title /
+  // sourceLabel / yearLabel / scopeLabel / limitLabel 五骨架键（AssumptionTip 弹层内
+  // 结构化行标签，折行档）与台账 65 键（insights.lens.<13 条 id>.value / source / year /
+  // scope / limit，弹层长文多行折行档，wf-lens-tip max-width 承载）——除上表
+  // insights.lens.open（触发器 aria 插值档）外全部入 FieldTip / 提示句长文多行折行档
+  // 同款豁免（非版面单行关键文案）。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];

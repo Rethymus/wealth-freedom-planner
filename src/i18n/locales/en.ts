@@ -356,6 +356,121 @@ const en = {
     modelKnownLimits: "Known limits: overseas tax tables (JP/SG/AU/CA) reflect 2025 and have restricted re-verification; sensitivity is single-variable; longevity risk uses fixed horizons, no life tables; pension is a two-layer simplification without crediting rate or base growth.",
     modelNotDo: "What this is not: not investment, tax or legal advice; no market forecasts, no product recommendations; no accounts, no backend, no data upload.",
     modelDataNote: "Data dates: every ledger value carries a verification level and freshness verdict; see the assumption chain for the three verification levels and the freshness list for per-file dates.",
+    // P20 批 2 ①（假设透镜三语基建；docs/p20-spec.md §1.2/§1.4）：骨架 6 + 台账 13×5 = 71 键。
+    // en 短字段（value/source/year）直译、scope 一句；zh-CN 台账四字段与 insights.ts 被引用
+    // 条目逐字相等，scripts/check-data.mjs 组 M 断言钉住（防双源漂移）。
+    lens: {
+      open: "Why this default? ({{name}})",
+      title: "Default value rationale",
+      sourceLabel: "Source",
+      yearLabel: "Year / as-of",
+      scopeLabel: "Basis",
+      limitLabel: "Limits and caveats",
+      // 1 monthly expense (INSIGHT_MARKET_ENTRIES[1])
+      lensMonthlyExpense: {
+        value: "CNY 2,989/mo (CNY 35,869/yr)",
+        source: "National Bureau of Statistics, 2025 household income and consumption expenditure release (published 2026-01-19; read directly from the official source)",
+        year: "2025",
+        scope: "Urban-resident basis; the tool's default CNY 2,990/mo is rounded from this figure.",
+        limit: "The monthly value is a derived division of the yearly figure (only yearly values are published); urban scope, not national.",
+      },
+      // 2 nominal return (chainNominal — verbatim-locked in zh-CN)
+      lensNominalReturn: {
+        value: "4%–4.5% (tool default 4.5%)",
+        source: "Planning assumption (from the original video)",
+        year: "—",
+        scope: "An analytical assumption with no single authoritative source; the magnitude is consistent with the general range of long-run multi-asset returns.",
+        limit: "A planning assumption, not a documented conclusion; adjust to your own portfolio and risk preference.",
+      },
+      // 3 inflation (chainInflation — verbatim-locked in zh-CN)
+      lensInflation: {
+        value: "2% (tool default 2.0%)",
+        source: "Planning assumption (from the original video); verified realized values: NBS annual CPI (2022 +2.0%, 2023 +0.2%, 2024 +0.2%, 2025 flat)",
+        year: "2022–2025",
+        scope: "Four-year arithmetic mean ≈0.6%; the video's “about 2%” is above recent realized CPI — conservative (robust) as a long-range planning assumption.",
+        limit: "Realized CPI has run well below the assumption in recent years — the gap points the safe way; re-evaluate in a high-inflation environment.",
+      },
+      // 4 cost per child (INSIGHT_CHILD_COST_REGIONS[0]; 580,000 erratum in limit)
+      lensCostPerChild: {
+        value: "CNY 538,000 (national average, ages 0–17)",
+        source: "YuWa Population Research, China Child-raising Cost Report (2024 edition), cross-checked via media reprints",
+        year: "2024",
+        scope: "The report's original figure: national average cumulative cost of raising a child to 18 (ages 0–17); ≈CNY 680,000 through undergraduate graduation.",
+        limit: "CNY 580,000, the tool default, is the video's working example — the 2024 report's national average is CNY 538,000; both stand deliberately: the example stays editable and is never silently replaced (data-dictionary §4 rule).",
+      },
+      // 5 health reserve (INSIGHT_HEALTH_ENTRIES[1])
+      lensHealthReserve: {
+        value: "≈CNY 200,000 lifetime (conservative range 150k–500k)",
+        source: "Estimate from the original video",
+        year: "2024 price level",
+        scope: "A lifetime estimate — no official lifetime figure exists; equal-undiscounted upper reference: CNY 6,454.4/yr × 80 years ≈ 516k, and medical intensity shifts to later ages, so a young start can sit well below it.",
+        limit: "Video claim, not independently verified — for understanding the assumption only; set your own amount based on health and care plans.",
+      },
+      // 6 major investment (engineering default, newly written)
+      lensMajorInvestment: {
+        value: "0 (default)",
+        source: "No external source (engineering default)",
+        year: "—",
+        scope: "A one-off large outlay you enter yourself (home down payment, major education spend, etc.); 0 by default, so nothing is added to the reference line.",
+        limit: "Engineering default with no external data source; the amount is entirely up to your own plan.",
+      },
+      // 7 child count (engineering default, newly written)
+      lensChildCount: {
+        value: "0 (default)",
+        source: "No external source (engineering default)",
+        year: "—",
+        scope: "The first screen assumes no planned children; reference line = 2,990 × 480 + 200,000 (CNY 1,635,200).",
+        limit: "Engineering default with no external data source; if you plan children, switch on “Plan children” and fill in the count and per-child cost.",
+      },
+      // 8 pension average wage (pensionParams.ts:57-62 note, compressed)
+      lensPensionWage: {
+        value: "CNY 10,787/mo (= CNY 129,441/yr ÷ 12, rounded)",
+        source: "National Bureau of Statistics, 2025 average wages of urban unit employees (published 2026-05-15; read directly)",
+        year: "2025",
+        scope: "National urban non-private units average wage, derived monthly — the default for the pension formula's “average wage at pension basis”; a national anchor.",
+        limit: "The private-sector figure (CNY 71,590/yr) is far lower, and each province/city sets its own pension base — adjust to the value published by your local authority.",
+      },
+      // 9 pension months divisor (pensionParams.ts:23-26, compressed)
+      lensPensionMonths: {
+        value: "Age 60 → 139 months",
+        source: "Annex of State Council Document [2005] No. 38 (age-60 value cross-checked via MOHRSS public explainers)",
+        year: "2005 annex",
+        scope: "Months lookup table: age 60 → 139, 55 → 170, 50 → 195 (only the three selectable ages); editing the divisor by hand breaks the link.",
+        limit: "Table fixed in 2005, not yet adjusted for the delayed-retirement reform; the 50/55 values are common table figures pending a check against the original regulation text.",
+      },
+      // 10 contribution index (defaults.ts:193 comment, compressed)
+      lensContribIndex: {
+        value: "0.6 (default)",
+        source: "Contribution-base floor used by most provinces (compiled from local social-insurance rules)",
+        year: "—",
+        scope: "The contribution index is the average ratio of your contribution base to the local average wage; 0.6 ≈ contributing at 60% of it, 1.0 = exactly at it.",
+        limit: "A simplification — actual determination is based on your individual contribution wage each year, per local social-insurance practice.",
+      },
+      // 11 return volatility σ (newly written planning assumption)
+      lensReturnVol: {
+        value: "Return σ 12% / inflation σ 1%",
+        source: "Planning assumption (no single authoritative source)",
+        year: "—",
+        scope: "Annual volatility assumptions for the Monte Carlo / accumulation simulation (normal generation; the MC and accumulation panels share the values).",
+        limit: "σ has no authoritative single source; 12% echoes long-run broad-equity volatility — not a forecast of future volatility.",
+      },
+      // 12 loan rate (defaults.ts:104 note quoted in the limit)
+      lensLoanRate: {
+        value: "3.9% APR",
+        source: "Common-mortgage placeholder pending data review",
+        year: "—",
+        scope: "Default annual rate of the loan panel; the rental panel's loan rate shares the value.",
+        limit: "Placeholder: a common-mortgage reference pending data-researcher calibration (defaults.ts note); set the rate from your actual loan contract.",
+      },
+      // 13 FX snapshot (defaults.ts:229/:232-246; snapshot tier)
+      lensFxSnapshot: {
+        value: "Offline FX snapshot (CNY base, six currencies)",
+        source: "open.er-api.com public endpoint, pulled and verified",
+        year: "Endpoint as-of 2026-11-20",
+        scope: "Six currencies only; used as fallback when the live fetch fails or times out.",
+        limit: "Frozen offline snapshot at implementation time — refresh rates for live values, and base exchange decisions on live rates.",
+      },
+    },
   },
   pension: {
     formulaNote:
