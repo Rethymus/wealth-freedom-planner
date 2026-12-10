@@ -549,7 +549,7 @@ const en = {
       "Your current estimate of the “pension insurance individual account balance”; look it up in the electronic social security card or your local social-insurance app and enter it here.",
     avgWage: "Average wage (benefit-computation basis)",
     avgWageTooltip:
-      "The “previous year's average wage” in the basic pension formula; it defaults to the National Bureau of Statistics' 2024 urban non-private-sector figure — please replace it with the pension computation base of your own province/city.",
+      "The “previous year's average wage” in the basic pension formula; the default is an urban non-private-sector anchor — a different basis from provinces' annually published pension computation bases, so estimates may run high (see the attached note).",
     monthsDivisor: "Months divisor",
     monthsDivisorTooltip:
       "The divisor of the individual account pension (lookup-table basis: age 60 = 139, age 55 = 170, age 50 = 195 months); linked to the retirement age by default, and editing it by hand breaks the link.",
@@ -573,6 +573,8 @@ const en = {
       "The projected pension already covers all of your current monthly expense",
     disclaimer:
       "A simplified estimate, not social-insurance advice; actual benefits are subject to the computation by the social insurance agency.",
+    estimateNotCertified:
+      "A simplified estimate, not an official social-insurance ruling; policy and parameters as of 2025-12.",
   },
   common: {
     computing: "Computing…",

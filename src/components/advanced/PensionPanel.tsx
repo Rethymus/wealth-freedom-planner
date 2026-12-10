@@ -403,6 +403,11 @@ export default function PensionPanel() {
       <Text type="secondary" className="wf-panel-note">
         {t("pension.disclaimer")}
       </Text>
+      {/* P22-A1「估算≠社保核定」声明（pension.estimateNotCertified）：读数区固定只读
+          提示，复用上方 wf-panel-note 既有形态（免责语境双注并置，均不参与折叠） */}
+      <Text type="secondary" className="wf-panel-note">
+        {t("pension.estimateNotCertified")}
+      </Text>
     </div>
   );
 }

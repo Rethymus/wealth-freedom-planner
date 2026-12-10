@@ -580,6 +580,20 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.13 P22-A1 收口（2026-12-10）：中国精算升级第一批——计发月数官方全表 40–70 + 计发基数语义 + 免责文案
+
+**改动提交**：本节随批提交。单路子代理施工（联网取证）+ 主会话验收。研究底稿 `F:/ZCodeData/tmp-sweepdrv/p22-research.md`（§8 在册）。
+
+**改动面**：`pensionParams.ts` PENSION_MONTHS_TABLE 三档 → 官方全表 40–70 逐岁 31 档（表值双官方原件逐字一致：gov.cn 国发〔2015〕2号附件 = 国发〔2005〕38号附表官方转载 + 吉林省政府信息公开 PDF；上海人社局热点回应与开源实现 10 锚点印证；47 岁档开源转载「208」与官方原件「207」不符——不采原件值并表注留痕）；data-meta 头块升级（L2 制度表 + NEXT_DUE=2027-06 盯人社部修订窗口）；`PENSION_WAGE_SOURCE_NOTE` 与 `avgWageTooltip` ×3 语改「城镇非私营锚点 ≠ 各省计发基数、估算或偏高」语义（**avgMonthlyWage 10,787 与 L11 夹具 10,343 零改动**）；新键 `pension.estimateNotCertified` ×3 语挂 PensionPanel 读数区（「估算≠社保核定；政策截至 2025-12」）；check-data 组 O（键集 40–70 连续 31 档 + 五档抽样 40→233/55→170/60→139/63→117/70→56）；i18n-budget 豁免注。
+
+**裁定登记**：① 任务书按 memo 写「40→567」经取证证实有误（567 族与铁锚 50→195 不可连续）——子代理按官方原件 233 入库并说明，memo 数据错误由施工取证纠正的正面案例；② `effectiveMonthsDivisor` 函数体零改动（查表逻辑天然支持全表），三处消费方（面板显示 / wasm 提交 / 分享编码）同取单源函数——grep 核对在案；③ 63→117 等非整三档值随联动自动生效（探针实测 63→117、45→216）；④ retireAge/monthsDivisor tooltip 例值（60=139 等）未改——例值仍真，三语联动文案全面改写随 P22 后续批。
+
+**验收探针 `verify-p22a1.mjs`（深链 ?task=pro&panel=pension，PASS）**：参数两页往返（目标退休年龄页 1 / 计发月数页 2）联动断言 60→139 / 63→117 / 45→216 + 免责在位 + 哨兵安静。探针导航两处修正登记：养老金面板自带「图表/参数」视图切换（默认图表视图，字段在参数视图）；退休年龄（页 1）与计发月数（页 2）分居两参数页需页间往返。
+
+**门禁状态**：check-data 十五组（O 新组）/check-share/check-i18n/check-naming/tsc/check-lifecycle 全绿；dist 1,672,368 B 余 327,632 B；全量 --full 390 组见 `tmp-sweepdrv/check-all-p22a1.log`。Mimosa 批终态树深扫 **0 发现**，seal `sha256:39a1af96903cb1912fb1157b5171048b5b633b624ec237492c1df90ee250ad2e`（scanId `scan-2026-12-10T15-52-30.628Z-4a02e58dbf9e`；seal 链续：批 5 树 `85d89493…` → P22-A1 树 `39a1af96…`）。
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。

@@ -234,6 +234,10 @@ const BUDGET = [
   // sec* 为 A4 区题、thParam/thValue 为表头短词、mcNotRun/noScenarios/secLifeEmpty/
   // lifeNotReady 为占位句、openAria 为 aria 文档名（不参与版面）、genFailed 为 Message
   // 气泡反馈短句（批 1-A exportCsvDone/Failed 同款豁免口径）。
+  // P22-A1（中国精算升级第一批，2026-12-10）：pension.estimateNotCertified——「估算≠
+  // 社保核定；政策口径截至 2025-12」声明，PensionPanel 读数区固定只读提示
+  // （wf-panel-note 多行折行档，pension.disclaimer 同槽位同形态）——提示句长文
+  // 折行档同款豁免，不入硬表。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];
