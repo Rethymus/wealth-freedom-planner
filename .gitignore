@@ -19,3 +19,6 @@ Thumbs.db
 .stepcode/
 .tmp-research/
 out/
+
+# 并行会话遗留物（P15 线工作区，2026-12-11 误提交 b6650fa 后 untrack；文件留磁盘归原会话处置）
+.tmp-g0/
