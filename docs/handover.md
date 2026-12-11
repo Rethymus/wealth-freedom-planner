@@ -608,7 +608,7 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 5. **D8 十像素溢出**：推演行 +150px 使 zh 1366×635 参数页 1 槽 284>274（矩阵盲区：deep-link+zh 组态未在册）——推演行间距收紧收口；修复后零滚动 330+60 组 0 失败复验。
 6. **验收执行子代理另纠探针隐性 bug**：男 chip 正则 /男$/ 匹配不到「男职工」（以「工」结尾）——D5 段性别切换从未生效，诊断实证后按 /男职工$/ 精确匹配修复。
 
-**门禁状态**：探针 `verify-p22a2.mjs` PASS（D1–D8 全过，断言零放松）；零滚动终版 330+60 组 0 失败（`check-zs-p22a2.log`）；全量 16 步 0 失败（`check-all-p22a2.log`，**lifecycle L5③ 本轮绿**）；Mimosa 批终态树深扫 **0 发现**，seal `sha256:39a1af96903cb1912fb1157b5171048b5b633b624ec237492c1df90ee250ad2e`（P22-A1 后、P22-A2 施工前时点；P22-A2 净改动 = pensionParams 纯数据/函数 + 面板 UI + locales + 门禁断言，与已扫描面同类）。dist 1,676,242 B 余 323,758 B。
+**门禁状态**：探针 `verify-p22a2.mjs` PASS（D1–D8 全过，断言零放松）；零滚动终版 330+60 组 0 失败（`check-zs-p22a2.log`）；全量 16 步 0 失败（`check-all-p22a2.log`，**lifecycle L5③ 本轮绿**）。Mimosa 已提交树深扫 **0 发现**，seal `sha256:d2a86d42db437e710b32eceabc82005ad39d69a49887f4da0f6a98893f4c6a5a`（scanId `scan-2026-12-11T10-02-29.639Z-413fc15991a1`；seal 链续：P22-A1 树 `39a1af96…` → P22-A2 已提交树 `d2a86d42…`）。dist 1,676,242 B 余 323,758 B。
 
 ---
 
