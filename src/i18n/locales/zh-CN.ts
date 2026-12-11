@@ -536,6 +536,19 @@ const zhCN = {
     coverageFull: "预计养老金已覆盖当前全部月开销",
     disclaimer: "简化估算，不构成社保咨询；实际待遇以社保经办机构核算为准。",
     estimateNotCertified: "本页为简化估算，非社保经办核定结果；政策与参数口径截至 2025-12。",
+    // P22-A2 法定退休年龄推演行（出生年月/性别组为组件本地态；键消费点见 PensionPanel 参数页 1 推演块）
+    birthYear: "出生年",
+    birthMonth: "出生月",
+    genderGroup: "性别组",
+    genderMale: "男职工",
+    genderFemale55: "女（原55）",
+    genderFemale50: "女（原50）",
+    legalAgeResult:
+      "推演法定领取年龄：{{years}} 岁 {{months}} 个月（弹性提前至 {{min}} 岁、弹性延迟至 {{max}} 岁）",
+    fillLegalAge: "填入领取",
+    notInRange: "不在推演范围",
+    legalAgeFloorTip:
+      "非整岁（如 60 岁 3 个月）退休的计发月数暂无全国统一表档，属政策真空；填入领取按整岁下限查表（60 岁 3 个月按 60 岁 → 139 个月）。简化估算，实际以经办核定为准。",
   },
   common: {
     computing: "计算中…",

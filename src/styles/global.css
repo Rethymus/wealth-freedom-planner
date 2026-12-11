@@ -896,6 +896,22 @@ body {
   align-items: stretch;
 }
 
+/* P22-A2 验收裁定（2026-12-11）：养老金参数页 1 推演块槽内间距回收——1366×635 zh
+   pro 深链实测 .wf-slot 284 > 274（+10px 溢出，哨兵 data-wf-leak 判挂）。本块三处
+   收紧合计 12px：字段标签下距 4→0、SegBar 下距 8→2、结果行上距 2→0。作用域仅
+   wf-pension-gender-field 一块（双类特异性压过上方单类基线），全局 SegBar/字段
+   形态与零滚动矩阵其余组零扰动。 */
+.wf-pension-gender-field .wf-field-label {
+  margin-bottom: 0;
+}
+.wf-pension-gender-field .wf-segbar,
+.wf-pension-gender-field .wf-adv-seg {
+  margin-bottom: 2px;
+}
+.wf-pension-gender-field .wf-field-hint {
+  margin-top: 0;
+}
+
 /* 按钮是 group 直接子元素（radio-group-inner 不存在——组件库实测）；flex 直挂 group。
    F4（P12 双验收第 1 轮）：basis 由 0 改 auto——等分（1 1 0）把长标签 chip 压到
    「等份额 < 自身内容宽」而省略（375 档 K1 首 chip「蒙特卡洛模拟/Monte Carlo」

@@ -493,7 +493,20 @@ const zhHant = {
     "coverageNote": "估算為退休時點值：未含社平工資增長與賬戶增值；覆蓋率超過 100% 表示養老金已覆蓋全部月開銷。",
     "coverageFull": "預計養老金已覆蓋當前全部月開銷",
     "disclaimer": "簡化估算，不構成社保諮詢；實際待遇以社保經辦機構覈算為準。",
-    "estimateNotCertified": "本頁為簡化試算，非社保經辦核定結果；政策與參數口徑截至 2025-12。"
+    "estimateNotCertified": "本頁為簡化試算，非社保經辦核定結果；政策與參數口徑截至 2025-12。",
+    // P22-A2 法定退休年齡推演行（出生年月／性別組為元件本地狀態；鍵消費點見 PensionPanel 參數頁推演塊）
+    "birthYear": "出生年",
+    "birthMonth": "出生月",
+    "genderGroup": "性別組",
+    "genderMale": "男職工",
+    "genderFemale55": "女（原55）",
+    "genderFemale50": "女（原50）",
+    "legalAgeResult":
+      "推演法定領取年齡：{{years}} 歲 {{months}} 個月（彈性提前至 {{min}} 歲、彈性延遲至 {{max}} 歲）",
+    "fillLegalAge": "填入領取",
+    "notInRange": "不在推演範圍",
+    "legalAgeFloorTip":
+      "非整歲（如 60 歲 3 個月）退休的計發月數暫無全國統一表檔，屬政策真空；填入領取按整歲下限查表（60 歲 3 個月按 60 歲 → 139 個月）。簡化試算，實際以經辦核定為準。"
   },
   "common": {
     "computing": "計算中…",

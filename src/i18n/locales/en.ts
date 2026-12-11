@@ -575,6 +575,20 @@ const en = {
       "A simplified estimate, not social-insurance advice; actual benefits are subject to the computation by the social insurance agency.",
     estimateNotCertified:
       "A simplified estimate, not an official social-insurance ruling; policy and parameters as of 2025-12.",
+    // P22-A2 statutory retirement-age estimation row (birth date / group kept as
+    // component-local state; key consumers in the PensionPanel params page 1 block)
+    birthYear: "Birth year",
+    birthMonth: "Birth month",
+    genderGroup: "Gender group",
+    genderMale: "Male",
+    genderFemale55: "Female (55)",
+    genderFemale50: "Female (50)",
+    legalAgeResult:
+      "From birth date: statutory claiming age {{years}}y {{months}}m (flexible {{min}}–{{max}}y)",
+    fillLegalAge: "Fill in",
+    notInRange: "Out of estimation range",
+    legalAgeFloorTip:
+      "No unified national months-divisor table exists for non-integer retirement ages (e.g. 60 years 3 months) — a policy gap. Fill claiming age uses the integer floor of the lookup table (60y3m counted as 60 → 139 months). Simplified estimate; actual benefits subject to official computation.",
   },
   common: {
     computing: "Computing…",

@@ -200,6 +200,19 @@ const BUDGET = [
   // report.title：A4 报告首页标题行（h1 单行；报告文档宽度非 320 槽档，版面口径不同），
   // 登记口径取三语实测值即守成上限（再增长即挂），hard 档（app.docTitle 同款先例）。
   { key: "report.title", limits: [13, 13, 28], hard: true, why: "P20 批 4 A4 报告标题行（三语实测值即守成上限：CJK 13 字 / en 28 字符；A4 版面口径，app.docTitle 先例同款）" },
+  // —— P22-A2 法定退休年龄推演行（p22-research §二-1 / 决定附《办法》第一、三条，2026-12-11）——
+  // 前三键为字段标签（行13 两列档同式）；gender* 三键为整宽 SegBar 三段段标（320 槽内
+  // ≈288px、3 段均分 ≈92px：CJK ⌊92/14⌋=6、EN ⌊92/7⌋=13——现值顶格即挂，段标再增长
+  // 须同步缩窄）；fillLegalAge / notInRange 为结果行内联按钮与短句，三语实测值即守成
+  // 上限（再增长即挂）。legalAgeResult / legalAgeFloorTip 见下方豁免登记（折行档）。
+  { key: "pension.birthYear", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档 ⌊152/14⌋=10 / ⌊152/7⌋=21" },
+  { key: "pension.birthMonth", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档" },
+  { key: "pension.genderGroup", limits: [10, 10, 21], hard: true, why: "行13 字段标签两列档（整宽性别组块标签）" },
+  { key: "pension.genderMale", limits: [6, 6, 13], hard: true, why: "P22-A2 整宽 SegBar 三段段标 ≈92px：CJK ⌊92/14⌋=6 / EN ⌊92/7⌋=13" },
+  { key: "pension.genderFemale55", limits: [6, 6, 13], hard: true, why: "P22-A2 SegBar 三段段标（同上推导）" },
+  { key: "pension.genderFemale50", limits: [6, 6, 13], hard: true, why: "P22-A2 SegBar 三段段标（同上推导）" },
+  { key: "pension.fillLegalAge", limits: [4, 4, 7], hard: true, why: "P22-A2 结果行内联 mini 按钮（三语实测守成：一键填入=4 / 一鍵填入=4 / Fill in=7）" },
+  { key: "pension.notInRange", limits: [6, 6, 23], hard: true, why: "P22-A2 结果行短句（三语实测守成：不在推演范围=6 / 不在推演範圍=6 / Out of estimation range=23）" },
   // 不设短键的三处（en 全称自身即短或两行夹紧已完整，接线处注记）：insights.entryEvidence
   // （en 全称 "Evidence" 8 字符，其余四段短形态让位后 flex 内容宽恒可容）、
   // atlas.lifeGroupAsset（"Assets" 即全称）、advanced.scenarioTitle（"Scenarios" 即全称）。
@@ -238,6 +251,10 @@ const BUDGET = [
   // 社保核定；政策口径截至 2025-12」声明，PensionPanel 读数区固定只读提示
   // （wf-panel-note 多行折行档，pension.disclaimer 同槽位同形态）——提示句长文
   // 折行档同款豁免，不入硬表。
+  // P22-A2（法定退休年龄推演接线，2026-12-11）：pension.legalAgeResult（推演结果句——
+  // {{years}}/{{months}}/{{min}}/{{max}} 四占位插值句，结果 hint 行折行档）与
+  // pension.legalAgeFloorTip（非整岁计发月数政策真空说明，FieldTip 长文多行折行档）
+  // ——提示句长文多行折行档同款豁免，不入硬表。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];

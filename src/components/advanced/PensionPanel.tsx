@@ -6,13 +6,19 @@
  * 简化估算，不构成社保咨询（面板内固定免责文案）。
  * 文案经 react-i18next 三语化。
  */
-import { Alert, Button, Descriptions, Spin, Typography } from "@arco-design/web-react";
+import { Alert, Button, Descriptions, Grid, Spin, Typography } from "@arco-design/web-react";
 import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { calcPension } from "../../services/finance";
 import { formatNumber } from "../../services/format";
 import { LIMITS, resolveThemeTokens } from "../../data/defaults";
-import { effectiveMonthsDivisor, PENSION_WAGE_SOURCE_NOTE } from "../../data/pensionParams";
+import {
+  effectiveMonthsDivisor,
+  GENDER_GROUPS,
+  legalRetirementAge,
+  PENSION_WAGE_SOURCE_NOTE,
+} from "../../data/pensionParams";
+import type { PensionGenderGroup } from "../../data/pensionParams";
 import { useCalculatorStore } from "../../store/useCalculatorStore";
 import { AmountField, FieldRow, FieldTip, IntField, NumberField } from "../fields";
 import { SegBar, SlotBox, SlotPages, SlotPager } from "../slots";
@@ -20,6 +26,7 @@ import type { SlotBlock } from "../slots";
 import { useAnimatedNumber, useFinanceCall, useIsCompactViewport, useIsNarrowViewport, useIsWorkbenchViewport, useMoney, useShortViewport } from "../hooks";
 
 const { Text } = Typography;
+const { Col } = Grid;
 
 export default function PensionPanel() {
   const { t, i18n } = useTranslation();
@@ -57,6 +64,17 @@ export default function PensionPanel() {
     pensionInputs.retireAge,
     monthsSynced,
   );
+
+  /** P22-A2 法定退休年龄推演行——出生年月/性别组为组件本地态（隐私裁定：出生日期属
+   * 敏感信息，不入 store、不入分享载荷、不入计划文件，卸载即忘；1970-01/男为示例
+   * 初值非用户数据）。推演只产「建议 + 填入领取」：填入领取取整岁下限（floor）写
+   * retireAge（法定领取年龄=计发月数联动真源，联动中计发月数自动回表值），非整岁
+   * 计发月数属政策真空由 FieldTip 声明；targetRetireAge（想停止工作的年龄）手填
+   * 值零触碰（wasm 零改动）。 */
+  const [birthYear, setBirthYear] = useState(1970);
+  const [birthMonth, setBirthMonth] = useState(1);
+  const [genderGroup, setGenderGroup] = useState<PensionGenderGroup>("male");
+  const legalAge = legalRetirementAge(birthYear, birthMonth, genderGroup);
 
   /** 组合调用：调整后参考线跟随基础参数卡当前值（单一事实来源）；计发月数必须传当刻
    * 联动值 effectiveMonths（不得直传 store 旧值，否则「恢复联动」后展示表值、计算仍按
@@ -345,6 +363,79 @@ export default function PensionPanel() {
                     onChange={(v) => setPensionInputs({ contribYears: v })}
                     suffix={t("units.yearUnit")}
                   />
+                  {/* P22-A2 法定退休年龄推演行（出生年/月两窄字段 + 整宽性别组三选 +
+                      只读推演结果 + 填入领取钮；紧凑档随既有分页折叠——仅本页渲染；
+                      wf-pension-gender-field 为本块槽内间距回收作用域，见 global.css） */}
+                  <IntField
+                    xs={12}
+                    md={12}
+                    label={t("pension.birthYear")}
+                    value={birthYear}
+                    onChange={(v) => setBirthYear(v)}
+                    min={1900}
+                    max={2099}
+                    thousands={false}
+                  />
+                  <IntField
+                    xs={12}
+                    md={12}
+                    label={t("pension.birthMonth")}
+                    value={birthMonth}
+                    onChange={(v) => setBirthMonth(v)}
+                    min={1}
+                    max={12}
+                    thousands={false}
+                  />
+                  <Col xs={24} md={24}>
+                    <div className="wf-field wf-pension-gender-field">
+                      <div className="wf-field-label">
+                        <Text bold>{t("pension.genderGroup")}</Text>
+                      </div>
+                      <SegBar
+                        name="wf-pension-gender"
+                        ariaLabel={t("pension.genderGroup")}
+                        value={genderGroup}
+                        onChange={(v: string) => setGenderGroup(v as PensionGenderGroup)}
+                        options={Object.values(GENDER_GROUPS).map((g) => ({
+                          value: g.key,
+                          label: t(g.labelKey),
+                        }))}
+                      />
+                      <div className="wf-field-hint">
+                        {legalAge ? (
+                          <>
+                            <Text type="secondary">
+                              {t("pension.legalAgeResult", {
+                                years: legalAge.ageYears,
+                                months: legalAge.ageMonths,
+                                min: legalAge.elasticMin,
+                                max: legalAge.elasticMax,
+                              })}
+                            </Text>
+                            {/* 填入领取：整岁下限（floor）写 retireAge——计发月数联动真源
+                                （联动中计发月数自动回表值）；targetRetireAge（停工年龄）
+                                零触碰；非整岁（ageMonths > 0）挂 FieldTip 声明政策真空与
+                                整岁下限查表口径 */}
+                            <span style={{ display: "inline-flex", alignItems: "center" }}>
+                              <Button
+                                type="text"
+                                size="small"
+                                className="wf-pressable"
+                                onClick={() => setPensionInputs({ retireAge: legalAge.ageYears })}
+                              >
+                                {t("pension.fillLegalAge")}
+                              </Button>
+                              {legalAge.ageMonths > 0 ? (
+                                <FieldTip text={t("pension.legalAgeFloorTip")} />
+                              ) : null}
+                            </span>
+                          </>
+                        ) : (
+                          <Text type="warning">{t("pension.notInRange")}</Text>
+                        )}
+                      </div>
+                    </div>
+                  </Col>
                 </>
               ) : (
                 <>
@@ -382,18 +473,22 @@ export default function PensionPanel() {
                 </>
               )}
             </div>
-            {/* 联动恢复按钮：点击递增重挂载序号，让计发月数输入框回填当刻表值 */}
-            <Button
-              type="text"
-              size="small"
-              className="wf-pressable"
-              onClick={() => {
-                setMonthsSyncEpoch((c) => c + 1);
-                setPensionMonthsSynced(true);
-              }}
-            >
-              {t("pension.monthsResync")}
-            </Button>
+            {/* 联动恢复按钮：点击递增重挂载序号，让计发月数输入框回填当刻表值。
+                P22-A2 验收裁定：仅参数页 2 渲染——功能宿主是页 2 计发月数字段，页 1
+                渲染属死重（1366×635 档页 1 尾部 +24px 致 .wf-slot 284>274 哨兵判挂） */}
+            {paramPage !== 0 ? (
+              <Button
+                type="text"
+                size="small"
+                className="wf-pressable"
+                onClick={() => {
+                  setMonthsSyncEpoch((c) => c + 1);
+                  setPensionMonthsSynced(true);
+                }}
+              >
+                {t("pension.monthsResync")}
+              </Button>
+            ) : null}
             <SlotPager label={t("atlas.slotParams")} total={2} page={paramPage} onPage={setParamPage} />
           </div>
         )}

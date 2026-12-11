@@ -5,20 +5,140 @@
  */
 
 /**
- * 官方延迟退休参数表（docs/research-retirement-models.md §1 逐条引录；仅注释承载，
- * 不入计算、不做动态推算默认起领年龄——p7-spec §0.2 明确排除，P7 落点为
- * i18n pension.retireAgeDelayNote 压缩提示）：
+ * 官方延迟退休参数表（docs/research-retirement-models.md §1 逐条引录）。
+ * P22-A2 升格裁定（推翻 p7-spec §0.2「不做动态推演默认起领年龄」排除——原排除
+ * 在此登记作废）：本参数表自纯注释升格为类型化数据（GENDER_GROUPS）+ 纯函数
+ * （legalRetirementAge），推演只做「建议 + 填入领取」——填入领取写 retireAge
+ * （法定领取年龄=计发月数联动真源，联动中自动回表值；wasm 零改动；P7 落点 i18n
+ * pension.retireAgeDelayNote 压缩提示保留不动）；targetRetireAge（停工年龄）手填
+ * 零触碰：
  * - 法源：《全国人民代表大会常务委员会关于实施渐进式延迟法定退休年龄的决定》
- *   （2024-09-13 通过，2025-01-01 施行；新华社受权发布，中国政府网转载）；
- * - 渐进节奏（《办法》第一条）：男职工 60 → 63 岁、女（原 55）55 → 58 岁——
- *   每 4 个月出生批次延迟 1 个月、上限 36 个月；女（原 50）50 → 55 岁——
- *   每 2 个月出生批次延迟 1 个月、上限 60 个月；三组目标年龄 2039 年到位；
- * - 弹性窗口（《办法》第三条）：弹性提前 ≤ 3 年且不低于原法定年龄
- *   （男 60 / 女55组 55 / 女50组 50），弹性延迟 ≤ 3 年；
+ *   （2024-09-13 通过，2025-01-01 施行）附《国务院关于渐进式延迟法定退休年龄的
+ *   办法》，第一/三条原文 2026-12-11 直读核对（gov.cn content_6974294）；
+ * - 渐进节奏（第一条原文）：自 2025-01-01 起，男职工与原 55 女职工「法定退休年龄
+ *   每四个月延迟一个月」，分别逐步延迟至 63 / 58 周岁；原 50 女职工「每二个月
+ *   延迟一个月」逐步延迟至 55 周岁。编码式（n = 出生月相对基准月的月数差；基准月
+ *   = 各组改革前末批：男 1964-12、女55 组 1969-12、女50 组 1974-12）：
+ *   delay = min(ceil(n ÷ batchMonths), capMonths)——男/女55 组 batch = 4、上限
+ *   36 个月，女50 组 batch = 2、上限 60 个月。封顶出生月由此独立复推：男 1976-09
+ *   及以后恒 63（n = 141 → ceil = 36）、女55 组 1981-09 及以后恒 58、女50 组
+ *   1984-11 及以后恒 55（n = 119 → ceil = 60）——与决定附件三张逐月对照表口径一致；
+ * - 弹性窗口（第三条原文）：达到最低缴费年限可自愿弹性提前，提前最长 3 年且不得
+ *   低于原法定年龄（男 60 / 女55 组 55 / 女50 组 50）——即 elasticMin；与单位
+ *   协商一致可弹性延迟，延迟最长不超过 3 年（自本人法定退休年龄起算，原文无目标
+ *   年龄封顶）——即 elasticMax = 法定整岁 + 3；
  * - 最低缴费年限（《办法》第二条）：2030-01-01 起由 15 年逐步提高至 20 年、
- *   每年提高 6 个月，2039 年起为 20 年；
- * 上表不影响 PENSION_MONTHS_TABLE 的全表计发月数联动（国发〔2005〕38 号附表口径）。
+ *   每年提高 6 个月，2039 年起为 20 年（本轮不建模，注释在册）；
+ * 推演法定年龄不越目标界（capMonths 封顶保证 ageYears ≤ targetAge）；本表不影响
+ * PENSION_MONTHS_TABLE 的全表计发月数联动（国发〔2005〕38 号附表口径；非整岁
+ * 计发月数属政策真空，一键填入取整岁下限查表，UI FieldTip 显式声明）。
  */
+/**
+ * @data-meta
+ *   CHECKED_AT: 2026-12-11   // P22-A2 升格轮：决定/办法原文直读 + 逐月对照口径双源交叉
+ *   NEXT_DUE: 2039-02        // 三组渐进节奏 2039-01 全部到位（此后出生恒目标年龄）；无在途修订动议
+ *   SOURCE_TYPE: official
+ *   EXPIRY: 延迟退休节奏=L2（制度表，修法即 hard——判据类别见 research-p11-data-audit §3）
+ *   SOURCE:
+ *     - 全国人大常委会决定 + 国务院《办法》第一/三条原文
+ *       （www.gov.cn/yaowen/liebiao/202409/content_6974294.htm，2026-12-11 直读）
+ *     - 四部门政策解读（节奏印证：www.gov.cn/zhengce/202409/content_6974508.htm）
+ *     - 基准月/封顶出生月独立复推（ceil 节奏算式）与 ZnS77/fire-calculator
+ *       docs/养老金规则.md 对照表逐值交叉一致
+ */
+/** 三个法定退休年龄人群组（决定附《办法》第一条三分类；labelKey → i18n pension.gender* 键空间） */
+export type PensionGenderGroup = "male" | "female55" | "female50";
+
+export interface GenderGroupMeta {
+  /** 组键（与 GENDER_GROUPS 记录键一致；UI 三选 options 的 value 取此值） */
+  key: PensionGenderGroup;
+  /** i18n 组标签键（pension.genderMale / genderFemale55 / genderFemale50） */
+  labelKey: string;
+  /** 原法定退休年龄（整岁；弹性提前硬下限——《办法》第三条） */
+  originalAge: number;
+  /** 目标法定退休年龄（整岁；渐进延迟封顶到达值，2039 年到位） */
+  targetAge: number;
+  /** 每多少个出生月延迟 1 个月（第一条「每四个月／每二个月延迟一个月」） */
+  batchMonths: number;
+  /** 延迟上限（月；恒 = (targetAge − originalAge) × 12） */
+  capMonths: number;
+  /** 基准月出生年（该月出生仍按原法定年龄退休——改革前末批，n = 0） */
+  baseYear: number;
+  /** 基准月月份（1–12） */
+  baseMonth: number;
+}
+
+export const GENDER_GROUPS: Readonly<Record<PensionGenderGroup, GenderGroupMeta>> = {
+  male: {
+    key: "male",
+    labelKey: "pension.genderMale",
+    originalAge: 60,
+    targetAge: 63,
+    batchMonths: 4,
+    capMonths: 36,
+    baseYear: 1964,
+    baseMonth: 12,
+  },
+  female55: {
+    key: "female55",
+    labelKey: "pension.genderFemale55",
+    originalAge: 55,
+    targetAge: 58,
+    batchMonths: 4,
+    capMonths: 36,
+    baseYear: 1969,
+    baseMonth: 12,
+  },
+  female50: {
+    key: "female50",
+    labelKey: "pension.genderFemale50",
+    originalAge: 50,
+    targetAge: 55,
+    batchMonths: 2,
+    capMonths: 60,
+    baseYear: 1974,
+    baseMonth: 12,
+  },
+};
+
+/** 法定退休年龄推演结果形状。ageMonths > 0 即非整岁（如 60 岁 3 个月）——非整岁档的
+ * 计发月数无官方表档（政策真空），填入领取取整岁下限 ageYears 查
+ * PENSION_MONTHS_TABLE，面板 FieldTip 显式声明该近似。 */
+export interface LegalRetirementAge {
+  /** 推演法定退休年龄整岁部分（≤ targetAge——capMonths 封顶保证不越目标界） */
+  ageYears: number;
+  /** 余月（0–11） */
+  ageMonths: number;
+  /** 弹性最早整岁（= 原法定年龄——《办法》第三条提前硬下限） */
+  elasticMin: number;
+  /** 弹性最晚整岁（= ageYears + 3——第三条延迟上限自本人法定退休年龄起算） */
+  elasticMax: number;
+}
+
+/** 法定退休年龄推演（决定附《办法》第一条节奏 + 第三条弹性窗口的纯函数化；
+ * wasm 零改动——本函数只产「建议 + 一键填入」，targetRetireAge 手填值仍是计算
+ * 唯一真源）。域外返回 null（由 UI 显式「不在推演范围」）：出生早于各组基准月
+ * （改革前无渐进表）；晚于 2099-12 表尾（本世纪日历边界）；或输入月份非法。 */
+export function legalRetirementAge(
+  birthYear: number,
+  birthMonth: number,
+  group: PensionGenderGroup,
+): LegalRetirementAge | null {
+  const meta = GENDER_GROUPS[group];
+  if (!meta || !Number.isInteger(birthYear) || !Number.isInteger(birthMonth)) return null;
+  if (birthMonth < 1 || birthMonth > 12) return null;
+  const n = (birthYear - meta.baseYear) * 12 + (birthMonth - meta.baseMonth);
+  if (n < 0 || birthYear > 2099) return null;
+  const delayMonths = Math.min(Math.ceil(n / meta.batchMonths), meta.capMonths);
+  const totalMonths = meta.originalAge * 12 + delayMonths;
+  const ageYears = Math.floor(totalMonths / 12);
+  return {
+    ageYears,
+    ageMonths: totalMonths % 12,
+    elasticMin: meta.originalAge,
+    elasticMax: ageYears + 3,
+  };
+}
 /**
  * @data-meta
  *   CHECKED_AT: 2026-12-10   // PE1 全表采值轮刷新（两份官方全表转载逐值对齐，见下表注 SOURCE）

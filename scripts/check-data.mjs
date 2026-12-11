@@ -28,6 +28,11 @@
  *    夹具纪律（社平工资 10,343 覆写线 / L11-D 产品默认线）、E1 段接线存在性。
  *  O 计发月数全表（P22-A1）——PENSION_MONTHS_TABLE 键集 = 40–70 连续整数 31 档、
  *    抽样五档（40/55/60/63/70）逐值对齐国发〔2005〕38号附表官方转载。
+ *  P 延迟退休推演（P22-A2）——GENDER_GROUPS 三组元数据自洽（键序/原法定/目标/节奏/
+ *    上限 = 年龄跨度×12/基准月/labelKey 三语在位）+ legalRetirementAge 七例逐值
+ *    （期望值按《办法》第一条节奏算式独立推导，注释即推导式）+ 封顶边界双例 +
+ *    弹性窗口三例（第三条：提前下限 = 原法定、延迟上限 = 法定整岁 + 3）+
+ *    域外 null（早于各组基准月 / 超表尾 2099-12 / 出生月非法）。
  *
  * 独立推导纪律：全部数值期望在注释中写明算式（不许「魔法期望数」），可运行处直接运行。
  *
@@ -1141,9 +1146,176 @@ try {
     );
   }
 
+  // ===========================================================================
+  // P22 批 A2 扩展（法定退休年龄推演接线；A–O 零变化锁定）：组 P 延迟退休推演机读。
+  // 复用组 O 已转译的 pensionParams 模块绑定（同一临时产物，零二次 esbuild）。
+  //  P0 元数据自洽——GENDER_GROUPS 三组键序逐字、第一条原文参数（原法定/目标/节奏/
+  //     上限 = 年龄跨度×12/基准月 = 各组改革前末批 1964-12 / 1969-12 / 1974-12）、
+  //     labelKey 三语在位（防裸键）；
+  //  P1 七例逐值断言 + 封顶边界双例（期望值按《办法》第一条节奏算式独立推导——
+  //     n = 出生月相对基准月的月数差，delay = min(ceil(n ÷ batch), cap)，
+  //     age = 原法定 + delay；与决定附件三张逐月对照表口径一致，不许从实现反抄）；
+  //  P2 弹性窗口三例（第三条原文：提前最长 3 年且不低于原法定 → elasticMin = 原法定；
+  //     延迟最长不超过 3 年、自本人法定退休年龄起算，原文无目标年龄封顶 →
+  //     elasticMax = 法定整岁 + 3）；
+  //  P3 域外 null 断言（早于各组基准月 → 改革前无渐进表；晚于表尾 2099-12 →
+  //     本世纪日历边界；出生月非法 → 防御性域校验）。
+  // ===========================================================================
+  const GROUPS = pensionParamsO.GENDER_GROUPS;
+  const legalAge = pensionParamsO.legalRetirementAge;
+  // ---- P0 元数据自洽 ----
+  assert.deepEqual(
+    Object.keys(GROUPS),
+    ["male", "female55", "female50"],
+    "断言 P0-1 失败：GENDER_GROUPS 键序应逐字在册（male / female55 / female50——决定附《办法》第一条三分类）",
+  );
+  // [键, 原法定, 目标, 节奏(月/批), 上限(月), 基准年, 基准月]——全部出自第一条原文 +
+  // 基准月 = 2025-01-01 改革时仍按原年龄退休的末批（男 1964-12 / 女55 组 1969-12 /
+  // 女50 组 1974-12）；上限恒 = (目标 − 原法定) × 12（63−60=3×12=36、58−55=36、55−50=5×12=60）
+  const GROUP_SELF = [
+    ["male", 60, 63, 4, 36, 1964, 12],
+    ["female55", 55, 58, 4, 36, 1969, 12],
+    ["female50", 50, 55, 2, 60, 1974, 12],
+  ];
+  for (const [key, orig, target, batch, cap, baseY, baseM] of GROUP_SELF) {
+    const g = GROUPS[key];
+    assert.equal(g.originalAge, orig, `断言 P0-2 失败：${key}.originalAge 应 = ${orig}（第一条原文原法定年龄）`);
+    assert.equal(g.targetAge, target, `断言 P0-3 失败：${key}.targetAge 应 = ${target}（第一条原文目标法定年龄）`);
+    assert.equal(g.batchMonths, batch, `断言 P0-4 失败：${key}.batchMonths 应 = ${batch}（第一条「每${batch === 4 ? "四" : "二"}个月延迟一个月」）`);
+    assert.equal(g.capMonths, cap, `断言 P0-5 失败：${key}.capMonths 应 = ${cap}`);
+    assert.equal(
+      (target - orig) * 12,
+      cap,
+      `断言 P0-6 失败：${key} 延迟上限自洽——(目标 ${target} − 原法定 ${orig}) × 12 应恰 = capMonths ${cap}（渐进封顶即到达目标年龄）`,
+    );
+    assert.equal(g.baseYear, baseY, `断言 P0-7 失败：${key}.baseYear 应 = ${baseY}（改革前末批基准月）`);
+    assert.equal(g.baseMonth, baseM, `断言 P0-8 失败：${key}.baseMonth 应 = ${baseM}（改革前末批基准月）`);
+  }
+  for (const locale of ["zh-CN", "zh-Hant", "en"]) {
+    for (const g of Object.values(GROUPS)) {
+      const label = flats[locale][g.labelKey];
+      assert.ok(
+        typeof label === "string" && label.length > 0,
+        `断言 P0-9 失败：${locale} 应含组标签键 ${g.labelKey}（防裸键）`,
+      );
+    }
+  }
+  // ---- P1 七例逐值（推导式逐例注释在案；封顶边界另附双例） ----
+  // 例1 男 1964-12（基准月本身）：n = (1964−1964)×12 + (12−12) = 0 → ceil(0/4) = 0
+  //     → 60 岁 + 0 个月（改革前末批，按原法定 60 周岁整退休）
+  // 例2 男 1965-01：n = (1965−1964)×12 + (1−12) = 1 → ceil(1/4) = 1 → 60 岁 + 1 个月
+  //     （首个延迟批，2025-02 起领——官方对照表首行口径）
+  // 例3 男 1965-04：n = (1965−1964)×12 + (4−12) = 4 → ceil(4/4) = 1 → 60 岁 + 1 个月
+  //     （1965-01–04 同属第 1 个四月出生批——官方对照表「1965年1月至4月 → 60岁1个月」；
+  //      任务底稿草稿值「+2月」与节奏算式不符，独立推导后否决，见汇报偏离登记）
+  // 例4 男 1976-09：n = (1976−1964)×12 + (9−12) = 141 → ceil(141/4) = 36（141/4 = 35.25 进位）
+  //     → 60×12 + 36 = 63 岁 + 0 个月（封顶边界——首批 63 岁整）
+  // 例5 女55 组 1970-09（基准月 1969-12）：n = (1970−1969)×12 + (9−12) = 9
+  //     → ceil(9/4) = 3 → 55 岁 + 3 个月（1970-09–12 同批；任务底稿草稿值「+5月类」
+  //       需 n = 17–20 即 1971-05–08 批，与 1970-09 不符，否决）
+  // 例6 女50 组 1981-01（基准月 1974-12，每 2 个月一批）：n = (1981−1974)×12 + (1−12) = 73
+  //     → ceil(73/2) = 37 → 50×12 + 37 = 53 岁 + 1 个月（任务底稿草稿值「50 岁 + 5 月类」
+  //       需 n = 9–10 即 1975-09/10 批，与 1981-01 不符，否决）
+  // 例7 女50 组 1988-06：n = (1988−1974)×12 + (6−12) = 162 → ceil(162/2) = 81
+  //     → min(81, 60) = 60 → 55 岁 + 0 个月（封顶区——1984-11 及以后出生恒 55 周岁整）
+  const LEGAL_CASES = [
+    { group: "male", y: 1964, m: 12, years: 60, months: 0 },
+    { group: "male", y: 1965, m: 1, years: 60, months: 1 },
+    { group: "male", y: 1965, m: 4, years: 60, months: 1 },
+    { group: "male", y: 1976, m: 9, years: 63, months: 0 },
+    { group: "female55", y: 1970, m: 9, years: 55, months: 3 },
+    { group: "female50", y: 1981, m: 1, years: 53, months: 1 },
+    { group: "female50", y: 1988, m: 6, years: 55, months: 0 },
+  ];
+  for (const c of LEGAL_CASES) {
+    const r = legalAge(c.y, c.m, c.group);
+    assert.ok(r, `断言 P1 前置失败：${c.group} ${c.y}-${c.m} 应在推演域内（返回非 null）`);
+    assert.equal(
+      r.ageYears,
+      c.years,
+      `断言 P1 失败：${c.group} ${c.y}-${String(c.m).padStart(2, "0")} 推演整岁应 = ${c.years}（推导式见 LEGAL_CASES 上方逐例注释）`,
+    );
+    assert.equal(
+      r.ageMonths,
+      c.months,
+      `断言 P1 失败：${c.group} ${c.y}-${String(c.m).padStart(2, "0")} 推演余月应 = ${c.months}（推导式见 LEGAL_CASES 上方逐例注释）`,
+    );
+  }
+  // 封顶边界前一月双例（与例4/例7 合看即封顶起算月的左边界）：
+  // 男 1976-08：n = 144 − 4 = 140 → 140/4 = 35 整除不进位 → ceil = 35 → 62 岁 + 11 个月
+  //   （尚未封顶——封顶自 1976-09 批起；任务底稿「1976-05 后 63 岁封顶」中 1976-05
+  //    n = 137 → ceil(137/4) = 35 → 62 岁 11 个月亦未封顶，草稿边界否决）
+  const malePreCap = legalAge(1976, 8, "male");
+  assert.ok(malePreCap, "断言 P1-附1 前置失败：男 1976-08 应在推演域内");
+  assert.deepEqual(
+    [malePreCap.ageYears, malePreCap.ageMonths],
+    [62, 11],
+    "断言 P1-附1 失败：男 1976-08 应 = 62 岁 11 个月（n=140，ceil(140/4)=35 未封顶——封顶自 1976-09 批起）",
+  );
+  // 女50 组 1984-10：n = 120 − 2 = 118 → ceil(118/2) = 59 → 54 岁 + 11 个月
+  //   （尚未封顶——封顶自 1984-11 批起，n = 119 → ceil = 60）
+  const f50PreCap = legalAge(1984, 10, "female50");
+  assert.ok(f50PreCap, "断言 P1-附2 前置失败：女50 组 1984-10 应在推演域内");
+  assert.deepEqual(
+    [f50PreCap.ageYears, f50PreCap.ageMonths],
+    [54, 11],
+    "断言 P1-附2 失败：女50 组 1984-10 应 = 54 岁 11 个月（n=118，ceil(118/2)=59 未封顶——封顶自 1984-11 批起）",
+  );
+  // ---- P2 弹性窗口（第三条原文：elasticMin = 原法定硬下限；elasticMax = 法定整岁 + 3，
+  //      延迟自本人法定退休年龄起算、原文无目标年龄封顶——任务底稿「不越目标界」表述
+  //      对延迟侧与原文的差异点，按原文实现并登记偏离） ----
+  // 例A 男 1965-01：法定 60 岁 1 个月 → elasticMin = 60（原法定）、elasticMax = 60 + 3 = 63
+  // 例B 男 1990-06：n = (1990−1964)×12 + (6−12) = 306 → ceil(306/4) = 77 → min(77, 36) = 36
+  //   → 法定 63 岁 0 个月（已达目标）→ elasticMin = 60、elasticMax = 63 + 3 = 66
+  //   （法定已达目标 63 后弹性延迟仍可 +3 至 66——第三条「延迟最长不超过三年」以本人
+  //    法定为基准，无目标封顶）
+  // 例C 女50 组 1981-01：法定 53 岁 1 个月 → elasticMin = 50、elasticMax = 53 + 3 = 56
+  const ELASTIC_CASES = [
+    { group: "male", y: 1965, m: 1, min: 60, max: 63 },
+    { group: "male", y: 1990, m: 6, min: 60, max: 66 },
+    { group: "female50", y: 1981, m: 1, min: 50, max: 56 },
+  ];
+  for (const c of ELASTIC_CASES) {
+    const r = legalAge(c.y, c.m, c.group);
+    assert.ok(r, `断言 P2 前置失败：${c.group} ${c.y}-${c.m} 应在推演域内`);
+    assert.equal(
+      r.elasticMin,
+      c.min,
+      `断言 P2 失败：${c.group} ${c.y}-${c.m} elasticMin 应 = ${c.min}（第三条：提前最长 3 年且不低于原法定 ${c.min} 周岁）`,
+    );
+    assert.equal(
+      r.elasticMax,
+      c.max,
+      `断言 P2 失败：${c.group} ${c.y}-${c.m} elasticMax 应 = ${c.max}（第三条：延迟最长不超过 3 年，自本人法定退休年龄起算）`,
+    );
+  }
+  // ---- P3 域外 null ----
+  assert.equal(
+    legalAge(1964, 11, "male"),
+    null,
+    "断言 P3-1 失败：男 1964-11（早于基准月 1964-12）应返回 null（改革前无渐进表）",
+  );
+  assert.equal(
+    legalAge(1969, 11, "female55"),
+    null,
+    "断言 P3-2 失败：女55 组 1969-11（早于基准月 1969-12）应返回 null（改革前无渐进表）",
+  );
+  assert.equal(
+    legalAge(1974, 11, "female50"),
+    null,
+    "断言 P3-3 失败：女50 组 1974-11（早于基准月 1974-12）应返回 null（改革前无渐进表）",
+  );
+  assert.equal(
+    legalAge(2100, 1, "male"),
+    null,
+    "断言 P3-4 失败：男 2100-01（超出推演表尾 2099-12）应返回 null（本世纪日历边界）",
+  );
+  assert.equal(legalAge(1980, 0, "male"), null, "断言 P3-5 失败：出生月 0 应返回 null（防御性域校验）");
+  assert.equal(legalAge(1980, 13, "male"), null, "断言 P3-6 失败：出生月 13 应返回 null（防御性域校验）");
+
   cleanup();
   console.log(
-    "[check-data] 十五组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）+ 对账算例（N：结构在册 / 覆写键集 / 夹具纪律 / 接线存在性）+ 计发月数全表（O：键集连续 / 五档抽样）",
+    "[check-data] 十六组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）+ 对账算例（N：结构在册 / 覆写键集 / 夹具纪律 / 接线存在性）+ 计发月数全表（O：键集连续 / 五档抽样）+ 延迟退休推演（P：元数据自洽 / 七例逐值 / 封顶边界 / 弹性窗口 / 域外 null）",
   );
 } catch (e) {
   cleanup();
