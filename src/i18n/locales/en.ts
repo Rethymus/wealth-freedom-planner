@@ -521,7 +521,7 @@ const en = {
   },
   pension: {
     formulaNote:
-      "Simplified two-tier formula: basic pension ≈ (average wage × contribution base index) ÷ 2 × years × 1%; individual account = balance ÷ months divisor. No year-by-year wage growth assumed (see the disclaimer below).",
+      "Simplified two-tier formula: basic pension ≈ (average wage + average wage × contribution index) ÷ 2 × years × 1%; individual account = balance compounded at the future crediting rate (default 2%/yr, editable) until retirement ÷ months divisor. No year-by-year wage growth assumed; official historical rates 2016–2025 in the data ledger; excludes future contributions and in-drawdown interest (see the disclaimer below).",
     currentAge: "Current age",
     currentAgeTooltip:
       "Used to estimate the years until retirement; a years-to-retirement estimate only, and not a commitment of any social-insurance benefits.",
@@ -547,6 +547,11 @@ const en = {
     accountBalance: "Estimated individual account balance",
     accountBalanceTooltip:
       "Your current estimate of the “pension insurance individual account balance”; look it up in the electronic social security card or your local social-insurance app and enter it here.",
+    // P22-A3 individual-account crediting rate (future-years assumption, percentage
+    // points; official history summary carried in the tip)
+    accountRate: "Future crediting rate",
+    accountRateTooltip:
+      "Annual crediting-rate assumption for the individual account (applied to all not-yet-published years). Official history: 2016=8.31%, 2017=7.12%, 2018=8.29%, 2019=7.61%, 2020=6.04%, 2021=6.69%, 2022=6.12%, 2023=3.97%, 2024=2.62%, 2025=1.50%; the 2026 value awaits the annual MOHRSS / Ministry of Finance notice. Future years compound at this rate until retirement; pre-2016 years (provinces referenced ~2–3% deposit rates) and unpublished years use the same default. Historical rates do not enter the calculation — the balance you enter already includes historical accrual; the model does not rebuild history.",
     avgWage: "Average wage (benefit-computation basis)",
     avgWageTooltip:
       "The “previous year's average wage” in the basic pension formula; the default is an urban non-private-sector anchor — a different basis from provinces' annually published pension computation bases, so estimates may run high (see the attached note).",

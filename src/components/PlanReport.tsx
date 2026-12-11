@@ -178,6 +178,9 @@ export async function assemblePlanReport(t: Translate): Promise<PlanReportData> 
         { label: t("pension.contribYears"), value: years(s.pensionInputs.contribYears) },
         { label: t("pension.contribIndex"), value: formatNumber(s.pensionInputs.contribIndex, 2) },
         { label: t("pension.accountBalance"), value: money(s.pensionInputs.accountBalance) },
+        // P22-A3：未来记账利率（百分点，默认 2）——数值经 spread 随 pension 切片自动
+        // 进入 calcLifecycle 现算（snapshot 读取面，无独立依赖登记项）
+        { label: t("pension.accountRate"), value: pct(s.pensionInputs.accountRatePct) },
         { label: t("pension.avgWage"), value: money(s.pensionInputs.avgMonthlyWage) },
         {
           label: t("pension.monthsDivisor"),

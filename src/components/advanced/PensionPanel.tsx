@@ -2,7 +2,8 @@
  * ⑦ 社保养老金：简化两层公式（基础养老金 + 个人账户）估算退休后月养老金，
  * 并给出「调整后参考线」——月开销中被养老金覆盖的部分不再需要本金支撑。
  * 口径（契约 estimate_pension，见 src/wasm/bridge.ts）：输入复用基础参数卡当前值
- * 组合调用；社平工资与缴费指数不做增长假设；账户余额不做未来增值假设。
+ * 组合调用；社平工资与缴费指数不做增长假设；账户余额按未来记账利率
+ * （pension.accountRatePct 字段，默认 2%/年、可改）复利至退休（P22-A3）。
  * 简化估算，不构成社保咨询（面板内固定免责文案）。
  * 文案经 react-i18next 三语化。
  */
@@ -336,6 +337,19 @@ export default function PensionPanel() {
                     prefix={symbol}
                     suffix={displayCode === "CNY" ? t("units.yuan") : undefined}
                     convertRate={rate}
+                  />
+                  {/* P22-A3 个人账户记账利率：未来年份按此假设复利（百分点，默认 2）；
+                      提交帧经 spread 自动携带（calcPension → estimate_pension），历史
+                      官方利率摘要随 FieldTip 携带（当前锚下历史段不进算路，见数据层注） */}
+                  <NumberField
+                    xs={12}
+                    md={12}
+                    label={t("pension.accountRate")}
+                    tooltip={t("pension.accountRateTooltip")}
+                    value={pensionInputs.accountRatePct}
+                    onChange={(v) => setPensionInputs({ accountRatePct: v })}
+                    limit={LIMITS.accountRatePct}
+                    suffix="%"
                   />
                 </>
               )}

@@ -612,6 +612,20 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.15 P22-A3 收口（2026-12-11）：个人账户记账利率接入（spec 先行 + Rust 增值块 + share v9 + 13 锚点重推导）
+
+**改动提交**：本节随批提交。两段式（设计批产出 `docs/p22a3-spec.md` 主会话终审批准 → 施工子代理按 spec 执行，20 文件 +507/−83）。**施工子代理独立推导纠正 spec 手算错两处**（裁定 A：realPensionSum 折现因子 4.9591→4.95902369 精确值，差 2.97≫容差，旧锚同因子反证；裁定 B：ΔA₆₀ 两路同增不变 −5,779,062.96，spec 误加单路增量被自身 ★ 端点对反证）——「推导在先、实跑核对、不一致停下排查」纪律第二批实证。
+
+**语义（spec §2 终审批准）**：个人账户增值 = 余额 ×(1+未来记账利率/100)^距退休年数（Rust Decimal checked_powi 链）；未来利率默认 2% 用户可调 [0,10]（校验序末位档）；**否决「社平增速−1.5pp 联动」**（模型无该参数，联动波及面放大一个数量级）；历史利率表 2016–2025 十值入数据层承载数据完整性（当前锚年 2026 下结构性不进算路——标量幂精确）；2016 前同走缺省 2%；简化声明三条（不含未来缴费增量/领取段利息/待遇上调）。share **v9**（pension 切片 +accountRatePct 严格键；v8 及更早一次性失效——「发送方所见=接收方所得」：不入载荷则接收方按零增值口径失真）。
+
+**波及面核验（全绿）**：13 处 ★ 锚引擎实跑 = spec 手算 = 落库（主会话独立复算 L1 3,133.89 一致）；spec 未登记的字面量直写锚补齐重推导（L5① 终值、L11-G 五锚——「不得静默变化」红线审计）；L7/L8/L10/L12/L11-F 实证零影响；wasm-smoke 23→27（+growth 块 4 断言，alias 双名一义锁定）；check-param-sync 14 行零变化；cargo test 61/61；functional 94/94；motion 49/49；zero-scroll quick 90+60。
+
+**裁定登记（13 项偏离择要）**：① share v6→v9（spec 版本号基于过期状态，按现行 v8 顺延）；② check-data「组 P」被 P22-A2 占用顺延组 Q；③ serde alias 使 Rust 主键 futureRatePct 与 TS 契约名 accountRatePct 两名一义（无 alias 则用户路径被 serde 静默忽略）；④ wasm +2,214 B 超 2 KB 软红线 166 B（循环变体实测更大，2MB 硬线裕量充足）；⑤ 一次终局 build 在 share 版本 bump 下不可免（stale dist 使存档情景 60 组必然红）——行为门禁三件套遂在 fresh dist 上全绿；⑥ spec「溢出断言」经校验域分析结构性不可达，改为校验域上沿 + f64 闭式对拍 1e-9。
+
+**门禁状态**：终版产物全量 --full 390 组见 `tmp-sweepdrv/check-all-p22a3.log`（主会话终验）；cargo test 61/61；smoke 27/27；share v9 全过。Mimosa 批终态树深扫 **0 发现**，seal `sha256:ad8b8519a4d6adbc9fff1bb34747c178ef330c7544ac53454f95fb9e3d1f4a44`（scanId `scan-2026-12-11T11-43-37.734Z-7cc8d5b7ad50`；seal 链续：P22-A2 已提交树 `d2a86d42…` → P22-A3 终态树 `ad8b8519…`）。dist 1,690,481 B 余 309,519 B（Rust +2,214 / TS +3,249）。
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。

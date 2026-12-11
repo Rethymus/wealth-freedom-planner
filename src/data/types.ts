@@ -43,6 +43,8 @@ export interface InputLimits {
   engel: NumberInputLimit;
   /** 缴费基数指数（小数形式，0–10） */
   contribIndex: NumberInputLimit;
+  /** 未来记账利率（百分点，0–10；P22-A3 个人账户记账利率字段） */
+  accountRatePct: NumberInputLimit;
   /** 支取策略带参数（百分点，0–100；四个带参数 + 支出地板共用） */
   strategyPct: NumberInputLimit;
   /** 支取策略支出上限（百分点，0–1000） */

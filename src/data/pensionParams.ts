@@ -237,6 +237,62 @@ export const PENSION_WAGE_SOURCE_NOTE =
   "（2025 年各省约 1%–3%）低于工资涨幅，按本锚点估算的结果因此偏高，" +
   "请按当地人社部门公布的计发基数修改。简化估算，不构成社保咨询。";
 
+/**
+ * @data-meta
+ *   CHECKED_AT: 2026-12-11   // PE3 采值轮：2016–2024 双开源仓库逐值交叉 + 年度文号（p22-research 备忘录 §3）；2025 = 1.50 执行口径再抽核（多家独立媒体转载一致，部级原文待补）
+ *   NEXT_DUE: 2027-07        // 人社部、财政部年度通知发布窗口（约年中公布上年度记账利率），届时补采 2026 年度值
+ *   SOURCE_TYPE: official
+ *   EXPIRY: PE3=L1（年度发布制——发布机制 = 人社部、财政部年度通知，2017-04《统一和规范职工养老保险个人账户记账利率办法》确立；判据类别见 research-p11-data-audit §3）
+ *   SOURCE:
+ *     - 2016–2024：gogodo/yanglaojisuan account-rates.ts 与 ZnS77/fire-calculator
+ *       docs/养老金规则.md 两独立开源仓库逐值交叉一致且逐年带文号（人社部、财政部
+ *       年度通知：2016=8.31/2017=7.12/2018=8.29/2019=7.61/2020=6.04/2021=6.69/
+ *       2022=6.12/2023=3.97/2024=2.62）；FDU-INS 表 2016=8.51% 与双源矛盾，不采
+ *     - 2025 = 1.50：执行口径单点（2026-01 多家独立媒体转载一致；中置信——
+ *       部级原文复核前不参与任何算路，见 rateAt 注）
+ */
+/** 个人账户记账利率官方历史表（键 = 日历年，值 = 百分数如 8.31）。
+ * 全国统一记账利率自 2016 年起由人社部、财政部逐年公布（此前各省参考一年期存款
+ * 利率约 2%–3%，无全国表）。表存百分数数值不存小数——与 nominalReturnPct 等
+ * 既有百分点字段族口径一致，换算只在 rateAt / Rust 消费点做一次。
+ * 锚定裁定（P22-A3 §2.2）：利率路径按日历年锚定，锚年 = PENSION_RATE_ANCHOR_YEAR；
+ * 增值窗口 = 锚年+1 … 锚年+n（n = yearsToRetire ≥ 1）→ 历史表域 [2016, 2025] 与
+ * 窗口 [2027, +∞) 交集为空——历史值在当前锚下结构性不进算路（用户填的是已计入
+ * 历史增值的当前余额，模型不重建历史）。表尾越贴近当前年，「窗口年份全落未发布段」
+ * 的标量精确性前提越稳；PE3 NEXT_DUE 注释显式声明：表内新增未来年份值不改变任何
+ * 算路（锚年推进触碰表尾新值时需把「逐年利率向量」入契约，P22-B/P23 候选扩展）。 */
+export const ACCOUNT_CREDIT_RATES: Readonly<Record<number, number>> = {
+  2016: 8.31,
+  2017: 7.12,
+  2018: 8.29,
+  2019: 7.61,
+  2020: 6.04,
+  2021: 6.69,
+  2022: 6.12,
+  2023: 3.97,
+  2024: 2.62,
+  2025: 1.5,
+};
+
+/** 利率窗口锚年（工程锚，@data-meta 随 PE3 年度轮维护）。禁止 Date.now()——全仓
+ * 确定性铁律（逐字节可复现断言族）下，动态时钟会让全部锚点随日历漂移。 */
+export const PENSION_RATE_ANCHOR_YEAR = 2026;
+
+/** 未来记账利率缺省值（百分点）——「未来年份 / 制度前年份 / 未发布年份」三段共用的
+ * 单一假设（§2.4 总域裁定）。取值依据：2024 实际 2.62 / 2025 实际 1.50 的中枢 ≈ 2；
+ * 行业共识低值带 1.5%–2.5%（p22-research 备忘录 §3）。 */
+export const PENSION_DEFAULT_ACCOUNT_RATE_PCT = 2;
+
+/** 记账利率取值（总域纯函数，P22-A3 §2.4）：year ∈ [2016, 2025] 查官方历史表；
+ * year ≤ 2015（制度前——全国统一记账利率 2016 年才逐年公布，此前各省参考存款利率
+ * 约 2%–3%，与缺省同量级）与 year ≥ 2026（未发布段）一律返回未来缺省 2。
+ * 当前锚下 ≤2015 与 ≥2026 之外的历史段在算路中结构性不可达（§2.2 证明），本函数
+ * 供 tooltip 摘要 / 数据台账 / 单测引用与未来「逐年利率向量」契约扩展复用。 */
+export function rateAt(year: number): number {
+  const historical = ACCOUNT_CREDIT_RATES[year];
+  return historical ?? PENSION_DEFAULT_ACCOUNT_RATE_PCT;
+}
+
 /** 社保养老金面板输入（业务切片，分享链接可携带；乘数与附加预留取自基础参数卡当前值） */
 export interface PensionInputs {
   /** 当前年龄（16–70，整数） */
@@ -255,6 +311,9 @@ export interface PensionInputs {
   contribIndex: number;
   /** 个人账户余额估计（元；可在电子社保卡/当地社保 App 查询） */
   accountBalance: number;
+  /** 未来记账利率假设（百分点，[0, 10]，默认 2）；应用于全部未发布年份——历史官方值
+   * 见 ACCOUNT_CREDIT_RATES，当前锚下不进算路（pensionParams.ts §2.2 裁定注） */
+  accountRatePct: number;
   /** 计发口径社会平均工资（元/月；默认取 PENSION_AVG_WAGE_ANCHOR_CNY） */
   avgMonthlyWage: number;
   /** 计发月数（默认按 PENSION_MONTHS_TABLE 随退休年龄联动，手动修改即解除） */

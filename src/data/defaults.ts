@@ -21,6 +21,7 @@ import type {
 } from "../wasm/bridge";
 import {
   PENSION_AVG_WAGE_ANCHOR_CNY,
+  PENSION_DEFAULT_ACCOUNT_RATE_PCT,
   PENSION_MONTHS_TABLE,
 } from "./pensionParams";
 import { TAX_TABLES } from "./taxTables";
@@ -71,6 +72,9 @@ export const LIMITS: InputLimits = {
   engel: { min: 0, max: 1, step: 0.01, precision: 2 },
   /** 缴费基数指数（小数：0.6 ≈ 社平 60% 口径） */
   contribIndex: { min: 0, max: 10, step: 0.05, precision: 2 },
+  /** 未来记账利率（百分点，P22-A3：契约 [0, 10]；上沿取历史最大值 8.31 之上留余量，
+   * 与 contrib_index 域宽惯例一致；精度 2 可承载历史精度如 2.62） */
+  accountRatePct: { min: 0, max: 10, step: 0.1, precision: 2 },
   /** 支取策略带参数（百分点，契约 [0,100]；四个带参数 + 支出地板共用） */
   strategyPct: { min: 0, max: 100, step: 1, precision: 0 },
   /** 支取策略支出上限（百分点，契约 [0,1000]） */
@@ -192,6 +196,9 @@ export const PENSION_DEFAULTS: PensionInputs = {
   contribYears: 30,
   contribIndex: 0.6, // 多数省份缴费基数下限口径（≈ 按社平 60% 缴费）
   accountBalance: 50000,
+  // 未来记账利率假设（百分点，P22-A3）：应用于全部未发布年份；2024/2025 实际值
+  // （2.62/1.50）中枢 ≈ 2，与 p22-research 备忘录 §3 行业共识低值带 1.5%–2.5% 对齐
+  accountRatePct: PENSION_DEFAULT_ACCOUNT_RATE_PCT,
   avgMonthlyWage: PENSION_AVG_WAGE_ANCHOR_CNY,
   monthsDivisor: PENSION_MONTHS_TABLE[60],
 };

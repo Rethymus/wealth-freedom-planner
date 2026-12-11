@@ -33,6 +33,12 @@ import type { LifeEventInput } from "./finance";
 const MAX_LIFE_EVENTS = 20;
 
 /** 分享链接版本（切片形状或字段语义变更时递增；解码端仅接受当前版本）。
+ * v9：pension 切片新增 accountRatePct（P22-A3 个人账户记账利率——未来年份假设利率，
+ *   百分点、数据层默认 2；不入载荷则接收方个人账户养老金按旧零增值口径失真，发送方
+ *   所见 ≠ 接收方所得，违反本文件纪律）。解码端严格数值校验（numSlice 缺键即整体
+ *   null，禁止部分恢复——v4 键清单同款纪律）；v8 及更早链接与情景库存档一次性失效，
+ *   需重新生成/重存——延续 v1→…→v8 既有决策（形状变更即递增、版本单点闸自动承载、
+ *   无迁移代码）；
  * v8：ShareState 新增四键 portfolioEnabled / portfolioWeightsPct / portfolioCorrPct /
  *   drawdownTolerancePct（P12 组合构建器新业务输入面——权重/相关矩阵/回撤容忍阈值；
  *   不入载荷则接收方 MC 输入失真（发送方组合应用值不同步），违反「发送方所见 =
@@ -74,7 +80,7 @@ const MAX_LIFE_EVENTS = 20;
  * 链接一次性失效，需重新生成分享链接——延续 v1 → v2 升级的既有决策，见本注释先例）；
  * v2：pension.monthsDivisor 编码值改为「联动态取面板所见表值」（effectiveMonthsDivisor
  * 口径），发送方所见与接收方所得一致；v1 链接按损坏处理（静默回落默认 + 提示） */
-export const SHARE_LINK_VERSION = 8;
+export const SHARE_LINK_VERSION = 9;
 
 /** hash 前缀（#s=<payload>） */
 const HASH_PREFIX = "#s=";
@@ -318,7 +324,8 @@ export function decodeShareState(hash: string): DecodeResult | null {
   const progress = obj["progressCurrentAssets"];
   const pension = numSlice(
     sliceOf(obj, "pension") ?? {},
-    ["currentAge", "retireAge", "targetRetireAge", "contribYears", "contribIndex", "accountBalance", "avgMonthlyWage", "monthsDivisor"], // v4：+targetRetireAge（同上）
+    // v9：+accountRatePct（P22-A3 记账利率；缺任一键 → 整体 null，禁止部分恢复）
+    ["currentAge", "retireAge", "targetRetireAge", "contribYears", "contribIndex", "accountBalance", "avgMonthlyWage", "monthsDivisor", "accountRatePct"], // v4：+targetRetireAge（同上）
   );
   // ---- P9 v5：lifeEvents 必填键解码（§6.3-3）----
   // 缺键 / 非数组 / 条数 > 20 → 整体 null；逐条校验（违反任一 → 整体 null，禁止部分恢复）：

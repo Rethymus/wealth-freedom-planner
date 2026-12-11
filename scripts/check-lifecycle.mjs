@@ -138,7 +138,7 @@ const SCENARIO_OVERRIDES = {
   ACCUMULATION_DEFAULTS: {},
   PENSION_DEFAULTS: {
     // 算例①/⑦ 的手算锚：社平工资 10,343（docs/research-p8-cases §1 逐行对表口径——
-    // L1 pensionMonthly 2,842.03、桥接备资 1,435,200 等全部期望值按它独立推导）。
+    // L1 pensionMonthly 3,133.89、桥接备资 1,435,200 等全部期望值按它独立推导）。
     // 产品锚点已随 2025 年度工资更新至 10,787（src/data/pensionParams.ts
     // PENSION_AVG_WAGE_ANCHOR_CNY）；需要产品默认态的用例（L11-D/G）直接取
     // productDefaults，不经本覆写——两条输入线并存、互不污染。
@@ -212,10 +212,12 @@ function ok(cond, label) {
 try {
   // =========================================================================
   // L1（算例①）：提前退休未领养老金——两段年度行连续性（§3.1）
-  // 独立推导：基础 = (10343+10343×0.6)÷2×30÷100 = 2482.32；账户 = 50000÷139 =
-  // 359.71；月养老金 = 2842.03、年额 = 34104.36；期初 = 两段真实总需 1,706,225.60
+  // 独立推导（P22-A3 增值口径重推导，p22a3-spec §3.1）：基础 = (10343+10343×0.6)÷2×
+  // 30÷100 = 2482.32；账户 = 50000×1.02³⁰÷139 = 651.57（投影余额 90,568.0792）；
+  // 月养老金 = 3133.89、年额 = 37606.68；期初 = 两段真实总需 1,706,225.60
   // （README.md:86 锚点：桥接 1,435,200.00 + 领取后 271,025.60，一次性预留含在期初、
-  // 单次计入）；桥接闭式 A_30 = 3,559,230.95；终值闭式 = 10,282,865.09（双路一致）。
+  // 单次计入）；桥接闭式 A_30 = 3,559,230.95；终值闭式 = 10,496,531.37（双路一致，
+  // 旧零增值口径 10,282,865.09 + 年金增量 213,666.28）。
   // =========================================================================
   {
     const input = {
@@ -250,7 +252,7 @@ try {
       assert.equal(row.events.length, 0, `L1 第 ${t} 行 events 恒空`);
       assert.equal(row.age, 29 + t, `L1 行首年龄 = currentAge + t − 1（第 ${t} 行）`);
       const living = 35880 * Math.pow(1.02, t);
-      near(row.withdrawal, t >= 31 ? living - 34104.36 : living, 0.01, `L1③ 第 ${t} 行${t >= 31 ? "净支取 = 生活费 − 年养老金" : "生活费全额支取"}`);
+      near(row.withdrawal, t >= 31 ? living - 37606.68 : living, 0.01, `L1③ 第 ${t} 行${t >= 31 ? "净支取 = 生活费 − 年养老金" : "生活费全额支取"}`);
     }
     ok(!rows.slice(0, 30).some((r) => r.pensionStart), "L1③ 行 1–30 pensionStart 恒 false");
     ok(rows[30].pensionStart, "L1③ pensionStart 恰挂第 31 行");
@@ -258,19 +260,20 @@ try {
     // 跨段连续：第 30 行期末 = 第 31 行期初（全精度恒等——无重置、无一次性预留二次计入）
     assert.equal(rows[30].openingAssets, rows[29].closingAssets, "L1② 第 30↔31 行跨段连续");
     near(rows[29].closingAssets, anchorOf("L1", "closingAssets", { row: 30 }), 0.01, "L2 表 桥接末行 A_30");
-    near(rows[30].withdrawal, 66291.49 - 34104.36, 0.01, "L1③ 第 31 行净支取 = 生活费 − 年养老金");
-    near(rows[30].closingAssets, 3687209.22, 0.01, "L1 表 养老金首行 A_31");
-    // ④ 全 60 行 closing > 0 且逐年增量 ≥ 40,182.55（含期初→第 1 年段）
+    near(rows[30].withdrawal, 66291.49 - 37606.68, 0.01, "L1③ 第 31 行净支取 = 生活费 − 年养老金");
+    near(rows[30].closingAssets, 3690711.54, 0.01, "L1 表 养老金首行 A_31");
+    // ④ 全 60 行 closing > 0 且逐年增量 ≥ 40,182.55（含期初→第 1 年段；P22-A3 实跑复核：
+    // 最小增量仍落桥接/积累段、与领取段年金零耦合，实测 = 40,182.55 与下限同值，方向安全）
     ok(rows.every((r) => r.closingAssets > 0), "L1④ 全 60 行 closing > 0");
     let minGrow = rows[0].closingAssets - input.accum.currentAssets;
     for (let i = 1; i < rows.length; i++) {
       minGrow = Math.min(minGrow, rows[i].closingAssets - rows[i - 1].closingAssets);
     }
     ok(minGrow >= 40182.55 - 0.01, `L1④ 逐年最小增量 ≥ 40,182.55（实测 ${minGrow.toFixed(2)}）`);
-    // ⑤ A_60 = 10,282,865.09 ± 0.01（递推 = 闭式双路一致）
-    near(rows[59].closingAssets, 10282865.09, 0.01, "L1⑤ 终值 A_60");
+    // ⑤ A_60 = 10,496,531.37 ± 0.01（递推 = 闭式双路一致；P22-A3 旧值 10,282,865.09）
+    near(rows[59].closingAssets, 10496531.37, 0.01, "L1⑤ 终值 A_60");
     console.log(
-      `[check-lifecycle] L1 通过：bridgeYears=30、A_30=3,559,230.95、A_60=10,282,865.09、fiFirstYear=0、pensionStart@31（${(performance.now() - t0).toFixed(1)} ms）`,
+      `[check-lifecycle] L1 通过：bridgeYears=30、A_30=3,559,230.95、A_60=10,496,531.37、fiFirstYear=0、pensionStart@31（${(performance.now() - t0).toFixed(1)} ms）`,
     );
   }
 
@@ -457,7 +460,8 @@ try {
 
   // =========================================================================
   // L5（算例⑤）：长寿命（60 行行数边界与确定性性能预算）（§3.5）
-  // 输入 A = L1 同参（复用期望 10,282,865.09）；输入 B 无养老金单段支取：
+  // 输入 A = L1 同参（复用期望 10,496,531.37——P22-A3 增值口径随 L1 同步重推导）；
+  // 输入 B 无养老金单段支取：
   // 闭式 R_60 = 1,463,904 − 28,704×1.024510^60 = 1,341,185.64 → A_60 = 4,400,471.38。
   // =========================================================================
   {
@@ -476,7 +480,7 @@ try {
     // ① 两输入 rows.length 恰 = 60，行号 1..60 无缺行、无重复，末行行首年龄 = 89
     assert.equal(resA.data.timeline.length, 60, "L5① 输入 A 60 行");
     assert.equal(resA.data.timeline[59].age, 89, "L5① 末行行首年龄 89");
-    near(resA.data.timeline[59].closingAssets, 10282865.09, 0.01, "L5① 输入 A 终值（复用 L1）");
+    near(resA.data.timeline[59].closingAssets, 10496531.37, 0.01, "L5① 输入 A 终值（复用 L1；P22-A3 旧值 10,282,865.09）");
     // 输入 B：pension contribYears = 0、accountBalance = 0（合法输入域）→ pensionMonthly = 0
     const inputB = {
       base,
@@ -815,8 +819,8 @@ try {
   //   fiFirstYear = 19（行 19 名义 2,392,491.85 ≥ 上行目标 2,382,177.63）；行 13 名义
   //   1,657,834.51 ≥ 基期名义目标 1,635,200 但判定必须未达标（名义错觉反例硬断言——
   //   实际购买力 1,281,560 仅达底线 78.4%，误用将提前 6 行误报）。
-  //   注：行 31–40 为领取段净支取（34,104.36/1.02^t 实口径递减）→ 线性断言域限于
-  //   工作段 t ≤ workEnd = 30（research §5 表断言行均 ≤ 19，同域）。
+  //   注：行 31–40 为领取段净支取（37,606.68/1.02^t 实口径递减——P22-A3 年金 3,133.89×12，
+  //   旧 34,104.36）→ 线性断言域限于工作段 t ≤ workEnd = 30（research §5 表断言行均 ≤ 19，同域）。
   // B（实口径恒值域）：p8 §3.4 输入 A 同形（A₀ 1,435,200 / 月收入 0 / r = i = 2 /
   //   targetRetireAge 30 → base 2.0/2.0 乘数族错误分支 → pensionMonthly 0 → 支取 =
   //   生活费全额）→ realWithdrawal = 35,880 恒值；minLiving 缺省 35,880 →
@@ -908,15 +912,18 @@ try {
     // 用产品真实默认值（不抄夹具——夹具的 avgMonthlyWage 已漂移，见上方登记）：
     // PENSION_DEFAULTS 30 岁 / 60 岁领、缴费 30 年、指数 0.6、账户 5 万、社平锚点 10,787；
     // ACCUMULATION_DEFAULTS 40 年。workEnd = yearsToRetire = 30，支取域 = 第 31–40 行。
-    // 独立推导：基础养老金 = 10,787 × (1 + 0.6) ÷ 2 × 30 × 1% = 2,588.88；个人账户 =
-    // 50,000 ÷ 139 = 359.71；月养老金 = 2,948.59（2 位小数）→ 年额 P = 35,383.08。
+    // 独立推导（P22-A3 增值口径重推导）：基础养老金 = 10,787 × (1 + 0.6) ÷ 2 × 30 × 1% =
+    // 2,588.88；个人账户 = 50,000 × 1.02³⁰ ÷ 139 = 651.57（投影余额 90,568.0792）；
+    // 月养老金 = 3,240.45（2 位小数）→ 年额 P = 38,885.40（P22-A3 旧值 35,383.08）。
     // 领取段 withdrawal = 生活费 − P（名义净额），故逐行
     //   realWithdrawal_t + realPension_t = (living_t − P) ÷ 1.02^t + P ÷ 1.02^t = 35,880，
     // 即每个领取年的实际购买力恰等于最低生活线。P > 0 时单看净额支取必 < 35,880——
     // 线上默认态曾显示「达标率 0%、累计缺口 ¥175,465.53」，而
-    //   Σ_{t=31..40} P ÷ 1.02^t = 35,383.08 × 4.9591 = 175,465.53（精确到分）。
+    //   Σ_{t=31..40} P ÷ 1.02^t = 38,885.40 × 4.95902369 = 192,833.62（精确到分；
+    //   p22a3-spec 手算 192,836.59 系因子误圆整 4.9591，旧锚 35,383.08×4.95902369 =
+    //   175,465.53 同因子反证）。
     // 期望：metShare = 1、gap = 0；realPension 逐行 = P ÷ 1.02^t（同序连乘）；域内
-    // realPension 合计 ≈ 175,465.53；变体 minLiving = 40,000 → metShare = 0、
+    // realPension 合计 ≈ 192,833.62；变体 minLiving = 40,000 → metShare = 0、
     // gap = 10 × (40,000 − 35,880) = 41,200。
     const resD = await calcLifecycle(mkInput({ pension: productDefaults.PENSION_DEFAULTS, accum: productDefaults.ACCUMULATION_DEFAULTS }));
     assert.equal(resD.ok, true, "L11-D 前置：默认输入应成功");
@@ -941,7 +948,7 @@ try {
         ok(row.realWithdrawal < 35880, `L11-D 行 ${t} 单看净额支取 < 35,880（H-01 成立前提）`);
         sum += row.realPension;
       }
-      near(sum, anchorOf("L11D", "realPensionSum"), 0.5, "L11-D 域内养老金实际值合计 ≈ 175,465.53（修复前被误报为缺口）");
+      near(sum, anchorOf("L11D", "realPensionSum"), 0.5, "L11-D 域内养老金实际值合计 ≈ 192,833.62（修复前被误报为缺口；P22-A3 旧值 175,465.53）");
     }
     const resD40k = await calcLifecycle(
       mkInput({ pension: productDefaults.PENSION_DEFAULTS, accum: productDefaults.ACCUMULATION_DEFAULTS, opts: { minLivingAnnual: 40000 } }),
@@ -1059,17 +1066,19 @@ try {
     }
     // ---- L11-G 真实引擎对照「输入恶化 → 读数变差」（H-05；wasm 真二进制）----
     // 默认输入读 100% / 0（L11-D）；把计划改到会耗尽：资产 5 万、月收入 = 月开销（30 年零
-    // 储蓄，资产只按 1.045/1.02 的实口径增长）。独立推导（实口径）：R₃₀ = 50,000 ×
-    // (1.045/1.02)^30 = 103,384.06；领取段 w_t = 35,880 − 35,383.08/1.02^t → 第 31–36 年
-    // 付得起，第 37 年可动用 7,323.69 ＋ 养老金实际值 17,005.50 = 24,329.18 ＜ 35,880 →
-    // 耗尽于第 37 年；其后 3 年只剩养老金。闭式锚：达标 6/10 = 60%、缺口 70,148.96。
+    // 储蓄，资产只按 1.045/1.02 的实口径增长）。独立推导（实口径；P22-A3 年金 38,885.40
+    // 重推导，p22a3-spec 未登记本算例、由红线「锚点不静默变化」审计补齐）：R₃₀ = 50,000 ×
+    // (1.045/1.02)^30 = 103,384.06；领取段 w_t = 35,880 − 38,885.40/1.02^t → 第 31–37 年
+    // 付得起，第 38 年可动用 1,995.18 ＋ 养老金实际值 18,322.30 = 20,317.48 ＜ 35,880 →
+    // 耗尽于第 38 年（旧口径 37 年）；其后 2 年只剩养老金。闭式锚：达标 7/10 = 70%、
+    // 缺口 51,748.66（旧口径 6/10 = 60%、70,148.96）。
     {
       const resG = await calcLifecycle(
         mkInput({ accum: { ...productDefaults.ACCUMULATION_DEFAULTS, currentAssets: 50000, monthlyIncome: 2990 }, pension: productDefaults.PENSION_DEFAULTS }),
       );
       assert.equal(resG.ok, true, "L11-G 前置：耗尽计划应成功");
       const PG = resG.data.summary.pensionMonthly * 12;
-      assert.equal(resG.data.summary.depletedYear, 37, "L11-G 耗尽年应 = 37");
+      assert.equal(resG.data.summary.depletedYear, 38, "L11-G 耗尽年应 = 38（P22-A3 旧值 37）");
       const g = 1.045 / 1.02;
       let R = 50000 * Math.pow(g, 30);
       let gapExp = 0;
@@ -1089,15 +1098,15 @@ try {
           }
         } else gapExp += 35880 - pensionReal;
       }
-      assert.equal(depExp, 37, "L11-G 闭式耗尽年 = 37");
-      assert.equal(metExp, 6, "L11-G 闭式达标年数 = 6");
-      near(gapExp, 70148.96, 0.005, "L11-G 闭式缺口与锚 70,148.96 一致");
+      assert.equal(depExp, 38, "L11-G 闭式耗尽年 = 38");
+      assert.equal(metExp, 7, "L11-G 闭式达标年数 = 7");
+      near(gapExp, 51748.66, 0.005, "L11-G 闭式缺口与锚 51,748.66 一致（P22-A3 旧锚 70,148.96）");
       const rowsG = resG.data.timeline;
-      near(rowsG[36].realFunded, 24329.18, 0.01, "L11-G 耗尽行 realFunded = 7,323.69 ＋ 17,005.50");
-      ok(rowsG.slice(37).every((r, k) => Math.abs(r.realFunded - PG / Math.pow(1.02, 38 + k)) < 0.01), "L11-G 其后 3 行 realFunded = 养老金实际值");
+      near(rowsG[37].realFunded, 20317.48, 0.01, "L11-G 耗尽行 realFunded = 1,995.18 ＋ 18,322.30");
+      ok(rowsG.slice(38).every((r, k) => Math.abs(r.realFunded - PG / Math.pow(1.02, 39 + k)) < 0.01), "L11-G 其后 2 行 realFunded = 养老金实际值");
       const ppG = resG.data.summary.purchasingPower;
       assert.equal(ppG.withdrawalYears, 10, "L11-G withdrawalYears 应 = 10（第 31–40 行）");
-      assert.equal(ppG.metShare, 0.6, "L11-G metShare 应 = 6/10 = 60%（修复前 100%）");
+      assert.equal(ppG.metShare, 0.7, "L11-G metShare 应 = 7/10 = 70%（修复前 100%；P22-A3 旧值 60%）");
       near(ppG.cumulativeGap, gapExp, 0.01, "L11-G gap = 闭式值（修复前 0）");
       const resG0 = await calcLifecycle(mkInput({ pension: productDefaults.PENSION_DEFAULTS, accum: productDefaults.ACCUMULATION_DEFAULTS }));
       const ppG0 = resG0.data.summary.purchasingPower;
@@ -1149,7 +1158,7 @@ try {
         `L11-H 反向对照：目标值抬高 → 达成概率下降（${resH1.data.summary.survival.fiProbability.toFixed(4)} → ${resH2.data.summary.survival.fiProbability.toFixed(4)}）`,
       );
     }
-    console.log("[check-lifecycle] L11 通过：fi 19 ＋ 行 13 名义错觉反例、R_t 工作段线性、恒值域 metShare 1/0 ＋ gap 164,800、域空哨兵 −1、i=0 实=名、领取段计入养老金 metShare 1 / gap 0（修复前 0% / 175,465.53）＋ 浮点噪声容差 ＋ 耗尽计划 5% / 12.5% / 60%（修复前恒 100%）＋ 时间线行 / 耗尽年不依赖目标值");
+    console.log("[check-lifecycle] L11 通过：fi 19 ＋ 行 13 名义错觉反例、R_t 工作段线性、恒值域 metShare 1/0 ＋ gap 164,800、域空哨兵 −1、i=0 实=名、领取段计入养老金 metShare 1 / gap 0（修复前 0% / 175,465.53）＋ 浮点噪声容差 ＋ 耗尽计划 5% / 12.5% / 70%（修复前恒 100%）＋ 时间线行 / 耗尽年不依赖目标值");
   }
 
   // =========================================================================
@@ -1225,12 +1234,13 @@ try {
 
   // =========================================================================
   // P9 L13（算例⑦）：P8 桥接组合 × 育儿（docs/p9-spec.md §4.1 / cases §7）
-  // 独立推导（基线 = research-p8-cases §1 算例①手算表，跨文档对表）：A₀ = 1,706,225.60、
-  // targetRetireAge 30 → workEnd 0、horizon 60；基线五行 1,746,408.15 / 1,787,666.97 /
-  // 3,559,230.95 / 3,687,209.22 / 10,282,865.09。组合行 3–20 withdrawal = 65,880×1.02^t
-  // （行 3 = 69,912.38、行 20 = 97,894.21——生活费 35,880＋育儿 30,000 同一通胀因子）；
-  // 行 21–30 回基线支取式；行 31+ = max(0, 生活费 − 34,104.36)。ΔA₆₀ = −5,779,062.96
-  // （10,282,865.09 → 4,503,802.13）。E1：base.costPerChild 覆写 540,000。
+  // 独立推导（基线 = research-p8-cases §1 算例①手算表，跨文档对表；P22-A3 增值口径
+  // 重推导）：A₀ = 1,706,225.60、targetRetireAge 30 → workEnd 0、horizon 60；基线五行
+  // 1,746,408.15 / 1,787,666.97 / 3,559,230.95 / 3,690,711.54 / 10,496,531.37。组合
+  // 行 3–20 withdrawal = 65,880×1.02^t（行 3 = 69,912.38、行 20 = 97,894.21——生活费
+  // 35,880＋育儿 30,000 同一通胀因子）；行 21–30 回基线支取式；行 31+ = max(0, 生活费
+  // − 37,606.68)。ΔA₆₀ = −5,779,062.96（10,496,531.37 → 4,717,468.41——两路 A₆₀ 同
+  // +213,666.28 年金增量 → 差值不变）。E1：base.costPerChild 覆写 540,000。
   // =========================================================================
   {
     const loan = { principal: 1000000, annualRatePct: 3.9, years: 30, method: "equal_payment" };
@@ -1249,29 +1259,29 @@ try {
     assert.equal(resEv.ok, true, "L13 前置：组合 calcLifecycle 应成功");
     const { timeline: rowsB, summary: sumB } = resBase.data;
     const { timeline: rowsE, summary: sumE } = resEv.data;
-    // ① bridgeYears 恒 30、pensionStart 恒行 31、pensionMonthly 恒 2,842.03（事件不触碰养老金族）
+    // ① bridgeYears 恒 30、pensionStart 恒行 31、pensionMonthly 恒 3,133.89（事件不触碰养老金族）
     assert.equal(sumE.bridgeYears, 30, "L13① bridgeYears 恒 30");
-    assert.equal(sumE.pensionMonthly, 2842.03, "L13① pensionMonthly 恒 2,842.03");
+    assert.equal(sumE.pensionMonthly, 3133.89, "L13① pensionMonthly 恒 3,133.89");
     ok(rowsE[30].pensionStart, "L13① pensionStart 恒行 31");
-    near(sumE.pensionMonthly, 2842.03, 0.01, "L13① pensionMonthly ±0.01");
-    // ② 基线五行逐值 = P8 §1 表 ±0.01（跨文档手算对表）
+    near(sumE.pensionMonthly, 3133.89, 0.01, "L13① pensionMonthly ±0.01");
+    // ② 基线五行逐值 = P8 §1 表 ±0.01（跨文档手算对表；P22-A3 行 31/60 增值口径重推导）
     near(rowsB[0].closingAssets, anchorOf("L13", "closingAssets", { row: 1 }), 0.01, "L13② 基线行 1 = 1,746,408.15");
     near(rowsB[1].closingAssets, anchorOf("L13", "closingAssets", { row: 2 }), 0.01, "L13② 基线行 2 = 1,787,666.97");
     near(rowsB[29].closingAssets, anchorOf("L13", "closingAssets", { row: 30 }), 0.01, "L13② 基线行 30 = 3,559,230.95");
-    near(rowsB[30].closingAssets, anchorOf("L13", "closingAssets", { row: 31 }), 0.01, "L13② 基线行 31 = 3,687,209.22");
-    near(rowsB[59].closingAssets, anchorOf("L13", "closingAssets", { row: 60 }), 0.01, "L13② 基线行 60 = 10,282,865.09");
+    near(rowsB[30].closingAssets, anchorOf("L13", "closingAssets", { row: 31 }), 0.01, "L13② 基线行 31 = 3,690,711.54");
+    near(rowsB[59].closingAssets, anchorOf("L13", "closingAssets", { row: 60 }), 0.01, "L13② 基线行 60 = 10,496,531.37");
     // ③ 行 3–20 withdrawal = 65,880×1.02^t、行 21 起回基线支取式
     for (let t = 3; t <= 20; t++) {
       near(rowsE[t - 1].withdrawal, 65880 * Math.pow(1.02, t), 0.01, `L13③ 行 ${t} 支取 = 65,880×1.02^${t}（生活费＋育儿同一因子）`);
     }
     for (let t = 21; t <= 60; t++) {
       const living = 35880 * Math.pow(1.02, t);
-      near(rowsE[t - 1].withdrawal, t >= 31 ? Math.max(0, living - 34104.36) : living, 0.01, `L13③ 行 ${t} 回基线支取式`);
+      near(rowsE[t - 1].withdrawal, t >= 31 ? Math.max(0, living - 37606.68) : living, 0.01, `L13③ 行 ${t} 回基线支取式`);
     }
     near(rowsE[2].withdrawal, 69912.38, 0.01, "L13③ 行 3 = 69,912.38");
     near(rowsE[19].withdrawal, 97894.21, 0.01, "L13③ 行 20 = 97,894.21（成本末行）");
     // ④ ΔA₆₀ 恰锚
-    near(rowsE[59].closingAssets, 4503802.13, 0.01, "L13④ 组合 A₆₀ = 4,503,802.13");
+    near(rowsE[59].closingAssets, 4717468.41, 0.01, "L13④ 组合 A₆₀ = 4,717,468.41");
     near(rowsE[59].closingAssets - rowsB[59].closingAssets, anchorOf("L13", "closingDelta", { row: 60, run: "event" }), 0.01, "L13④ ΔA₆₀ = −5,779,062.96");
     // ⑤ 全 60 行 closing ＞ 0 且 fiFirstYear = 0（期初已达标，事件不回写）
     ok(rowsE.every((r) => r.closingAssets > 0), "L13⑤ 全 60 行 closing ＞ 0");

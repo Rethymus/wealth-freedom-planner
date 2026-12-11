@@ -1313,9 +1313,67 @@ try {
   assert.equal(legalAge(1980, 0, "male"), null, "断言 P3-5 失败：出生月 0 应返回 null（防御性域校验）");
   assert.equal(legalAge(1980, 13, "male"), null, "断言 P3-6 失败：出生月 13 应返回 null（防御性域校验）");
 
+  // ===========================================================================
+  // P22 批 A3 扩展（个人账户记账利率接入；A–P 零变化锁定）：组 Q 记账利率机读。
+  //  （p22a3-spec §4.6 计划落「新组 P」——组 P 已被 P22-A2 延迟退休推演占用，
+  //   按字母序顺延为组 Q，语义逐条照 spec：键集 / 采样 / rateAt 判性 / 锚年 / 元数据）
+  //  Q1 ACCOUNT_CREDIT_RATES 键集 = 2016–2025 连续 10 档（官方年度发布制 2016 起，
+  //     缺档/多档/乱序即挂）；
+  //  Q2 采样值断言（2016/2019/2022/2024/2025 五档——含任务底稿错位风险最高的
+  //     2019=7.61 / 2022=6.12 两档；期望值 = 人社部、财政部年度通知双开源仓库
+  //     交叉一致值，p22a3-spec §2.1 表，取证 > 底稿）；
+  //  Q3 rateAt 总域判性：2016 命中表 / 2015（制度前）与 2026（未发布段）返回缺省 2
+  //     （§2.4 总域裁定——三段共用一个假设字段）；
+  //  Q4 PENSION_RATE_ANCHOR_YEAR = 2026 在册（§2.2 锚定裁定；禁动态时钟由
+  //     静态常量承载）；
+  //  Q5 PE3 @data-meta 四字段在位（K 组机制同款：CHECKED_AT / NEXT_DUE /
+  //     SOURCE_TYPE / EXPIRY——取 ACCOUNT_CREDIT_RATES 定义之前的最近 @data-meta 块）。
+  // ===========================================================================
+  const rates = pensionParamsO.ACCOUNT_CREDIT_RATES;
+  const rateAtFn = pensionParamsO.rateAt;
+  // ---- Q1 键集连续性（数字键按 JS 对象键序天然升序枚举，O1 同款机制） ----
+  assert.deepEqual(
+    Object.keys(rates).map(Number),
+    Array.from({ length: 10 }, (_, i) => 2016 + i),
+    "断言 Q1 失败：ACCOUNT_CREDIT_RATES 键集应为 2016–2025 连续整数 10 档（年度发布制；缺档/多档即挂）",
+  );
+  // ---- Q2 采样值（底稿错位风险最高的 2019/2022 两档必含；取证 > 底稿裁定见 spec §2.1） ----
+  const RATE_SAMPLES = { 2016: 8.31, 2019: 7.61, 2022: 6.12, 2024: 2.62, 2025: 1.5 };
+  for (const [year, ratePct] of Object.entries(RATE_SAMPLES)) {
+    assert.equal(
+      rates[year],
+      ratePct,
+      `断言 Q2 失败：记账利率 ${year} 年应 = ${ratePct}%（人社部、财政部年度通知口径，pensionParams.ts PE3 SOURCE 双源交叉）`,
+    );
+  }
+  // ---- Q3 rateAt 总域判性（历史命中 / 制度前缺省 / 未发布缺省） ----
+  assert.equal(rateAtFn(2016), 8.31, "断言 Q3-1 失败：rateAt(2016) 应命中历史表 8.31");
+  assert.equal(rateAtFn(2025), 1.5, "断言 Q3-2 失败：rateAt(2025) 应命中历史表 1.5");
+  assert.equal(rateAtFn(2015), 2, "断言 Q3-3 失败：rateAt(2015) 制度前应返回缺省 2（§2.4 总域裁定）");
+  assert.equal(rateAtFn(2026), 2, "断言 Q3-4 失败：rateAt(2026) 未发布段应返回缺省 2（§2.4 总域裁定）");
+  // ---- Q4 锚年常量在册 ----
+  assert.equal(
+    pensionParamsO.PENSION_RATE_ANCHOR_YEAR,
+    2026,
+    "断言 Q4 失败：PENSION_RATE_ANCHOR_YEAR 应 = 2026（利率窗口锚年工程锚，禁动态时钟）",
+  );
+  // ---- Q5 PE3 @data-meta 四字段在位（K 组机制：定位 ACCOUNT_CREDIT_RATES 之前最近块） ----
+  {
+    const src = readFileSync(new URL("../src/data/pensionParams.ts", import.meta.url), "utf8");
+    const anchor = src.indexOf("ACCOUNT_CREDIT_RATES");
+    assert.ok(anchor > 0, "断言 Q5 前置失败：pensionParams.ts 应含 ACCOUNT_CREDIT_RATES");
+    const blockStart = src.lastIndexOf("@data-meta", anchor);
+    const blockEnd = src.indexOf("*/", blockStart);
+    const block = src.slice(blockStart, blockEnd === -1 ? src.length : blockEnd);
+    assert.ok(/CHECKED_AT\s*[:=]/.test(block), "断言 Q5-1 失败：PE3 @data-meta 块应含 CHECKED_AT");
+    assert.ok(/NEXT_DUE\s*[:=]/.test(block), "断言 Q5-2 失败：PE3 @data-meta 块应含 NEXT_DUE（L1 年度发布制必填）");
+    assert.ok(/SOURCE_TYPE\s*[:=]\s*official/.test(block), "断言 Q5-3 失败：PE3 @data-meta 块应含 SOURCE_TYPE: official");
+    assert.ok(/EXPIRY\s*[:=]/.test(block) && /PE3\s*=\s*L1/.test(block), "断言 Q5-4 失败：PE3 @data-meta 块应含 EXPIRY（PE3=L1 年度发布制）");
+  }
+
   cleanup();
   console.log(
-    "[check-data] 十六组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）+ 对账算例（N：结构在册 / 覆写键集 / 夹具纪律 / 接线存在性）+ 计发月数全表（O：键集连续 / 五档抽样）+ 延迟退休推演（P：元数据自洽 / 七例逐值 / 封顶边界 / 弹性窗口 / 域外 null）",
+    "[check-data] 十七组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）+ 对账算例（N：结构在册 / 覆写键集 / 夹具纪律 / 接线存在性）+ 计发月数全表（O：键集连续 / 五档抽样）+ 延迟退休推演（P：元数据自洽 / 七例逐值 / 封顶边界 / 弹性窗口 / 域外 null）+ 记账利率（Q：键集连续 / 五档抽样 / rateAt 判性 / 锚年在册 / PE3 元数据）",
   );
 } catch (e) {
   cleanup();

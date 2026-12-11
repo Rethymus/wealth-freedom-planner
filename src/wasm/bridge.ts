@@ -764,6 +764,15 @@ export interface PensionInput extends BaselineInput {
   avgMonthlyWage: number;
   /** 计发月数（1–600，整数） */
   monthsDivisor: number;
+  /**
+   * 未来记账利率（百分点，[0, 10]；P22-A3 个人账户记账利率字段，数据层默认 2）。
+   * 应用于全部未发布年份——历史官方利率 2016–2025 在数据层 ACCOUNT_CREDIT_RATES，
+   * 当前锚（PENSION_RATE_ANCHOR_YEAR = 2026）下不进算路。缺省（省键）= 不做增值
+   * 假设旧口径零漂移（Rust 侧 serde Option None，targetRetireAge 缺省先例同构；
+   * Rust 主键名 futureRatePct 与本契约别名 accountRatePct 一义两名、双向接收——
+   * 见 §i 记账利率小节）。
+   */
+  accountRatePct?: number;
 }
 
 /** 社保养老金估算输出（全部金额两位小数） */
@@ -790,7 +799,8 @@ export interface PensionOutput {
   bridgeFundingNeeded: number;
   /** 基础养老金（元/月）=（社平工资 + 社平工资 × 缴费基数指数）÷ 2 × 缴费年限 × 1% */
   basicPensionMonthly: number;
-  /** 个人账户养老金（元/月）= 个人账户余额估计 ÷ 计发月数 */
+  /** 个人账户养老金（元/月）= 个人账户余额 ×(1 + 未来记账利率/100)^距退休年数 ÷ 计发月数
+   *  （P22-A3 投影余额口径；futureRatePct 缺省 None 时退化为旧口径 余额 ÷ 计发月数） */
   accountPensionMonthly: number;
   /** 预计月养老金（元/月）= 基础 + 个人账户 */
   pensionMonthly: number;
@@ -817,7 +827,8 @@ export interface PensionOutput {
 //   multiplier = 0、adjustedCriticalValue = 0、其余金额 0）；
 // - multiplier = round2(12 ÷ (实际回报率/100))（checked_div 防御，同 baseline）；
 // - basic = round2(((社平 + 社平×指数) ÷ 2) × 缴费年限 ÷ 100)；
-// - account = round2(账户余额 ÷ 计发月数)；
+// - account = round2(投影余额 ÷ 计发月数)——投影余额 = 账户余额 ×(1 + 未来记账利率/100)^
+//   距退休年数（P22-A3；futureRatePct 缺省 None 时投影余额 = 账户余额原值，旧口径零漂移）；
 // - pensionMonthly = round2(basic + account)；
 // - coverageRatio = round2(pensionMonthly ÷ monthlyExpense)，月开销为 0 时 = 0；
 // - adjustedMonthlyExpense = round2(max(0, monthlyExpense − pensionMonthly))；
@@ -851,6 +862,29 @@ export interface PensionOutput {
 //   · 错误分支形状：业务错误（实际回报率 ≤ 0）→ bridgeYears 仍返回计算值（同
 //       yearsToRetire 回显先例）、bridgeFundingNeeded = 0；解析/校验失败 error_output
 //       → 两字段 0。
+// - 个人账户记账利率（P22-A3，p22a3-spec §2.2/§2.5；同 P7 桥接段增写先例）：
+//     · 字段与键名：Rust PensionInput.future_rate_pct（serde 主键 futureRatePct，
+//       alias accountRatePct 双向接收）——TS 契约名 accountRatePct（数据层
+//       PensionInputs 同名），两名一义；TS 用户路径经 PENSION_DEFAULTS 展开恒携带
+//       accountRatePct: 2，Rust 直调旧锚不带键 → None → 增值跳过（缺省 = 现状
+//       零漂移，targetRetireAge 先例同构）；
+//     · 窗口锚定：利率路径按日历年锚定，锚年 = 数据层 PENSION_RATE_ANCHOR_YEAR =
+//       2026（禁动态时钟——全仓确定性铁律）。增值窗口 = 锚年+1 … 锚年+n（n =
+//       yearsToRetire ≥ 1 由 retire > current 硬约束保证）→ 窗口 ⊆ [2027, +∞)，
+//       官方历史表域 [2016, 2025]（数据层 ACCOUNT_CREDIT_RATES）与窗口交集为空——
+//       历史值结构性不进算路（用户填的是已含历史增值的当前余额，模型不重建历史）；
+//     · 标量前提：窗口年份全落未发布段 → 每个积累年利率恒 = 缺省值 → 增值 =
+//       (1+r)^n 一次整数幂，逐日历年循环与标量幂在当前锚下数学等价。锚年推进触碰
+//       表尾新值时需把「逐年利率向量」入契约（P22-B/P23 候选扩展，不在本批）；
+//     · 简化声明（诚实标注，随 formulaNote 三语升级在案）：① 只对当前余额计息，
+//       不含未来继续缴费的账户增量（低估方向）；② 退休时点一次性 ÷ 计发月数，
+//       领取段账户利息与逐月支取序列不建模（现状简化延续）；③ 待遇每年上调、
+//       过渡性养老金、省级计发基数差异维持不建模（现状清单延续）；
+//     · 校验：Some(v) → ensure(v ∈ [0, 10],「未来记账利率须在 [0, 10]（百分点）」)，
+//       插在校验序末位（计发月数之后，p1-spec §3.3 顺序表同步）；缺省（None）不触发；
+//     · 算法：整数次幂 rust_decimal MathematicalOps::checked_powi + checked 乘法链，
+//       溢出防御在案（契约校验域内投影余额 ≤ 1e15 × 1.1⁵⁹ ≈ 2.8e17 ≪ Decimal 上限，
+//       溢出分支结构性不可达——integration.rs growth 块以校验域上沿成功断言承载）。
 
 // ---------------------------------------------------------------------------
 // j. simulate_sequence —— 确定性序列模拟（序列风险对照，无随机）

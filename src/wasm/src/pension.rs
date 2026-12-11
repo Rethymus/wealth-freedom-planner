@@ -6,9 +6,13 @@
 //! - 个人账户养老金 = 个人账户余额估计 ÷ 计发月数；
 //! - 预计月养老金 = 基础 + 个人账户。
 //! - 大胆简化（诚实标注，面板内固定免责文案）：社平工资与缴费指数不做逐年增长
-//!   假设（按用户填入值直接代入）；账户余额按当前估计值直接除以计发月数（不做
-//!   未来增值假设）；不考虑过渡性养老金、视同缴费年限折算、省级计发基数差异与
-//!   每年待遇上调。
+//!   假设（按用户填入值直接代入）；账户余额按未来记账利率（P22-A3：future_rate_pct，
+//!   百分点、缺省 None = 不做增值假设旧口径零漂移）复利至退休后 ÷ 计发月数——利率
+//!   路径按日历年锚定（锚年 = 数据层 PENSION_RATE_ANCHOR_YEAR = 2026；增值窗口 =
+//!   锚年+1 … 锚年+n 全落未发布段 → 每个积累年利率恒 = 缺省值，标量幂与逐年循环
+//!   在当前锚下数学等价）；简化声明三条：① 只对当前余额计息，不含未来继续缴费的
+//!   账户增量（低估方向）；② 退休时点一次性 ÷ 计发月数，领取段账户利息与逐月支取
+//!   序列不建模；③ 待遇每年上调、过渡性养老金、省级计发基数差异维持不建模。
 //! - 调整后参考线：调整后月开销 = max(0, 月开销 − 预计月养老金)；
 //!   调整后参考线 = 调整后月开销 × 乘数 + 育儿 + 健康 + 重大投入（乘数与
 //!   calculate_baseline 同口径：round2(12 ÷ 实际回报率小数)，先舍入后相乘）。
@@ -29,13 +33,14 @@
 //! 时间字段、照回显先例返回计算值，bridgeFundingNeeded 依赖乘数 → 0。
 //!
 //! 校验顺序（docs/p1-spec.md §3.3）：… current_age → retire_age（含 > current_age）→
-//! target_retire_age（存在时 16–75 整数，缺省不触发）→ contrib_years → …（插入位在
-//! 「退休年龄」与「缴费年限」之间，P7 落点）。
+//! target_retire_age（存在时 16–75 整数，缺省不触发）→ contrib_years → … →
+//! future_rate_pct（存在时 [0, 10] 百分点，缺省不触发——P22-A3 校验序末位档，插入位
+//! 在「计发月数」之后）。
 //!
 //! 精度声明：本函数为纯金额精确运算（无随机抽样），全程 rust_decimal；
 //! 输出金额统一 round2（四舍五入 MidpointAwayFromZero）。
 
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, MathematicalOps};
 use serde::{Deserialize, Serialize};
 
 use crate::common::*;
@@ -92,6 +97,17 @@ pub struct PensionInput {
     /// 计发月数（1–600，整数）
     #[serde(with = "rust_decimal::serde::arbitrary_precision")]
     months_divisor: Decimal,
+    /// 未来记账利率（百分点，[0, 10]；应用于全部未发布年份——历史官方利率表在数据层
+    /// ACCOUNT_CREDIT_RATES，当前锚下不进算路）。缺省（None）= 不做增值假设旧口径，
+    /// 与 target_retire_age「缺省 = 现状零漂移」（P7/P0-1）同构：Rust 直调旧锚不带键
+    /// → None → 增值跳过；TS 用户路径经 PENSION_DEFAULTS 展开恒携带 accountRatePct
+    /// （serde alias 同键接收，TS 契约名与 Rust 主键名并存——两名一义，见 bridge.ts §i）。
+    #[serde(
+        default,
+        alias = "accountRatePct",
+        with = "rust_decimal::serde::arbitrary_precision_option"
+    )]
+    future_rate_pct: Option<Decimal>,
 }
 
 #[derive(Serialize)]
@@ -193,6 +209,14 @@ fn compute(input: &str) -> Result<PensionOutput, String> {
     check_nonneg_money("个人账户余额估计", inp.account_balance)?;
     check_nonneg_money("计发口径社会平均工资", inp.avg_monthly_wage)?;
     let months_divisor = to_u32_int("计发月数", inp.months_divisor, 1, 600)?;
+    // 未来记账利率（P22-A3）：校验序末位（docs/p1-spec.md §3.3 顺序表同步）；缺省
+    // （None）不触发该校验（target_retire_age 缺省先例 :184-187 同款）
+    if let Some(rate) = inp.future_rate_pct {
+        ensure(
+            rate >= Decimal::ZERO && rate <= Decimal::from(10),
+            "未来记账利率须在 [0, 10]（百分点）",
+        )?;
+    }
 
     let years_to_retire = retire_age - current_age;
 
@@ -246,9 +270,26 @@ fn compute(input: &str) -> Result<PensionOutput, String> {
             .ok_or("数值溢出")?,
     );
 
-    // 个人账户养老金 = 余额 ÷ 计发月数；预计月养老金 = 基础 + 个人账户
+    // 个人账户增值（P22-A3）：余额 ×(1 + 未来记账利率/100)^距退休年数。n = years_to_retire
+    // （:197 已算，≥ 1 由 retire > current 硬约束保证）；整数次幂走 rust_decimal
+    // MathematicalOps::checked_powi（checked 乘法链，溢出走既有「数值溢出」分支；
+    // 数学模块经 rust_finprim 已在链接集内——显式循环变体实测反大 12 B，不采）。
+    // 全程精确、仅输出 round2（:35-36 现行纪律）；None = 不做增值假设旧口径零漂移。
+    let projected_balance = match inp.future_rate_pct {
+        Some(rate) => inp
+            .account_balance
+            .checked_mul(
+                (Decimal::ONE + rate / Decimal::from(100))
+                    .checked_powi(i64::from(years_to_retire))
+                    .ok_or("数值溢出：请检查个人账户余额与未来记账利率规模")?,
+            )
+            .ok_or("数值溢出：请检查个人账户余额与未来记账利率规模")?,
+        None => inp.account_balance,
+    };
+
+    // 个人账户养老金 = 投影余额 ÷ 计发月数；预计月养老金 = 基础 + 个人账户
     let account = round2(
-        inp.account_balance
+        projected_balance
             .checked_div(Decimal::from(months_divisor))
             .ok_or("计发月数异常")?,
     );

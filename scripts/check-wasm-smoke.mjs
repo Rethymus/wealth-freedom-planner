@@ -206,6 +206,44 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// 7) estimate_pension 烟测（P22-A3 顺手补齐既有缺口——此前本契约无执行级冒烟块；
+//    期望锚点 = docs/p1-spec.md §7 P-A（零增值口径）与 docs/p22a3-spec.md §3.1（增值
+//    口径 50,000×1.02³⁰÷139 = 651.57、月养老金 3,133.89），全手推独立推导）
+// ---------------------------------------------------------------------------
+const pensionInput =
+  '{"monthlyExpense":2990,"childCount":0,"costPerChild":580000,"healthReserve":200000,' +
+  '"majorInvestment":0,"nominalReturnPct":4.5,"inflationPct":2,' +
+  '"currentAge":30,"retireAge":60,"contribYears":30,"contribIndex":0.6,' +
+  '"accountBalance":50000,"avgMonthlyWage":10343,"monthsDivisor":139}';
+const pensionOut = JSON.parse(glue.estimate_pension(pensionInput));
+check(
+  "pension 缺省键: error 为空",
+  eq(pensionOut.error, ""),
+  String(pensionOut.error),
+);
+check(
+  "pension 缺省键: pensionMonthly == 2842.03（零增值口径 P-A 锚，缺省 None 零漂移）",
+  eq(pensionOut.pensionMonthly, 2842.03),
+  String(pensionOut.pensionMonthly),
+);
+const pensionGrowthOut = JSON.parse(
+  glue.estimate_pension(pensionInput.replace('"monthsDivisor":139}', '"monthsDivisor":139,"accountRatePct":2}')),
+);
+check(
+  "pension accountRatePct:2 == 3133.89（增值口径；TS 契约别名键——真实发布 wasm 上 alias 生效）",
+  eq(pensionGrowthOut.pensionMonthly, 3133.89),
+  String(pensionGrowthOut.pensionMonthly),
+);
+const pensionZeroRaw = glue.estimate_pension(
+  pensionInput.replace('"monthsDivisor":139}', '"monthsDivisor":139,"futureRatePct":0}'),
+);
+check(
+  "pension futureRatePct:0 输出与缺省逐字节相等（数值等价；语义不同——0 = 显式不计息、缺省 = 旧口径）",
+  eq(pensionZeroRaw, glue.estimate_pension(pensionInput)),
+  "字节级等价断言",
+);
+
+// ---------------------------------------------------------------------------
 // 收口
 // ---------------------------------------------------------------------------
 if (failures.length > 0) {
@@ -216,5 +254,5 @@ if (failures.length > 0) {
 console.log(
   `[check-wasm-smoke] 发布 wasm 冒烟 ${checks}/${checks} 项通过` +
     `（wasm 字节 ${wasmBytes.toLocaleString("en-US")} B；` +
-    `calculate_baseline 锚点 / 溢出报错 / run_monte_carlo / run_monte_carlo_bootstrap / simulate_accumulation 全执行）`,
+    `calculate_baseline 锚点 / 溢出报错 / run_monte_carlo / run_monte_carlo_bootstrap / simulate_accumulation / estimate_pension 全执行）`,
 );

@@ -124,11 +124,14 @@ export function buildLifecycleInput(c: ReconCaseLifecycle, run: string): Lifecyc
 
 /**
  * 第一批对账算例（8 条；顺序 = E1 段展示顺序 = 任务书锚点清单序）。
- * 锚点值逐条出处（check-lifecycle.mjs 断言行）：L1 pensionMonthly :199 / 桥接备资 :198 /
- * A₃₀ :220；L7 P₅ :566/:568/:596、fi :578/:579；L8 行 3（行循环闭式首行）/ 行 20 :640/:642、
- * fi :644/:645；L10 行 1 :749、行 30 :752、fi :755/:756；L11-D 达标 :887 / 缺口 :888 /
- * 养老金合计 :904；L11-F 缺口 :1003 / 变体 :1014；L12 行 5 :1148；L13 基线五行 :1218-1222、
- * ΔA₆₀ :1235。L8 行 3 与 L11-F 达标率为展示补锚（门禁同值、来源见 note）。
+ * 锚点值逐条出处（check-lifecycle.mjs 断言行，P22-A3 施工轮行号复核）：L1 桥接备资 :240 /
+ * pensionMonthly :241 / A₃₀ :262；L7 P₅ :610/:612/:640、fi :622/:623；L8 行 20 :684/:686、
+ * fi :688/:689；L10 行 1 :793、行 30 :796、fi :799/:800；L11-D 达标 :934 / 缺口 :935 /
+ * 养老金合计 :951；L11-F 缺口 :1050 / 变体 :1061；L12 行 5 :1197；L13 基线五行 :1268-1272、
+ * ΔA₆₀ :1285。L8 行 3 与 L11-F 达标率为展示补锚（门禁同值、来源见 note）。
+ * P22-A3（2026-12-11）：L1 pensionMonthly / L11-D realPensionSum / L13 行 31 / 行 60 四锚
+ * 随个人账户记账利率增值口径改值（note 携新旧推导式）；L13 ΔA₆₀ 两路同 +213,666.28 → 差值
+ * 不变（spec 表 −5,565,396.68 勘误，见 closingDelta note）。
  */
 export const RECON_CASES: readonly ReconCase[] = [
   {
@@ -143,7 +146,7 @@ export const RECON_CASES: readonly ReconCase[] = [
       },
     },
     fields: [
-      { id: "pensionMonthly", anchor: 2842.03, note: "月养老金 =（10,343＋10,343×0.6）÷2×30÷100 ＋ 50,000÷139" },
+      { id: "pensionMonthly", anchor: 3133.89, note: "月养老金 =（10,343＋10,343×0.6）÷2×30÷100 ＋ 50,000×1.02³⁰÷139（P22-A3 增值：余额×1.02³⁰=90,568.0792，÷139=651.57；旧零增值口径 2,842.03）" },
       { id: "bridgeFundingNeeded", anchor: 1435200.0, note: "桥接备资 = 30 年纯生活费（停工 30 岁、60 岁起领，estimate_pension 桥接口径）" },
       { id: "closingAssets", row: 30, anchor: 3559230.95, note: "第 30 行期末资产 A₃₀（桥接末行闭式）" },
     ],
@@ -212,7 +215,7 @@ export const RECON_CASES: readonly ReconCase[] = [
     fields: [
       { id: "metShare", anchor: 1, note: "领取段计入养老金后达标率 100%（修复前 0%）" },
       { id: "cumulativeGap", anchor: 0, note: "领取段逐行「净支取＋养老金」实际购买力 = 生活费 → 缺口 0" },
-      { id: "realPensionSum", anchor: 175465.53, note: "域内养老金实际值合计 = 35,383.08×4.9591（修复前被误报为缺口）" },
+      { id: "realPensionSum", anchor: 192833.62, note: "域内养老金实际值合计 = 38,885.40×4.95902（Σ₁.₀₂⁻ᵗ t=31..40 精确值 4.95902369；修复前被误报为缺口。p22a3-spec 手算值 192,836.59 系将因子误圆整为 4.9591 所致，旧锚 175,465.53=35,383.08×4.95902369 同因子反证）" },
     ],
   },
   {
@@ -282,9 +285,9 @@ export const RECON_CASES: readonly ReconCase[] = [
       { id: "closingAssets", row: 1, run: "base", anchor: 1746408.15, note: "基线行 1（P8 §1 跨文档对表）" },
       { id: "closingAssets", row: 2, run: "base", anchor: 1787666.97, note: "基线行 2" },
       { id: "closingAssets", row: 30, run: "base", anchor: 3559230.95, note: "基线行 30（桥接末行 A₃₀）" },
-      { id: "closingAssets", row: 31, run: "base", anchor: 3687209.22, note: "基线行 31（养老金首行 A₃₁）" },
-      { id: "closingAssets", row: 60, run: "base", anchor: 10282865.09, note: "基线行 60 终值 A₆₀（递推 = 闭式双路一致）" },
-      { id: "closingDelta", row: 60, run: "event", anchor: -5779062.96, note: "ΔA₆₀ = 组合路径 − 基线路径（养老金族零触碰）" },
+      { id: "closingAssets", row: 31, run: "base", anchor: 3690711.54, note: "基线行 31（养老金首行 A₃₁；P22-A3 旧值 3,687,209.22 + 年金增量 3,502.32）" },
+      { id: "closingAssets", row: 60, run: "base", anchor: 10496531.37, note: "基线行 60 终值 A₆₀（递推 = 闭式双路一致；P22-A3 旧值 10,282,865.09 + 213,666.28）" },
+      { id: "closingDelta", row: 60, run: "event", anchor: -5779062.96, note: "ΔA₆₀ = 组合路径 − 基线路径（养老金族零触碰；P22-A3 两路 A₆₀ 同 +213,666.28 → 差值不变。p22a3-spec 表 −5,565,396.68 系对差值误加单路增量所致，其自身 ★ 端点对 4,717,468.41−10,496,531.37 = −5,779,062.96 反证）" },
     ],
   },
 ];

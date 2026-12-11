@@ -213,6 +213,12 @@ const BUDGET = [
   { key: "pension.genderFemale50", limits: [6, 6, 13], hard: true, why: "P22-A2 SegBar 三段段标（同上推导）" },
   { key: "pension.fillLegalAge", limits: [4, 4, 7], hard: true, why: "P22-A2 结果行内联 mini 按钮（三语实测守成：一键填入=4 / 一鍵填入=4 / Fill in=7）" },
   { key: "pension.notInRange", limits: [6, 6, 23], hard: true, why: "P22-A2 结果行短句（三语实测守成：不在推演范围=6 / 不在推演範圍=6 / Out of estimation range=23）" },
+  // —— P22-A3 个人账户记账利率字段（2026-12-11）——
+  // pension.accountRate：字段标签（行13 两列档同式推导：CJK ⌊152/14⌋=10 / EN ⌊152/7⌋=21；
+  // 三语实测守成：未来记账利率=6 / 未來記賬利率=6 / Future crediting rate=21）。
+  // accountRateTooltip 为 FieldTip 长文多行折行档不入预算（estimateNotCertified 先例同形态，
+  // 豁免登记见下方 P22-A3 条目）。
+  { key: "pension.accountRate", limits: [10, 10, 21], hard: true, why: "P22-A3 行13 字段标签两列档 ⌊152/14⌋=10 / ⌊152/7⌋=21（未来记账利率=6 / 未來記賬利率=6 / Future crediting rate=21）" },
   // 不设短键的三处（en 全称自身即短或两行夹紧已完整，接线处注记）：insights.entryEvidence
   // （en 全称 "Evidence" 8 字符，其余四段短形态让位后 flex 内容宽恒可容）、
   // atlas.lifeGroupAsset（"Assets" 即全称）、advanced.scenarioTitle（"Scenarios" 即全称）。
@@ -255,6 +261,9 @@ const BUDGET = [
   // {{years}}/{{months}}/{{min}}/{{max}} 四占位插值句，结果 hint 行折行档）与
   // pension.legalAgeFloorTip（非整岁计发月数政策真空说明，FieldTip 长文多行折行档）
   // ——提示句长文多行折行档同款豁免，不入硬表。
+  // P22-A3（个人账户记账利率接入，2026-12-11）：pension.accountRateTooltip（官方历史
+  // 利率十值摘要 + 锚定口径 FieldTip 长文多行折行档）——提示句长文多行折行档同款
+  // 豁免，不入硬表（仅标签 accountRate 入上表硬行）。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];

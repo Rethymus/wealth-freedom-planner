@@ -1087,7 +1087,10 @@ fn pension_input_t(
 
 #[test]
 fn pension_known_values_default_caliber() {
-    // 锚点见本节 P-A（docs/p1-spec.md §7 表）
+    // 锚点见本节 P-A（docs/p1-spec.md §7 表）。
+    // P22-A3：零增值口径 = future_rate_pct 缺省 None 的载体（本构造器不带新键 →
+    // serde Option 缺省 None → 增值块跳过，P-A 锚点族零漂移；growth 块见下方
+    // pension_account_growth_crediting_rate）
     let out = estimate_pension(&pension_input(
         10343.0, 0.6, 30.0, 50000.0, 139.0, 2990.0, 0.0, 580000.0, 200000.0, 0.0,
         4.5, 2.0, 30.0, 60.0,
@@ -1150,6 +1153,101 @@ fn pension_coverage_above_one_not_capped() {
     assert_close(num(&v, "coverageRatio"), 2.79, 1e-9, "覆盖率不封顶");
     assert_eq!(num(&v, "adjustedMonthlyExpense"), 0.0, "月开销 < 养老金 → 钳 0");
     assert_close(num(&v, "adjustedCriticalValue"), 100_000.00, 1e-9, "仅剩健康预留");
+}
+
+/// P22-A3 growth 块构造器：pension_input 同参 + 显式 futureRatePct 键（追加在末键
+/// monthsDivisor 之前）。其余字段与 pension_input 逐字一致；Rust 主键名 futureRatePct
+/// 与 TS 契约别名 accountRatePct 一义两名（serde alias 双向接收，bridge.ts §i 登记）。
+#[allow(clippy::too_many_arguments)]
+fn pension_input_g(
+    rate: f64,
+    wage: f64, idx: f64, years: f64, balance: f64, months: f64,
+    expense: f64, children: f64, cost: f64, health: f64, major: f64,
+    nominal: f64, inflation: f64, current_age: f64, retire_age: f64,
+) -> String {
+    let base = pension_input(wage, idx, years, balance, months, expense, children, cost, health, major, nominal, inflation, current_age, retire_age);
+    format!(
+        "{},\"futureRatePct\":{rate}}}",
+        &base[..base.len() - 1]
+    )
+}
+
+#[test]
+fn pension_account_growth_crediting_rate() {
+    // P22-A3 增值锚块（与 P-A 同输入 + "futureRatePct":2；docs/p22a3-spec.md §3.1 独立手算）：
+    //   ① n = 60 − 30 = 30；② 投影余额 = 50,000 × 1.02³⁰ = 50,000 × 1.8113615841… =
+    //   90,568.0792… 元；③ 个人账户 = 90,568.0792 ÷ 139 = 651.5687… → round2 = 651.57
+    //   [旧零增值口径 359.71]；④ 基础养老金零触碰 = 2,482.32；
+    //   ⑤ pensionMonthly = round2(2,482.32 + 651.57) = 3,133.89 [旧 2,842.03，Δ +291.86]
+    let out = estimate_pension(&pension_input_g(
+        2.0,
+        10343.0, 0.6, 30.0, 50000.0, 139.0, 2990.0, 0.0, 580000.0, 200000.0, 0.0,
+        4.5, 2.0, 30.0, 60.0,
+    ));
+    let v = jv(&out);
+    assert_eq!(txt(&v, "error"), "");
+    assert_eq!(num(&v, "yearsToRetire"), 30.0, "距退休年限");
+    assert_close(num(&v, "basicPensionMonthly"), 2_482.32, 1e-9, "基础养老金（零触碰）");
+    assert_close(num(&v, "accountPensionMonthly"), 651.57, 1e-9, "个人账户养老金（增值后）");
+    assert_close(num(&v, "pensionMonthly"), 3_133.89, 1e-9, "预计月养老金（增值后）");
+    assert_close(num(&v, "coverageRatio"), 1.05, 1e-9, "覆盖率两位小数 round2(3133.89÷2990)");
+    assert_close(num(&v, "adjustedMonthlyExpense"), 0.0, 1e-9, "月开销 < 养老金 → 钳 0");
+    assert_close(num(&v, "adjustedCriticalValue"), 200_000.00, 1e-9, "调整后参考线只剩健康预留");
+    // 零值 ≡ 缺省（数值等价断言；语义不同——0 = 显式「不计息」，缺省 None = 旧口径
+    // 「不做增值假设」，两者投影余额同为 account_balance 原值 → 输出逐字节一致）
+    let out_zero = estimate_pension(&pension_input_g(
+        0.0,
+        10343.0, 0.6, 30.0, 50000.0, 139.0, 2990.0, 0.0, 580000.0, 200000.0, 0.0,
+        4.5, 2.0, 30.0, 60.0,
+    ));
+    let out_none = estimate_pension(&pension_input(
+        10343.0, 0.6, 30.0, 50000.0, 139.0, 2990.0, 0.0, 580000.0, 200000.0, 0.0,
+        4.5, 2.0, 30.0, 60.0,
+    ));
+    assert_eq!(out_zero, out_none, "futureRatePct:0 与缺省 None 输出逐字节相等");
+    // 校验序末位档（docs/p1-spec.md §3.3 同步）：Some(11) 越域 → 校验错 + 安全值形状
+    let out_bad = estimate_pension(&pension_input_g(
+        11.0,
+        10343.0, 0.6, 30.0, 50000.0, 139.0, 2990.0, 0.0, 580000.0, 200000.0, 0.0,
+        4.5, 2.0, 30.0, 60.0,
+    ));
+    let vb = jv(&out_bad);
+    assert_eq!(
+        txt(&vb, "error"),
+        "未来记账利率须在 [0, 10]（百分点）",
+        "Some(11) 触发校验错（逐字契约文案）"
+    );
+    assert_eq!(num(&vb, "yearsToRetire"), 0.0, "解析/校验失败安全值 yearsToRetire 0");
+    assert_eq!(num(&vb, "pensionMonthly"), 0.0, "校验失败金额安全值 0");
+    // 溢出防御边界（p22a3-spec §3.3「溢出输入走既有数值溢出分支」的施工修正登记）：
+    // 契约校验序前置使该分支结构性不可达——余额 ≤ 1e15（check_nonneg_money 上限）、
+    // 利率 ≤ 10、n ≤ 59 → 投影余额 ≤ 1e15 × 1.1⁵⁹ ≈ 2.8e17 ≪ Decimal 上限 ≈ 7.9e28，
+    // 任何合法输入都到不了 checked_mul 的 None 臂（checked 链保留为防御在案，M-04 ①
+    // 同款承载）。故改为断言「校验域内极大合法输入成功不溢出」：余额 1e15、利率 10、
+    // 距退休 59 年（75 − 16 全域上沿），期望 = round2(1e15 × 1.1⁵⁹ ÷ 139) ≈ 1.99e15
+    // （f64 闭式对拍，相对容差 1e-9——量级 > 1e15 时绝对容差不可用）。
+    let out_hi = estimate_pension(&pension_input_g(
+        10.0,
+        10343.0, 0.6, 30.0, 1000000000000000.0, 139.0, 2990.0, 0.0, 580000.0, 200000.0, 0.0,
+        4.5, 2.0, 16.0, 75.0,
+    ));
+    let vh = jv(&out_hi);
+    assert_eq!(txt(&vh, "error"), "", "校验域上沿（1e15 × 10% × 59 年）不应溢出");
+    let expect_hi = 1_000_000_000_000_000.0f64 * 1.1f64.powi(59) / 139.0;
+    let account_hi = num(&vh, "accountPensionMonthly");
+    assert!(
+        (account_hi - expect_hi).abs() <= expect_hi * 1e-9,
+        "上沿投影余额闭式对拍：期望 ≈{expect_hi}，实际 {account_hi}"
+    );
+    // TS 契约别名 accountRatePct（serde alias）与主键 futureRatePct 同值同果——
+    // 用户路径（finance.ts calcPension 透传 accountRatePct）与 Rust 直调（growth 块
+    // 键名）一义两名，双向接收
+    let out_alias = estimate_pension(&pension_input_g(
+        2.0,
+        10343.0, 0.6, 30.0, 50000.0, 139.0, 2990.0, 0.0, 580000.0, 200000.0, 0.0,
+        4.5, 2.0, 30.0, 60.0,
+    ).replace("\"futureRatePct\":2", "\"accountRatePct\":2"));
+    assert_eq!(out_alias, out, "alias accountRatePct 与主键 futureRatePct 输出逐字节相等");
 }
 
 #[test]
