@@ -622,7 +622,9 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 **裁定登记（13 项偏离择要）**：① share v6→v9（spec 版本号基于过期状态，按现行 v8 顺延）；② check-data「组 P」被 P22-A2 占用顺延组 Q；③ serde alias 使 Rust 主键 futureRatePct 与 TS 契约名 accountRatePct 两名一义（无 alias 则用户路径被 serde 静默忽略）；④ wasm +2,214 B 超 2 KB 软红线 166 B（循环变体实测更大，2MB 硬线裕量充足）；⑤ 一次终局 build 在 share 版本 bump 下不可免（stale dist 使存档情景 60 组必然红）——行为门禁三件套遂在 fresh dist 上全绿；⑥ spec「溢出断言」经校验域分析结构性不可达，改为校验域上沿 + f64 闭式对拍 1e-9。
 
-**门禁状态**：终版产物全量 --full 390 组见 `tmp-sweepdrv/check-all-p22a3.log`（主会话终验）；cargo test 61/61；smoke 27/27；share v9 全过。Mimosa 批终态树深扫 **0 发现**，seal `sha256:ad8b8519a4d6adbc9fff1bb34747c178ef330c7544ac53454f95fb9e3d1f4a44`（scanId `scan-2026-12-11T11-43-37.734Z-7cc8d5b7ad50`；seal 链续：P22-A2 已提交树 `d2a86d42…` → P22-A3 终态树 `ad8b8519…`）。dist 1,690,481 B 余 309,519 B（Rust +2,214 / TS +3,249）。
+**提交事故与更正（主会话操作失误，已闭环）**：`git add -A` 在 P22-A3 提交时把并行 P15 会话的工作树遗留物（`.tmp-g0/` 57 件抓取临时件 + P15 线三份文档）扫入 b6650fa——后续 7f25aa4 全量 untrack 更正（文件留磁盘归原会话处置，git 历史 b6650fa 备份零丢失），`.tmp-g0/` 入 .gitignore 防回潮。教训入 §10：**多会话并行期间禁止 `git add -A`，改用显式路径 `git add`**。dist 部署不受影响（deploy 只推 dist）。
+
+**门禁状态**：终版产物全量 --full 390 组见 `tmp-sweepdrv/check-all-p22a3.log`（主会话终验，16 步 0 失败）；cargo test 61/61；smoke 27/27；share v9 全过。Mimosa 批终态树深扫 **0 发现**，seal `sha256:ad8b8519a4d6adbc9fff1bb34747c178ef330c7544ac53454f95fb9e3d1f4a44`（scanId `scan-2026-12-11T11-43-37.734Z-7cc8d5b7ad50`；seal 链续：P22-A2 已提交树 `d2a86d42…` → P22-A3 终态树 `ad8b8519…`）。dist 1,690,481 B 余 309,519 B（Rust +2,214 / TS +3,249）。
 
 ---
 
@@ -784,6 +786,8 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 - **三类溢出观测互有盲区。** 矩阵 P1 量文档级（容器 `overflow:hidden` 吞掉的不报）、哨兵不进矩阵断言、独立探针各有采样时机——L-20 靠哨兵抓出、矩阵全盲。新 UI 状态至少接两类观测；探针采样时机（settle 长短）要写明并与门禁口径对齐。
 - **Arco 组合触发器的真实语义：click=切换，escToClose 非默认且 onKeyDown 绑在触发器元素。** hover 前相下点击=关闭（探针假阴性）；Esc 要先让焦点落在触发器上。交互探针与产品交互设计都按这套语义写（AssumptionTip：hover/focus 开、触屏 DOM tap 开、聚焦后 Esc 收、escToClose 显式声明）。
 - **诊断输出别走 console。** terser `drop_console` 连 `console.error` 一起剥（M-16 同源）——运行时诊断挂 `window.*` 全局（`__reconErr` 先例），terser 不剥 window 赋值。
+- **多会话并行期间禁止 `git add -A`。** P22-A3 提交时把并行 P15 会话的 61 个工作树遗留物扫入提交（7f25aa4 全量 untrack 更正，文件留磁盘归原会话）——并行期提交一律显式路径 `git add <路径>`，提交后 `git show --stat` 复核文件清单是否越界。
+- **「待静机复跑」的性能门禁要登记触发条件。** L5③（≤50ms）在宿主机负载下反复判挂（61–81ms）——每次都以「环境敏感」搁置会变成永久悬挂；登记「谁在什么条件下必须复跑」（下一轮开工首步静机复跑 lifecycle），把悬挂变成有主的待办。
 
 ---
 
