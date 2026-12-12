@@ -44,10 +44,8 @@ export function toWan(value: number): number {
   return value / 10_000;
 }
 
-/** 万元展示（value 单位为元） */
-export function formatWan(value: number, digits = 1): string {
-  return `${formatNumber(toWan(value), digits)} 万`;
-}
+/* formatWan 退役（knip 扫描 2026-12-12：声明仅 1 处零外部消费——
+ * 图表轴已走 formatCompactAxis Intl compact 口径；如需恢复可从 git 历史提取）。 */
 
 /** 图表轴紧凑数值（p4-spec §3.5）：按 UI 语言走 Intl compact（zh → 万进制「16万」；
  *  en → 「160K」），与币种无关，替换既有 `${Math.round(v / 10000)}${t("units.wan")}`

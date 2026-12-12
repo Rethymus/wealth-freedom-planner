@@ -30,6 +30,9 @@ export interface PortfolioInputs {
  *  收益率曲线」2026-11-27 行：10 年期 TIPS 实际收益率 +2.79%（5Y 2.58 / 7Y 2.68 /
  *  10Y 2.79 / 20Y 3.05 / 30Y 3.19，本会话官方页直读）。规划默认 1.5% 显著低于当前
  *  锚（保守侧）；FRED DFII10 复核入口已登记未核证（网络受限，非已核证来源）。 */
+/* LINKED_CLASS_REF_ANCHOR 数据口径注：美国财政部每日实际收益率曲线（官方直读）
+ * 2026-11-27 / tenYearRealYieldPct=2.79 / check-data 组 L 消费 tenYearRealYieldPct。
+ * 来源：home.treasury.gov daily_treasury_real_yield_curve 页直读。 */
 export const LINKED_CLASS_REF_ANCHOR = {
   source: "美国财政部每日实际收益率曲线（官方直读）",
   fetchedAt: "2026-11-27",
