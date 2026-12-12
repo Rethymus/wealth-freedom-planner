@@ -813,6 +813,11 @@ export default function PensionPanel() {
       <Text type="secondary" className="wf-panel-note">
         {t("pension.estimateNotCertified")}
       </Text>
+      {/* P22 收尾「过渡性口径提示」：机关事业单位中人（2014-10 前参加工作/视同缴费年限）
+          的过渡性养老金不在简化公式内——该人群估算偏低，诚实标注（P22 路线图行） */}
+      <Text type="secondary" className="wf-panel-note">
+        {t("pension.transitionalNote")}
+      </Text>
     </div>
   );
 }

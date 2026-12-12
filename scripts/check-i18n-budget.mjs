@@ -270,7 +270,8 @@ const BUDGET = [
   // P22-A1（中国精算升级第一批，2026-12-10）：pension.estimateNotCertified——「估算≠
   // 社保核定；政策口径截至 2025-12」声明，PensionPanel 读数区固定只读提示
   // （wf-panel-note 多行折行档，pension.disclaimer 同槽位同形态）——提示句长文
-  // 折行档同款豁免，不入硬表。
+  // 折行档同款豁免，不入硬表。P22 收尾（2026-12-12）：pension.transitionalNote——
+  // 机关事业单位「中人」过渡性养老金口径提示（同面板同形态同豁免）。
   // P22-A2（法定退休年龄推演接线，2026-12-11）：pension.legalAgeResult（推演结果句——
   // {{years}}/{{months}}/{{min}}/{{max}} 四占位插值句，结果 hint 行折行档）与
   // pension.legalAgeFloorTip（非整岁计发月数政策真空说明，FieldTip 长文多行折行档）

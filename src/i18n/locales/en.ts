@@ -580,6 +580,10 @@ const en = {
       "A simplified estimate, not social-insurance advice; actual benefits are subject to the computation by the social insurance agency.",
     estimateNotCertified:
       "A simplified estimate, not an official social-insurance ruling; policy and parameters as of 2025-12.",
+    // P22 closeout: transitional-pension note for public-sector "middle generation"
+    // (pre-2014-10 service counted as deemed contribution years — outside this formula)
+    transitionalNote:
+      "Public-sector employees who started work before October 2014 also receive a \"transitional pension\" (deemed contribution years) that this simplified formula does not include — estimates for that group run low; defer to the social-insurance agency's official computation.",
     // P22-A2 statutory retirement-age estimation row (birth date / group kept as
     // component-local state; key consumers in the PensionPanel params page 1 block)
     birthYear: "Birth year",
