@@ -645,6 +645,18 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.17 P22-C 收口（2026-12-11 前台施工）：提前退 vs 延迟退三卡对比（P22 路线图具名项「提前退 vs 延迟退双卡对比」落地为三卡）
+
+**改动提交**：`9e413ee`（主会话前台施工——用户指令「在前台执行暂时不要使用subagent」）。PensionPanel 槽切换 seg 第三档「领取对比」+ compare 槽分支：按 A2 推演弹性窗口 [最早(原法定), 法定, 最晚(法定+3)] 各自 calcPension 现算——retireAge=卡年龄、月数查 PENSION_MONTHS_TABLE 全表、记账利率经 future_rate_pct 随 years_to_retire 自动生效（弹性延迟卡额外体现更长账户增值窗口——A3 的直接用户价值兑现）；on-demand 点击触发（确定性、串行、不碰 MC——runRecon 同款纪律）；failed 相位可重试 + `window.__compareErr` 可观测；birth/gender 读 A2 推演行本地态（隐私裁定同源）。6 键 ×3 语（claimCompareTitle 入 seg 硬档 [10,10,21]）。
+
+**验收探针 `verify-p22c.mjs`（zh 1366 深链，PASS）**：推演行 女50 组 1988-06（法定 55，弹性 50–58）→ seg 领取对比 → 测算对比 → 三卡断言全过：三标签齐、三年龄 50/55/58 齐、**三档月数 195/170/152 齐**（A1 全表直接兑现——对比卡的月数即全表逐档真值）、月额单调不降（最晚 ≥ 法定 ≥ 最早——计发月数递减+增值窗口递增的双因子方向性验证）、哨兵安静。
+
+**登记**：① **探针假阳性教训**：早期线上探针的「最早领取=true」是导语文本假阳性（claimCompareIntro 含「最早领取月额低」字样）——文本 includes 断言对导语噪声不设防，徽标/元素计数才是可靠口径（P22-A3 对账段探针先例同款）；② 在线深交互探针受 PWA 首访 SW 更新流重载竞态影响（交互被重载吞掉，P20 收官轮已登记同款）——**部署验证以哈希逐字节一致 + 本地同字节全绿为准**，在线深交互探针仅作辅助（SW unregister 前置可缓解，已入探针）；③ hooks.ts（useIsTightViewport）与 global.css（入口行单行化）系 P22-B 收口代理修复被显式路径提交漏网——P22-C 提交补齐并核实树完整性（缺失时全新 checkout 会 tsc 失败）——显式路径提交的核对清单须含「 imports 引用的本地新符号全在库」。
+
+**门禁状态**：终版产物全量 --full 390 组 `tmp-sweepdrv/check-all-p22c.log`：330+60 组零滚动 0 失败、其余 15 步全过；lifecycle L5③ 负载瞬态挂（60.36ms）后静置复跑绿（干净日志 `check-lifecycle-p22c-final.log` exit 0）——§10「待静机复跑」教训首例闭环。dist 1,700,433 B 余 299,567 B。
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。
