@@ -9,7 +9,7 @@
 
 ---
 
-## 一、计算输入默认值表（src/data/defaults.ts + presets.ts + pensionParams.ts）
+## 一、计算输入默认值表（src/data/defaults.ts + presets.ts + pensionParams.ts + personalPensionParams.ts）
 
 | 键 / 常量 | 落点（file:line） | 现值 | 口径与来源摘要 | 核证等级 | 句式 | 复核节奏 | 复核 | check:data 组 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -26,6 +26,13 @@
 | ACCOUNT_CREDIT_RATES | src/data/pensionParams.ts:264 | 2016–2025 十值：8.31/7.12/8.29/7.61/6.04/6.69/6.12/3.97/2.62/1.50 | 人社部、财政部年度通知全国统一公布（2017-04《统一和规范职工养老保险个人账户记账利率办法》确立）；2016–2024 双开源仓库逐值交叉一致且逐年带文号（gogodo/yanglaojisuan + ZnS77/fire-calculator；FDU-INS 2016=8.51 与双源矛盾不采）；2025 = 1.50 执行口径单点（多家独立媒体转载一致，中置信标注在列）——存百分数数值，历史段当前锚下不进算路（rateAt 注裁定） | official（2016–2024）/ official-待部文（2025） | — | 年度（通知约年中发布，NEXT_DUE 2027-07 补采 2026 值） | 2026-12-11 | Q |
 | PENSION_RATE_ANCHOR_YEAR | src/data/pensionParams.ts:279 | 2026 | 工程锚：个人账户增值利率窗口锚年（窗口 = 锚年+1 … 锚年+n）；禁动态时钟（全仓确定性铁律）；锚年推进触碰表尾新值时需把「逐年利率向量」入契约（P22-B/P23 候选扩展） | 工程参数 | — | 随 PE3 年度轮 | 2026-12-11 | Q |
 | PENSION_DEFAULTS.accountRatePct | src/data/defaults.ts:201 | 2 | 未来记账利率假设（百分点，[0,10]）；p22-research 备忘录 §3 行业共识低值带 1.5%–2.5%，取 2024/2025 实际值（2.62/1.50）中枢并与 P22-B 计发基数增长默认对齐；应用于全部未发布年份（历史官方值见 ACCOUNT_CREDIT_RATES，不进算路） | 工程假设 | — | 无固定（随利率走势年度轮顺带复核） | 2026-12-11 | Q |
+| LIFE_TABLE_2025 | src/data/pensionParams.ts:336 | 置空态（male/female 两表均 `[]`） | 第四套《中国人身保险业经验生命表（2025）》养老类业务表分性别逐岁 qx（小数 0–1 精算原生单位；lx 不入库——纯函数内递推防双源漂移）。**逐值未取得**：官方双渠道附件缺位实锤（gov.cn content_7046318 通知页零附件 + NFRA docId 1231212 静态 JSON `attachmentInfoVOList: []`，2026-12-11 直读）→ 结构/常量/纯函数先行合入（表置空态、两档展示零渲染），逐值由 scripts/fetch-life-table-2025.mjs 双独立转载逐值交叉后入库（双源不一致即中止，禁单源）；NEXT_DUE 官方附件半年滚动盯防 | 结构=official（通知双渠道直读）；逐值=未取得 | — | 附件发布轮（半年滚动） | 2026-12-11 | R |
+| LIFE_TABLE_AGE_MAX + LIFE_TABLE_ANCHOR_E0 | src/data/pensionParams.ts:343/:349 | 105；e₀ 男 81.1 / 女 85.4 | 末档年龄 = 第三套 0–105 惯例外推（中置信，补采按实采末档校正，组 R 按常量核对）；e₀ 校准锚 = 编制方解读（《保险理论与实践》2026年第1辑）第四套整体口径——养老类表死亡率下调 → 组 R 断言按「方向 ≥ + 量级 ±2 岁」双档设计，不做紧等值（§2.5 否决 ±0.1 变体） | e₀=official（编制方解读直读，中高置信）；105=工程外推 | — | 附件发布轮 | 2026-12-11 | R |
+| lifeTableSexOf + lifeExpectancy + survivalProbability（性别映射/余命/生存概率纯函数） | src/data/pensionParams.ts:362 起 | 纯函数族 | PensionGenderGroup（male/female55/female50 制度组）→ LifeTableSex（male/female 生物学分表）纯映射；e_age = Σ l 链 ÷ l_age（qx 递推、末档闭 1）；P(to存活|from) = ∏(1−qx)；域外 NaN 契约。仅 LIFE_TABLE_READY 时供两档 INFO 展示（PensionPanel 推演块参考行 + LifeTrajectoryCard 耗尽并置行），零算路 | 派生（函数） | — | 随表轮 | 2026-12-11 | R |
+| PERSONAL_PENSION_ANNUAL_CAP_CNY | src/data/personalPensionParams.ts:29 | 12000 | 年缴税优上限（元/年）：财政部、税务总局公告 2024年第21号一「按照12000元/年的限额标准，在综合所得或经营所得中据实扣除」原文直读（87号文全面实施 2024-12-15 全国口径）；LIMITS.annualContribution.max 与默认年缴两处同值由组 S3 钉住 | official | — | 年度政策窗口（修法即 hard） | 2026-12-11 | S |
+| PERSONAL_PENSION_WITHDRAWAL_TAX_PCT | src/data/personalPensionParams.ts:47 | 3 | 领取环节税率（百分点）：21号公告三「不并入综合所得，单独按照3%的税率计算缴纳个人所得税」原文直读——全额计税基数（含投资收益段，EET 的 T 环节），领取方式（按月/分次/一次性）不影响税率；39号文六领取情形 + 资产可继承入 FieldTip 不进算路 | official | — | 年度政策窗口（修法即 hard） | 2026-12-11 | S |
+| PERSONAL_PENSION_DEFAULTS.returnPct（账户累积利率假设默认） | src/data/defaults.ts:236 | 2 | 独立假设字段（百分点，[0,10]，LIMITS.returnPct 同域惯例）：不复用 accountRatePct / PENSION_DEFAULT_ACCOUNT_RATE_PCT——记账利率是社保个人账户官方计息语义，个人养老金为持有人自选投资组合（p22b-spec §3.4 裁定三理由：语义不同源 / 数值不兼容 / 域宽巧合）；与 PENSION_DEFAULT_ACCOUNT_RATE_PCT 同值带属取值巧合 ≠ 语义同源，两常量各自独立登记、互不牵动 | 工程假设 | — | 无固定（随政策/市场年度轮） | 2026-12-11 | S |
+| PERSONAL_PENSION_DEFAULTS（个人养老金切片） | src/data/defaults.ts:226 | enabled false / 年缴 12000 / 档 10% / returnPct 2 | enabled 默认 false = 块隐藏、全链零漂移（缺省 = 现状家族纪律；3% 档人群净优势为负不默认推荐）；年缴顶格 = cap（组 S3 钉住）；边际档 10% = MARGINAL_RATE_OPTIONS[1]（七档选项族由 T1 CN bands 派生单源，组 S2）；独立显示层不进主链路（share v10 personalPension 四键随载荷携带；estimatePersonalPension 闭式测算——n=30 顶格 2% 算例 FV 486,816.95 / 领取税 14,604.51 / 净额 472,212.44 / 10% 档净优势 21,395.49，组 S4 承载） | 工程假设（enabled/档/returnPct）+ official（cap） | — | 无固定（随政策年度轮） | 2026-12-11 | S |
 | PRESET_PROFILES 四画像 monthlyExpense | src/data/presets.ts:50,58,66,74 | 4500/8000/11000/2000 | 一线/低线整理口径；与消费构成五项和恒等（1500+2000+400+100+500 等） | 工程整理 | — | — | 2026-11-21 | E |
 | PRESET_PROFILES 四画像 costPerChild | src/data/presets.ts:50,58,66,74 | 580000 | 同 BASELINE.costPerChild（视频口径示例值；一孩 note 已注 53.8 万对照，presets.ts:59） | video-示例值 | 2 | 育娲不定期 | 2026-11-21 | E/F |
 | PRESET_PROFILES 四画像 healthReserve | src/data/presets.ts:50,58,66,74 | 150000/200000/200000/150000 | 单人 15 万 / 双人 20 万整理口径（note 内注明） | 工程整理 | — | — | 2026-11-21 | — |
@@ -219,14 +226,14 @@
 
 | 算例 id | 场景键 | 覆写要点（夹具输入线） | 锚点值（= check-lifecycle 断言期望） | 复核节奏 | 复核 | check:data 组 |
 | --- | --- | --- | --- | --- | --- | --- |
-| L1 | insights.reconCaseL1 | accum.currentAssets 1,706,225.60 / years 60、pension.targetRetireAge 30、工资 10,343 | 月养老金 2,842.03；桥接备资 1,435,200.00；A₃₀ 3,559,230.95 | 输入线变更须重推（断言自动挂） | 2026-12-10 | N0/N1/N2 |
+| L1 | insights.reconCaseL1 | accum.currentAssets 1,706,225.60 / years 60、pension.targetRetireAge 30、工资 10,343 | 月养老金 3,133.89（P22-A3 记账利率增值后；旧值 2,842.03 系零增值口径）；桥接备资 1,435,200.00；A₃₀ 3,559,230.95 | 输入线变更须重推（断言自动挂） | 2026-12-11 | N0/N1/N2 |
 | L7 | insights.reconCaseL7 | accum.currentAssets 1,000,000、34 岁购房 120 万、工资 10,343；base/event 两子运行 | P₅ 1,324,896.96；fi 基线 7 → 事件 23 | 同上 | 2026-12-10 | N0/N1/N2 |
 | L8 | insights.reconCaseL8 | base.costPerChild 540,000、32 岁育儿、工资 10,343；base/event 两子运行 | 行 3 = 31,836.24；行 20 = 44,578.42；fi 14 → 20 | 同上 | 2026-12-10 | N0/N1/N2 |
 | L10 | insights.reconCaseL10 | opts.salaryGrowthPct 4（g=0 关闭分支同输入去重）、工资 10,343 | 行 1 储蓄 65,239.20；行 30 期末 12,767,892.35；fi 14 → 11 | 同上 | 2026-12-10 | N0/N1/N2 |
-| L11-D | insights.reconCaseL11d | 覆写恒空（产品默认真值展开：工资 10,787） | 达标率 100%；缺口 0；养老金实际值合计 175,465.53（修复前误报缺口） | 同上 | 2026-12-10 | N0/N1/N2 |
+| L11-D | insights.reconCaseL11d | 覆写恒空（产品默认真值展开：工资 10,787） | 达标率 100%；缺口 0；养老金实际值合计 192,833.62（P22-A3 记账利率增值后；旧值 175,465.53，修复前误报缺口） | 同上 | 2026-12-11 | N0/N1/N2 |
 | L11-F | insights.reconCaseL11f | timelinePure：pensionAnnual 0 / 20,000 两子运行（r=i=2% 实口径） | 达标率 5%；缺口 1,335,200；带养老金变体缺口 788,090.42 | 同上 | 2026-12-10 | N0/N2 |
 | L12 | insights.reconCaseL12 | costPerChild 540,000、本金 1,000,000、三事件（32 育 / 34 购 120 万 / 39–44 医 3 万）、工资 10,343 | 行 5 合并支取 1,358,019.39 | 同上 | 2026-12-10 | N0/N1/N2 |
-| L13 | insights.reconCaseL13 | = L1 输入 × 32 岁育儿（基线子运行与 L1 同输入 JSON 去重共享调用） | 基线五行 1,746,408.15 / 1,787,666.97 / 3,559,230.95 / 3,687,209.22 / 10,282,865.09；ΔA₆₀ −5,779,062.96 | 同上 | 2026-12-10 | N0/N1/N2 |
+| L13 | insights.reconCaseL13 | = L1 输入 × 32 岁育儿（基线子运行与 L1 同输入 JSON 去重共享调用） | 基线五行 1,746,408.15 / 1,787,666.97 / 3,559,230.95 / 3,690,711.54 / 10,496,531.37（第 4/5 值 P22-A3 记账利率增值后；旧值 3,687,209.22 / 10,282,865.09）；ΔA₆₀ −5,779,062.96 | 同上 | 2026-12-11 | N0/N1/N2 |
 
 > **第二批候选**（本批不做，沿用 check-lifecycle.mjs 字面量）：L2/L3/L4/L5/L9/L11-G/H 锚点
 > 与币种锚（check-currency.mjs）。

@@ -219,6 +219,18 @@ const BUDGET = [
   // accountRateTooltip 为 FieldTip 长文多行折行档不入预算（estimateNotCertified 先例同形态，
   // 豁免登记见下方 P22-A3 条目）。
   { key: "pension.accountRate", limits: [10, 10, 21], hard: true, why: "P22-A3 行13 字段标签两列档 ⌊152/14⌋=10 / ⌊152/7⌋=21（未来记账利率=6 / 未來記賬利率=6 / Future crediting rate=21）" },
+  // —— P22-B B2 个人养老金独立块字段标签（2026-12-11）——
+  // 三键为独立显示块内字段标签（.wf-slot-fields 两列栅格同款推导：CJK ⌊152/14⌋=10 /
+  // EN ⌊152/7⌋=21；三语实测守成）。各 tooltip（annualContributionTooltip /
+  // marginalRateTooltip / returnPctTooltip）与 sixConditionsTip / caliberNote 为
+  // FieldTip / 口径注长文多行折行档不入预算（豁免登记见下方 P22-B 条目）；
+  // pp.title / pp.enable 为块头标签与开关行短句（wf-field-label flex-wrap 可折行承载，
+  // 非单行关键文案——不入硬表）；六个读数标签（balanceAtRetire / withdrawalTax /
+  // netAmount / annualSaving / totalSaving / netAdvantage）为 Descriptions 表标签
+  // （流式表格标签列随内容宽自适应，P16 槽外表非 320 单行约束档）——不入硬表。
+  { key: "pp.annualContribution", limits: [10, 10, 21], hard: true, why: "P22-B 独立块字段标签两列档 ⌊152/14⌋=10 / ⌊152/7⌋=21（年缴金额=4 / 年繳金額=4 / Annual contribution=19）" },
+  { key: "pp.marginalRate", limits: [10, 10, 21], hard: true, why: "P22-B 独立块字段标签两列档（边际税率档=5 / 邊際稅率檔=5 / Marginal tax rate=17）" },
+  { key: "pp.returnPct", limits: [10, 10, 21], hard: true, why: "P22-B 独立块字段标签两列档（账户收益率假设=7 / 賬戶收益率假設=7 / Return assumption=17）" },
   // 不设短键的三处（en 全称自身即短或两行夹紧已完整，接线处注记）：insights.entryEvidence
   // （en 全称 "Evidence" 8 字符，其余四段短形态让位后 flex 内容宽恒可容）、
   // atlas.lifeGroupAsset（"Assets" 即全称）、advanced.scenarioTitle（"Scenarios" 即全称）。
@@ -264,6 +276,18 @@ const BUDGET = [
   // P22-A3（个人账户记账利率接入，2026-12-11）：pension.accountRateTooltip（官方历史
   // 利率十值摘要 + 锚定口径 FieldTip 长文多行折行档）——提示句长文多行折行档同款
   // 豁免，不入硬表（仅标签 accountRate 入上表硬行）。
+  // P22-B B1（生命表 a/b 档展示，2026-12-11）：pension.lifeExpectancyRef（{{sexLabel}}/
+  // {{age}}/{{le}}/{{toAge}} 四占位插值句，推演块 hint 行折行档）、pension.lifeTableNote
+  // （生命表口径注全文，FieldTip 长文多行折行档）、life.survivalAtDepleted（{{pMale}}/
+  // {{pFemale}} 插值句，读数卡伴随行折行档）——三键均提示句/插值句长文折行档同款豁免，
+  // 不入硬表（表置空态先行合入、补采后渲染，零-scroll 触面届时随 --full 复跑登记）。
+  // P22-B B2（个人养老金独立块，2026-12-11）：pp.annualContributionTooltip /
+  // pp.marginalRateTooltip / pp.returnPctTooltip（FieldTip 长文多行折行档）、
+  // pp.sixConditionsTip（39号文六情形 + 继承说明，FieldTip 长文）、pp.caliberNote
+  // （口径注全文，wf-panel-note 折行注）——长文折行档同款豁免；pp.title / pp.enable
+  // 为块头标签与开关行短句（wf-field-label flex-wrap 可折行）；六个读数标签为
+  // Descriptions 表标签（流式自适应，非 320 单行约束档）——均不入硬表
+  // （仅三字段标签 pp.annualContribution / pp.marginalRate / pp.returnPct 入上表硬行）。
 ];
 
 const LANGS = ["zh-CN", "zh-Hant", "en"];

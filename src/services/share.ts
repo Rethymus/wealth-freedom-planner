@@ -26,6 +26,7 @@ import type {
   WithdrawalStrategy,
 } from "../wasm/bridge";
 import type { PensionInputs } from "../data/pensionParams";
+import type { PersonalPensionInputs } from "../data/personalPensionParams";
 import type { IndexId, MonteCarloReturnMode } from "../data/indexSeries";
 import type { LifeEventInput } from "./finance";
 
@@ -33,6 +34,15 @@ import type { LifeEventInput } from "./finance";
 const MAX_LIFE_EVENTS = 20;
 
 /** 分享链接版本（切片形状或字段语义变更时递增；解码端仅接受当前版本）。
+ * v10：ShareState 新增第 22 键 personalPension（P22-B B2 个人养老金账户层切片入载荷
+ *   ——第三支柱独立显示层的业务输入切片，enabled/年缴/边际税率档/累积利率假设四键；
+ *   不入载荷则接收方个人养老金显示回落默认关态，发送方所见 ≠ 接收方所得，违反本文件
+ *   纪律）。解码端逐键严格校验：personalPension 须为普通对象、enabled 严格布尔、
+ *   annualContribution/marginalTaxRatePct/returnPct 三数值 numSlice（缺任一键 → 整体
+ *   null，禁止部分恢复——v4 键清单同款纪律）；编码端无条件写四键（enabled=false 时
+ *   三数值仍随载荷携带——形状恒定，portfolioEnabled v8 先例）。v9 及更早链接与情景库
+ *   存档一次性失效，需重新生成/重存——延续 v1→…→v9 既有决策（形状变更即递增、
+ *   版本单点闸自动承载、无迁移代码）；
  * v9：pension 切片新增 accountRatePct（P22-A3 个人账户记账利率——未来年份假设利率，
  *   百分点、数据层默认 2；不入载荷则接收方个人账户养老金按旧零增值口径失真，发送方
  *   所见 ≠ 接收方所得，违反本文件纪律）。解码端严格数值校验（numSlice 缺键即整体
@@ -80,7 +90,7 @@ const MAX_LIFE_EVENTS = 20;
  * 链接一次性失效，需重新生成分享链接——延续 v1 → v2 升级的既有决策，见本注释先例）；
  * v2：pension.monthsDivisor 编码值改为「联动态取面板所见表值」（effectiveMonthsDivisor
  * 口径），发送方所见与接收方所得一致；v1 链接按损坏处理（静默回落默认 + 提示） */
-export const SHARE_LINK_VERSION = 9;
+export const SHARE_LINK_VERSION = 10;
 
 /** hash 前缀（#s=<payload>） */
 const HASH_PREFIX = "#s=";
@@ -125,6 +135,10 @@ export interface ShareState {
   portfolioCorrPct: number[];
   /** 回撤容忍阈值（0–100，0 = 未启用；>0 时随 monteCarlo 切片进引擎入参） */
   drawdownTolerancePct: number;
+  /** P22-B v10 新增第 22 键：个人养老金账户层切片（独立显示层——不进任何引擎契约；
+   *  编码端无条件写四键，enabled=false 时三数值仍随载荷携带；解码端 enabled 严格
+   *  布尔 + 三数值 numSlice，缺任一键 → 整体 null） */
+  personalPension: PersonalPensionInputs;
 }
 
 interface SharePayload extends ShareState {
@@ -327,6 +341,19 @@ export function decodeShareState(hash: string): DecodeResult | null {
     // v9：+accountRatePct（P22-A3 记账利率；缺任一键 → 整体 null，禁止部分恢复）
     ["currentAge", "retireAge", "targetRetireAge", "contribYears", "contribIndex", "accountBalance", "avgMonthlyWage", "monthsDivisor", "accountRatePct"], // v4：+targetRetireAge（同上）
   );
+  // ---- P22-B v10：personalPension 切片必填键解码 ----
+  // enabled 严格布尔（缺键/非 true|false → 整体 null，mcMeansSynced 同款布尔口径）+
+  // 三数值 numSlice（缺任一键 → 整体 null，禁止部分恢复）；数值域 [0,12000]/枚举/[0,10]
+  // 不在解码端复检——与 pension 切片 numSlice 同口径（isNum 有限数即收，业务域由
+  // UI LIMITS 承载），切片对象本身非普通对象 → 整体 null
+  const ppObj = sliceOf(obj, "personalPension");
+  const ppEnabled = ppObj?.["enabled"];
+  if (ppEnabled !== true && ppEnabled !== false) return null;
+  const personalPensionNums = numSlice(ppObj ?? {}, [
+    "annualContribution",
+    "marginalTaxRatePct",
+    "returnPct",
+  ]);
   // ---- P9 v5：lifeEvents 必填键解码（§6.3-3）----
   // 缺键 / 非数组 / 条数 > 20 → 整体 null；逐条校验（违反任一 → 整体 null，禁止部分恢复）：
   // kind 非三枚举之一（枚举校验同款 ：247-249）、数值全 isNum（:72-74）、amount/annualAmount < 0
@@ -363,7 +390,7 @@ export function decodeShareState(hash: string): DecodeResult | null {
     }
   }
 
-  if (!baseline || !reverse || !loanNums || !rental || !monteCarloNums || !taxNums || !accumulation || !pension || !lifeEvents) {
+  if (!baseline || !reverse || !loanNums || !rental || !monteCarloNums || !taxNums || !accumulation || !pension || !personalPensionNums || !lifeEvents) {
     return null;
   }
   // ---- P10 v6 + P10fix v7：五口径标志必填键严格布尔校验（任一缺键 / 非 true|false →
@@ -408,6 +435,8 @@ export function decodeShareState(hash: string): DecodeResult | null {
     accumulation: accumulation as unknown as AccumulationInput,
     progressCurrentAssets: progress,
     pension: pension as unknown as PensionInputs,
+    // v10：个人养老金切片（enabled 布尔 + 三数值校验已完成——组装时并键）
+    personalPension: { ...personalPensionNums, enabled: ppEnabled } as unknown as PersonalPensionInputs,
     lifeEvents, // v5：事件切片（校验已完成，label 已置缺省空串）
     ...syncFlags, // v6+v7：五口径标志（严格布尔校验已完成——mcMeansSynced + 单源化四键）
     portfolioEnabled: portfolio.enabled, // v8：组合四键（校验已完成——布尔 + 权重整数域 + 相关域 + 阈值域）

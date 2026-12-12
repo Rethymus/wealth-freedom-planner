@@ -16,7 +16,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { calcBaseline, calcLifecycle } from "../services/finance";
 import { formatNumber } from "../services/format";
-import { effectiveMonthsDivisor } from "../data/pensionParams";
+import { effectiveMonthsDivisor, LIFE_TABLE_READY, survivalProbability } from "../data/pensionParams";
 import { effectiveAccumulationSim } from "../store/effectiveInputs";
 import { useCalculatorStore } from "../store/useCalculatorStore";
 import LifeLensTrack from "./lens/LifeLensTrack";
@@ -115,6 +115,27 @@ export default function LifeTrajectoryCard() {
           ? t("life.fiAtStart")
           : `${formatNumber(summary.fiFirstYear, 0)} ${t("units.yearUnit")} · ${fiRow ? `${formatNumber(fiRow.age, 0)} ${t("units.ageUnit")}` : "—"}`;
   const probabilityText = (p: number) => `${formatNumber(p * 100, 1)}%`;
+  /** P22-B B1 档 b「到龄生存概率」（INFO 级并置读数，p22b-spec §2.4）：耗尽年处
+   *  「同龄生存概率」男/女双值并置——宿主无性别输入，性别组是 PensionPanel 本地态
+   *  且隐私裁定不提升入 store（红线 ③），双值并置零裁定成本；行龄式
+   *  currentAge + depletedYear − 1 与 L1 行龄断言同源（check-lifecycle.mjs 29 + t 区）。
+   *  只读展示零算路——消费既有 summary.depletedYear，不改任何计算（check-lifecycle
+   *  零 diff）；表置空态（补采前）LIFE_TABLE_READY = false → NaN → 零渲染；
+   *  未耗尽（depletedYear = −1 / 0）同样零渲染。 */
+  const lifeSurvivalRow = (() => {
+    if (!summary || summary.depletedYear < 1 || !LIFE_TABLE_READY) return null;
+    const toAge = pension.currentAge + summary.depletedYear - 1;
+    const pMale = survivalProbability("male", pension.currentAge, toAge);
+    const pFemale = survivalProbability("female", pension.currentAge, toAge);
+    if (!Number.isFinite(pMale) || !Number.isFinite(pFemale)) return null;
+    return (
+      <div>
+        <Text type="secondary" className="wf-nowrap">
+          {t("life.survivalAtDepleted", { pMale: probabilityText(pMale), pFemale: probabilityText(pFemale) })}
+        </Text>
+      </div>
+    );
+  })();
   /** L3 读数 5 行（骨架修复轮：<768 抽 2 行/页 × 3 页；≥768 全量单页） */
   const readRows = summary
     ? (() => {
@@ -161,6 +182,9 @@ export default function LifeTrajectoryCard() {
                       ? t("life.depletedAt", { year: summary.depletedYear })
                       : t("life.survived")}
                   </Text>
+                  {/* P22-B B1 档 b：耗尽年同龄生存概率并置行（男/女双值——生命表口径，
+                      置空态/未耗尽零渲染；伴随读数不进任何计算路径） */}
+                  {lifeSurvivalRow}
                 </div>
               </div>
             ),

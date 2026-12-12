@@ -59,6 +59,13 @@ export interface InputLimits {
   lifeEventAge: NumberInputLimit;
   /** P9 收入增长（百分点对称域 −100–100） */
   salaryGrowthPct: NumberInputLimit;
+  /** P22-B B2 个人养老金年缴（元/年，[0, 12000]；上限 = 21号公告限额） */
+  annualContribution: NumberInputLimit;
+  /** P22-B B2 个人养老金边际税率档（百分点枚举 3/10/20/25/30/35/45，域声明取端点） */
+  marginalTaxRatePct: NumberInputLimit;
+  /** P22-B B2 个人养老金账户累积利率假设（百分点 0–10；与 accountRatePct 同域，
+   *  语义不同源——独立假设字段，p22b-spec §3.4） */
+  returnPct: NumberInputLimit;
 }
 
 // ---------------------------------------------------------------------------

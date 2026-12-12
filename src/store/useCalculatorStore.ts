@@ -8,6 +8,7 @@ import {
   BASELINE_DEFAULTS,
   LOAN_DEFAULTS,
   MONTE_CARLO_DEFAULTS,
+  PERSONAL_PENSION_DEFAULTS,
   PENSION_DEFAULTS,
   PROGRESS_DEFAULTS,
   RENTAL_DEFAULTS,
@@ -20,6 +21,7 @@ import {
 } from "../data/defaults";
 import type { ProgressInputs, ThemeMode } from "../data/defaults";
 import type { PensionInputs } from "../data/pensionParams";
+import type { PersonalPensionInputs } from "../data/personalPensionParams";
 import { effectiveMonthsDivisor } from "../data/pensionParams";
 import type { IndexId, MonteCarloReturnMode } from "../data/indexSeries";
 import { PRESET_PROFILES } from "../data/presets";
@@ -110,6 +112,11 @@ interface CalculatorState {
   accumulationTargetSynced: boolean;
   /** 社保养老金面板输入 */
   pensionInputs: PensionInputs;
+  /** P22-B B2 个人养老金账户层输入（第三支柱独立切片——share v10 personalPension
+   *  四键；独立显示层不进主链路，p22b-spec §3.5 裁定 A：不进 estimate_pension /
+   *  assembleTimeline / TimelineArgs 契约，只经 PensionPanel 独立块消费） */
+  personalPensionInputs: PersonalPensionInputs;
+  setPersonalPensionInputs: (patch: Partial<PersonalPensionInputs>) => void;
   /** P9 人生事件切片（显式增删改、零自动播种——写入路径白名单恰五处：本三动作 +
    *  applyShareState（v5 载荷）+ businessDefaults 回落空数组；applyPreset / clearPreset
    *  不触碰事件，docs/p9-spec.md §1.5 零播种铁律） */
@@ -234,6 +241,9 @@ function businessDefaults() {
     accumulationInputs: { ...ACCUMULATION_DEFAULTS },
     accumulationTargetSynced: true,
     pensionInputs: { ...PENSION_DEFAULTS },
+    // P22-B B2 个人养老金切片：默认 enabled=false（块隐藏、全链零漂移——PERSONAL_PENSION_
+    // DEFAULTS 注释原文），展示层独立切片不进任何引擎入参
+    personalPensionInputs: { ...PERSONAL_PENSION_DEFAULTS },
     // P9 事件切片：恒空数组（零自动播种铁律——无示例事件、无演示数据、无「帮你填一条」）
     lifeEvents: [],
     pensionMonthsSynced: true,
@@ -345,6 +355,9 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
   setAccumulationTargetSynced: (v) => set({ accumulationTargetSynced: v }),
   setPensionInputs: (patch) =>
     set((state) => ({ pensionInputs: { ...state.pensionInputs, ...patch } })),
+  // P22-B B2：个人养老金切片 setter（逐字段浅合并，setPensionInputs 同构）
+  setPersonalPensionInputs: (patch) =>
+    set((state) => ({ personalPensionInputs: { ...state.personalPensionInputs, ...patch } })),
   // P9 人生事件三动作（零自动播种白名单内的写入路径；事件属业务输入切片，
   // resetAll / resetBusinessInputs 经 businessDefaults() 回落空数组）
   addLifeEvent: (ev) => set((state) => ({ lifeEvents: [...state.lifeEvents, ev] })),
@@ -441,6 +454,9 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
       accumulationTargetSynced: false, // 目标值以链接携带的原值呈现，不联动
       progressInputs: { currentAssets: decoded.state.progressCurrentAssets },
       pensionInputs: decoded.state.pension,
+      // P22-B v10：个人养老金切片随分享整体恢复（enabled 严格布尔 + 三数值 numSlice
+      // 校验已在 decode 完成，缺键/形状不符整体 null 禁止部分恢复）
+      personalPensionInputs: decoded.state.personalPension,
       // P9 v5 载荷：事件切片随分享整体恢复（缺键/形状不符由 decode 整体 null 拒绝，
       // 禁止部分恢复——share.ts:12-13 纪律）
       lifeEvents: decoded.state.lifeEvents,
@@ -494,6 +510,9 @@ export const useCalculatorStore = create<CalculatorState>()((set, get) => ({
           s.pensionMonthsSynced,
         ),
       },
+      // P22-B v10：个人养老金四键无条件写入载荷（enabled=false 时三数值仍随载荷携带
+      // ——形状恒定、解码端校验面最简，portfolioEnabled v8 先例同款）
+      personalPension: s.personalPensionInputs,
     };
   },
   resetAll: () => {

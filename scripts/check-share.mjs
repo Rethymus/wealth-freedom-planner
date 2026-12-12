@@ -129,6 +129,14 @@ const BASE_STATE = {
     // P22-A3 v9：个人账户记账利率（未来年份假设，百分点；数据层默认 2）
     accountRatePct: 2,
   },
+  // P22-B v10：个人养老金账户层切片（第 22 键；enabled 取 true 锻炼布尔往返路径，
+  // 三数值覆盖顶格/档位/默认三态）
+  personalPension: {
+    enabled: true,
+    annualContribution: 12000,
+    marginalTaxRatePct: 10,
+    returnPct: 2,
+  },
   lifeEvents: [
     { id: "ev-home-1", kind: "homePurchase", age: 34, amount: 1200000 },
     { id: "ev-child-1", kind: "childBirth", age: 32 },
@@ -171,9 +179,9 @@ try {
   assert.equal(planModule.parsePlanFile(JSON.stringify({ format: "wealth-freedom-plan", version: 1, payload: "broken" })), null, "损坏载荷应拒绝");
   assert.equal(planModule.parsePlanFile("x".repeat(65537)), null, "超大文件应拒绝");
 
-  // ---- 断言 0：版本闸常量（P22-A3 v9：8 → 9，版本 bump 的机械承载——ShareState
-  //      形状变更即递增；§8 红线 4 唯一登记例外；既有断言 1–10 语义零改动）----
-  assert.equal(SHARE_LINK_VERSION, 9, "断言 0 失败：SHARE_LINK_VERSION 应为 9");
+  // ---- 断言 0：版本闸常量（P22-B v10：9 → 10，版本 bump 的机械承载——ShareState
+  //      形状变更即递增（+personalPension 第 22 键）；既有断言 1–11 语义零改动）----
+  assert.equal(SHARE_LINK_VERSION, 10, "断言 0 失败：SHARE_LINK_VERSION 应为 10");
 
   // ---- 断言 1：三 UI 枚举值往返（合法枚举 + 数值深相等）----
   for (const strategy of ["fixed", "threshold", "percent"]) {
@@ -206,8 +214,9 @@ try {
     );
   }
 
-  // ---- 断言 2：缺任一 v4 新键 → null（禁止部分恢复；P22-A3 v9：+pension.accountRatePct）----
-  for (const [slice, key] of [["pension", "targetRetireAge"], ["accumulation", "sustainYears"], ["pension", "accountRatePct"]]) {
+  // ---- 断言 2：缺任一 v4 新键 → null（禁止部分恢复；P22-A3 v9：+pension.accountRatePct；
+  //      P22-B v10：+personalPension 四键）----
+  for (const [slice, key] of [["pension", "targetRetireAge"], ["accumulation", "sustainYears"], ["pension", "accountRatePct"], ["personalPension", "enabled"], ["personalPension", "annualContribution"], ["personalPension", "marginalTaxRatePct"], ["personalPension", "returnPct"]]) {
     const state = structuredClone(BASE_STATE);
     delete state[slice][key];
     const json = JSON.parse(base64urlDecode(encodeShareState(state)));
@@ -269,6 +278,13 @@ try {
     "scenario.baseColName", "life.eventsAxisLabel",
     // P22-A3（个人账户记账利率；标签入 i18n 硬预算行，tooltip 为折行档豁免登记）
     "pension.accountRate", "pension.accountRateTooltip",
+    // P22-B B1（生命表 a/b 档：pension 前缀两键 + life 前缀一并置键——均折行档豁免）
+    "pension.lifeTableNote", "pension.lifeExpectancyRef", "life.survivalAtDepleted",
+    // P22-B B2（个人养老金独立显示块 pp.* 十六键——三字段标签入 i18n 硬预算行）
+    "pp.title", "pp.enable", "pp.annualContribution", "pp.annualContributionTooltip",
+    "pp.marginalRate", "pp.marginalRateTooltip", "pp.returnPct", "pp.returnPctTooltip",
+    "pp.balanceAtRetire", "pp.withdrawalTax", "pp.netAmount", "pp.annualSaving",
+    "pp.totalSaving", "pp.netAdvantage", "pp.sixConditionsTip", "pp.caliberNote",
   ];
   const keySets = {};
   for (const [locale, rel] of [
@@ -557,9 +573,56 @@ try {
     const v8payload = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     assert.equal(decodeShareState(v8payload), null, "断言 11b 失败：v8 载荷应被版本闸拒绝（一次性失效）");
   }
+  // ---- 断言 12：v10 personalPension 断言组（P22-B B2 新增，不改动既有十一组语义）----
+  // 12a. 往返恒等：切片逐键往返（enabled true/false 两态 + 三数值顶格/档位/默认抽样；
+  //      enabled=false 时三数值仍随载荷携带——编码端无条件写四键，形状恒定）
+  {
+    for (const enabled of [true, false]) {
+      const state = structuredClone(BASE_STATE);
+      state.personalPension = { enabled, annualContribution: 12000, marginalTaxRatePct: 35, returnPct: 2 };
+      const decoded = decodeShareState(encodeShareState(state));
+      assert.ok(decoded !== null, `断言 12a 失败：enabled=${enabled} 往返应成功`);
+      assert.deepEqual(
+        JSON.parse(JSON.stringify(decoded.state.personalPension)),
+        JSON.parse(JSON.stringify(state.personalPension)),
+        `断言 12a 失败：enabled=${enabled} 切片往返应逐键相等（含三数值形状恒定承载）`,
+      );
+    }
+  }
+  // 12b. enabled 严格布尔（P10fix v7 布尔口径同款）：非 true|false（字符串 "true"/1）→ null
+  {
+    for (const badEnabled of ["true", 1, null]) {
+      const json = JSON.parse(base64urlDecode(encodeShareState(BASE_STATE)));
+      json.personalPension.enabled = badEnabled;
+      const payload = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      assert.equal(decodeShareState(payload), null, `断言 12b 失败：enabled=${JSON.stringify(badEnabled)} 应整体 null（严格布尔）`);
+    }
+    // 缺整切片 → null（必填键，禁止部分恢复）
+    {
+      const json = JSON.parse(base64urlDecode(encodeShareState(BASE_STATE)));
+      delete json.personalPension;
+      const payload = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      assert.equal(decodeShareState(payload), null, "断言 12b 失败：缺 personalPension 切片应整体 null");
+    }
+    // 切片形状非对象（数组）→ null
+    {
+      const json = JSON.parse(base64urlDecode(encodeShareState(BASE_STATE)));
+      json.personalPension = [true, 12000, 10, 2];
+      const payload = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      assert.equal(decodeShareState(payload), null, "断言 12b 失败：切片为数组应整体 null（sliceOf 普通对象闸）");
+    }
+  }
+  // 12c. v9 历史载荷 → null（版本闸一次性失效——v9 键集 + v:9 编码，缺 personalPension
+  //      键亦被版本闸先拒；v10 头注措辞：v9 及更早链接与情景库存档一次性失效，无迁移代码）
+  {
+    const json = JSON.parse(base64urlDecode(encodeShareState(BASE_STATE)));
+    json.v = 9;
+    const v9payload = btoa(JSON.stringify(json)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    assert.equal(decodeShareState(v9payload), null, "断言 12c 失败：v9 载荷应被版本闸拒绝（一次性失效）");
+  }
 
   rmSync(dirShare, { recursive: true, force: true });
-  console.log("[check-share] v9 往返（含事件数组 + 单源化布尔闸 + 组合四键 + 记账利率键）+ v8/v7/v6/v5/v4/v3 失效 + inflation_uplift 规范化 + label 剥离 + 事件校验面 + 三语键集一致 + 计划文件往返/拒收：全部断言通过。");
+  console.log("[check-share] v10 往返（含事件数组 + 单源化布尔闸 + 组合四键 + 记账利率键 + 个人养老金切片）+ v9/v8/v7/v6/v5/v4/v3 失效 + inflation_uplift 规范化 + label 剥离 + 事件校验面 + 三语键集一致 + 计划文件往返/拒收：全部断言通过。");
 } catch (e) {
   rmSync(dirShare, { recursive: true, force: true });
   throw e;

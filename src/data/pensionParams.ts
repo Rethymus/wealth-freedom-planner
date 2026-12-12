@@ -293,6 +293,119 @@ export function rateAt(year: number): number {
   return historical ?? PENSION_DEFAULT_ACCOUNT_RATE_PCT;
 }
 
+// ============================================================================
+// P22-B B1：第四套《中国人身保险业经验生命表（2025）》养老类业务表
+// （金规〔2025〕21号，2026-01-01 施行；展示 INFO 级——两落点零模型语义变化、
+// 零锚点漂移，p22b-spec §2.4：不进 estimate_pension / assembleTimeline /
+// TimelineArgs 契约；c/d 档经爆炸半径评估否决本批、登记 P23 候选）
+// ============================================================================
+
+/**
+ * @data-meta
+ *   YEAR: 2025               // 第四套《中国人身保险业经验生命表（2025）》
+ *   CHECKED_AT: 2026-12-11   // B1 施工轮补采跑批日（scripts/fetch-life-table-2025.mjs：
+ *                            //   双官方渠道附件缺位实锤复认 → 表置空态先行合入）
+ *   NEXT_DUE: 2027-06        // 官方附件盯防窗（半年滚动：金规〔2025〕21号施行后协会/
+ *                            //   监管官网附件发布轮，每次探测后顺延；L2 制度表——
+ *                            //   附件发布/修表即 hard 补采，判据类别见 research-p11-data-audit §3）
+ *   SOURCE_TYPE: official-双转载（官方附件缺位实锤登记；逐值落库须双独立转载交叉，禁单源）
+ *   SOURCE:
+ *     - 金规〔2025〕21号通知原文（gov.cn content_7046318 + NFRA docId 1231212，
+ *       2026-12-11 直读：四类表结构、养老类业务表适用条款三(一)「两全保险、年金保险
+ *       以生存保障责任为主的，应当采用养老类业务表」、施行日 2026-01-01、108号废止；
+ *       双渠道附件均缺位——通知页零附件链接、NFRA 静态 JSON attachmentInfoVOList: []）
+ *     - 编制与解读（《保险理论与实践》2026年第1辑，中国保险学会转载，2026-12-11 直读）：
+ *       e₀ 校准锚 男 81.1 / 女 85.4、采集规模 3,633 款/9.1 亿件/1,297 万条、
+ *       观察期 2018–2021 趋势调整至 2024-12-31、养老类业务表 = 95% CI 下限 + 下调死亡率、
+ *       高龄外推起点 81–85 岁选点、粗发生率 0–85 岁
+ *     - 逐岁 qx：未取得（补采后按双独立转载逐值交叉落库；双源不一致即中止登记——
+ *       scripts/fetch-life-table-2025.mjs 补采流程②，采样报告归档仓外 tmp-sweepdrv）
+ */
+/** 生命表性别两键（生物学性别分表——非 PensionGenderGroup 退休制度人群组；
+ *  制度组→表键映射见 lifeTableSexOf）。 */
+export type LifeTableSex = "male" | "female";
+
+/** 分性别逐岁 qx（死亡率，小数 0–1 精算原生单位——有意不存千分率：与
+ *  ACCOUNT_CREDIT_RATES「存百分数」裁定不同族并登记，qx 无用户输入面是纯数据表，
+ *  避免消费点二次换算；index = 整岁年龄 0…LIFE_TABLE_AGE_MAX；lx 不入库——l 链在
+ *  lifeExpectancy 内递推，只存 qx 一份真源防 qx/lx 双源漂移）。
+ *  **置空态先行**（p22b-spec §2.2）：数组 [] 时 lifeExpectancy / survivalProbability
+ *  返回 NaN、LIFE_TABLE_READY = false，两档展示零渲染（结构/常量/函数先行可合入）；
+ *  补采脚本双源交叉产出后整表替换（0…105 逐岁 106 值，实采末档不同则同步改
+ *  LIFE_TABLE_AGE_MAX 并刷新组 R 断言）。 */
+export const LIFE_TABLE_2025: Readonly<Record<LifeTableSex, readonly number[]>> = {
+  male: [],
+  female: [],
+};
+
+/** 表末档整岁年龄（提案默认 = 第三套 0–105 惯例外推，中置信；补采按实采末档校正——
+ *  组 R 按本常量核对而非硬编码 105，实采 0–100/0–106 皆按实采登记）。 */
+export const LIFE_TABLE_AGE_MAX = 105;
+
+/** e₀ 校准锚（编制方解读：0 岁预期余命 男 81.1 / 女 85.4——注意其为第四套整体口径，
+ *  未必等于养老类业务表；养老类表死亡率被下调 → e₀ 方向应 ≥ 解读值。组 R 校准断言
+ *  按「方向断言 + 量级 ±2 岁」双档设计，不做紧等值——紧等值 ±0.1 变体已否决，
+ *  p22b-spec §2.5）。 */
+export const LIFE_TABLE_ANCHOR_E0 = { male: 81.1, female: 85.4 } as const;
+
+/** 生命表数据就绪（确定性派生常量——表置空态 / 行数不一致 / 行数 ≠ MAX+1 均为
+ *  false；两档 UI 消费方据此零渲染。禁 Date.now()——全仓确定性铁律，本常量是
+ *  编译期静态判定，逐字节可复现）。 */
+export const LIFE_TABLE_READY =
+  LIFE_TABLE_2025.male.length > 0 &&
+  LIFE_TABLE_2025.female.length > 0 &&
+  LIFE_TABLE_2025.male.length === LIFE_TABLE_2025.female.length &&
+  LIFE_TABLE_2025.male.length === LIFE_TABLE_AGE_MAX + 1;
+
+/** 退休制度人群组 → 生命表表键映射（纯函数；female55 / female50 两个退休制度组共用
+ *  女性表——生命表只有生物学性别两表，与退休年龄制度分组正交）。 */
+export function lifeTableSexOf(group: PensionGenderGroup): LifeTableSex {
+  return group === "male" ? "male" : "female";
+}
+
+/** 预期余命 e_age = Σ_{k=0..MAX−age} l_{age+k} ÷ l_age（l 链由 qx 递推：l₀ = 1、
+ *  l_{x+1} = l_x × (1 − qx_x)；末档开放区间按 qx 闭 1 处理——l_{MAX+1} = 0 显式置零，
+ *  补采入库时末档 qx 存 0–1 皆可，本函数统一收口）。
+ *  域外 age → NaN 契约（调用方显式判性，rateAt 先例同族）：非整数 / 越 [0, MAX] /
+ *  表置空态或形状不一致一律 NaN。确定性纯函数——禁读时钟、禁读全局态。 */
+export function lifeExpectancy(sex: LifeTableSex, age: number): number {
+  const table = LIFE_TABLE_2025[sex];
+  if (!Number.isInteger(age) || age < 0 || age > LIFE_TABLE_AGE_MAX) return NaN;
+  if (table.length !== LIFE_TABLE_AGE_MAX + 1) return NaN;
+  // l 链递推（连乘即可——确定性、无 pow 要求）；逐值域校验 (0,1)（末档允许闭 1）
+  const l = new Array<number>(LIFE_TABLE_AGE_MAX + 2);
+  l[0] = 1;
+  for (let x = 0; x <= LIFE_TABLE_AGE_MAX; x++) {
+    const qx = table[x];
+    const valid = x < LIFE_TABLE_AGE_MAX ? qx > 0 && qx < 1 : qx > 0 && qx <= 1;
+    if (!valid) return NaN;
+    l[x + 1] = x < LIFE_TABLE_AGE_MAX ? l[x] * (1 - qx) : 0;
+  }
+  let sum = 0;
+  for (let k = age; k <= LIFE_TABLE_AGE_MAX; k++) sum += l[k];
+  return sum / l[age];
+}
+
+/** 到龄生存概率 P(to 存活 | from 存活) = ∏_{x=from..to−1} (1 − qx_x)。
+ *  to ≤ from → 1（含相等的恒等退化）；域外 → NaN 契约：非整数 / 任一端越 [0, MAX] /
+ *  表置空态或形状不一致一律 NaN（from = MAX 时 to > from 即域外 → NaN，
+ *  末档后的存活概率无表值承载）。确定性纯函数。 */
+export function survivalProbability(sex: LifeTableSex, fromAge: number, toAge: number): number {
+  const table = LIFE_TABLE_2025[sex];
+  if (!Number.isInteger(fromAge) || !Number.isInteger(toAge)) return NaN;
+  if (fromAge < 0 || fromAge > LIFE_TABLE_AGE_MAX || toAge < 0 || toAge > LIFE_TABLE_AGE_MAX) return NaN;
+  if (toAge <= fromAge) return 1;
+  if (table.length !== LIFE_TABLE_AGE_MAX + 1) return NaN;
+  let p = 1;
+  for (let x = fromAge; x < toAge; x++) {
+    const qx = table[x];
+    // 参与连乘的段全为闭区间内段（x < toAge ≤ MAX → x < MAX），qx 域 (0,1)
+    if (!(qx > 0 && qx < 1)) return NaN;
+    p *= 1 - qx;
+  }
+  return p;
+}
+
 /** 社保养老金面板输入（业务切片，分享链接可携带；乘数与附加预留取自基础参数卡当前值） */
 export interface PensionInputs {
   /** 当前年龄（16–70，整数） */

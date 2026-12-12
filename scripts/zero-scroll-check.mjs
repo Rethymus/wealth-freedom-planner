@@ -739,6 +739,10 @@ export async function buildScenarioSeed() {
       portfolioWeightsPct: [...portfolio.PORTFOLIO_DEFAULT_WEIGHTS_PCT],
       portfolioCorrPct: portfolio.PORTFOLIO_CORR.map((c) => c.default),
       drawdownTolerancePct: 0,
+      // P22-B v10：personalPension 第 22 键随夹具同步（v8 组合四键同款先例——载荷契约
+      // 新增必填键时本种子夹具机械跟随；缺键 → decodeShareState 整体 null →
+      // 存档情景段 60 组全挂 scenario-table-missing，实测复现后按契约补键）
+      personalPension: defaults.PERSONAL_PENSION_DEFAULTS,
     });
     const entry = { id: "zs-seed-p18", name: "Seed", payload, createdAt: 0 };
     return {

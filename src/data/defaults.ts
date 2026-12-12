@@ -26,6 +26,7 @@ import {
 } from "./pensionParams";
 import { TAX_TABLES } from "./taxTables";
 import type { PensionInputs } from "./pensionParams";
+import type { PersonalPensionInputs } from "./personalPensionParams";
 import type {
   AppCopy,
   Currency,
@@ -93,6 +94,16 @@ export const LIMITS: InputLimits = {
   /** P9 收入增长（百分点对称域；先例 strategyRealReturnPct min −100 同形——LIMITS.percent
    *  min 0.01 禁负无法承载） */
   salaryGrowthPct: { min: -100, max: 100, step: 0.1, precision: 1 },
+  /** P22-B B2 个人养老金年缴（元/年，[0, 12000]；上限 = 21号公告一限额 12,000，
+   *  与 personalPensionParams.ts PERSONAL_PENSION_ANNUAL_CAP_CNY 两处一致由组 S1 钉住） */
+  annualContribution: { min: 0, max: 12_000, step: 100, precision: 0 },
+  /** P22-B B2 个人养老金边际税率档（百分点枚举 3/10/20/25/30/35/45 =
+   *  personalPensionParams.ts MARGINAL_RATE_OPTIONS 派生自 T1 bands；UI 七档单选，
+   *  域声明取枚举端点、step 无实义占位） */
+  marginalTaxRatePct: { min: 3, max: 45, step: 1, precision: 0 },
+  /** P22-B B2 个人养老金账户累积利率假设（百分点，[0, 10]；与 accountRatePct 同域同
+   *  LIMITS 惯例，语义不同源——独立假设字段不复用记账利率路径，p22b-spec §3.4） */
+  returnPct: { min: 0, max: 10, step: 0.1, precision: 2 },
 };
 
 /** 反向估算面板默认输入（占位：childReserve 沿用 1 孩成本，即视频口径示例值 58 万——报告原文 0–17 岁平均 53.8 万，见面板⑨；totalAssets 为示例值） */
@@ -201,6 +212,28 @@ export const PENSION_DEFAULTS: PensionInputs = {
   accountRatePct: PENSION_DEFAULT_ACCOUNT_RATE_PCT,
   avgMonthlyWage: PENSION_AVG_WAGE_ANCHOR_CNY,
   monthsDivisor: PENSION_MONTHS_TABLE[60],
+};
+
+/**
+ * 个人养老金账户层默认输入（P22-B B2，第三支柱独立切片；:190-204 PENSION_DEFAULTS
+ * 同区惯例）。enabled 默认 false = 块隐藏、全链零漂移（「缺省 = 现状」家族纪律，
+ * targetRetireAge / futureRatePct 缺省先例；3% 档人群本就不该被默认推荐——
+ * p22b-spec §3.7 否决默认 true）。本切片不做 personalPensionParams 值导入
+ * （type-only 导入转译即擦除——check-param-sync 的 defaults 转译加载链零新增依赖
+ * 改写，p22b-spec §3.6 零改动清单维持）；两处值的单一真源由 check:data 组 S 断言
+ * 钉住（defaults.PERSONAL_PENSION_DEFAULTS ↔ personalPensionParams 常量逐键相等）。
+ */
+export const PERSONAL_PENSION_DEFAULTS: PersonalPensionInputs = {
+  enabled: false,
+  // 年缴顶格 12,000 元/年 = PERSONAL_PENSION_ANNUAL_CAP_CNY（21号公告一限额；组 S1 钉住）
+  annualContribution: 12000,
+  // 边际税率档缺省 10% 档（= MARGINAL_RATE_OPTIONS[1]，组 S3 钉住在枚举内；
+  // 3% 档人群净优势为负——FieldTip 显式声明不划算，不默认推荐）
+  marginalTaxRatePct: 10,
+  // 账户累积利率假设（百分点）：独立字段 returnPct，取值 2 与 PENSION_DEFAULT_ACCOUNT_RATE_PCT
+  // 同值带属巧合 ≠ 语义同源（记账利率是社保官方计息语义，本字段是自选投资组合假设——
+  // p22b-spec §3.4 裁定；两常量各自独立登记，未来任一侧调整不牵动另一侧）
+  returnPct: 2,
 };
 
 /** 打工积累模拟面板默认输入（目标值基期默认 = 基础模式默认临界值 1,635,200；

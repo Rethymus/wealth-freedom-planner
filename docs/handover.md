@@ -628,6 +628,23 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.16 P22-B 收口（2026-12-12）：第四套生命表结构层（置空态先行 + 档 a/b 展示）+ 个人养老金账户层（独立显示 + share v10）
+
+**改动提交**：本节随批提交。设计批产出 `docs/p22b-spec.md` 终审批准（档 a/b 本批做、档 c/d 否决 P23 论证充分：c 混保险人群/个人口径叙事、d 是模型骨架更换需全锚重推导）→ 施工子代理一次施工（15 修改 + 2 新建）→ 验收执行子代理收口（两轮：探针点击机制修复 + 溢出修复重验）。
+
+**改动面**：
+- **B1 生命表（置空态先行）**：`pensionParams.ts` 生命表区块（`LIFE_TABLE_2025` 分性别两表**置空态**——官方 xlsx 经四渠道直读证伪不可得，`fetch-life-table-2025.mjs` 补采脚本施工轮实命中双渠道确认附件 0 条，「生命表待补采」显式化；`LIFE_TABLE_AGE_MAX=105`、e₀ 校准锚 81.1/85.4 中高置信、`LIFE_TABLE_READY` 确定性闸、`lifeExpectancy`/`survivalProbability` 纯函数）；档 a 推演块预期余命参考行（PensionPanel）+ 档 b 耗尽行生存概率并置（LifeTrajectoryCard，男/女双值）——**置空态零渲染**；check-data 组 R（键集/e₀ 锚/补采 tripwire：在库分支 = 行数+域+形态+方向+判性五断言，半成品入库即挂）+ `fetch-life-table-2025.mjs` 双渠道探批与 `--src-a/--src-b` 交叉落库脚本。
+- **B2 个人养老金账户层**：`personalPensionParams.ts`（新：cap 12,000 / 领取税 3% / 七档边际税率 / `annualTaxAt` / 跨档精确式 `annualTaxSavingExact` / 闭式 `estimatePersonalPension` 永不抛出）；store 切片 4 字段（enabled 默认 false 零漂移）+ 装配/恢复帧；share **v10**（第 22 键入载荷——「发送方所见=接收方所得」，v9 一次性失效）；PensionPanel 独立显示块（Switch + 3 字段 + 6 读数 Descriptions，**不进主链路**——并入 pensionAnnual 牵 13+ 锚重推导且混两制度口径，P23 多支柱时间线经 L11-F 缝扩展位入缝）；check-data 组 S（cap/税率/defaults 钉住/闭式六值/r=0 退化/跨档勘误 280 vs 朴素 840/enabled 条件闸/meta）。
+- data-dictionary §一 +7 行 + §十二 P22-A3 锚点列勘误三行（2,842.03→3,133.89 等，复核刷 2026-12-11）。
+
+**验收执行（两轮）**：轮 1 暴露两问题——① Switch 探针点击不切换（Arco/Playwright 兼容，DOM el.click() 修）；② **参数页 1 槽 260>221 溢出哨兵触发**（B2 入口行关态也渲染，叠加 A2 推演行；deep-link+zh 组态矩阵盲区——quick 矩阵未覆盖该组态）。轮 2（溢出收紧 + 探针 DOM click 化）全绿：`verify-p22b.mjs` PASS（组 S 手算算例六值逐位：FV 486,816.95 / 领取税 14,604.51 = 3%×FV / 净 472,212.44 / 年节税 1,200 / 合计 36,000 / 净优势 21,395.49 = 10% 档年节税合计 − 领取税）+ 置空态零渲染 + 哨兵安静；零滚动终版 330+60 组 0 失败。
+
+**门禁状态**：check-data 十九组（R 置空态 skip + S 新组）/check-share v10/check-i18n/check-naming/check-paramsync 14 行/**check-lifecycle 零锚点漂移复跑**/wasm-smoke 27/27（wasm 368,960 B 逐字节未变——两档展示与 pp 层均不入计算路径，结构性证明）/cargo test 61/61；dist 1,704,871 B 余 295,129 B（+14,390，spec 2× 停查线 22 KB 内）；全量 --full 390 组见 `tmp-sweepdrv/check-all-p22b.log`。Mimosa 补扫 seal 见门禁状态（收口轮终态树）。
+
+**登记**：① pp 开关用 Switch（basic.planChildren 布尔先例零新交互词汇）+ 关态渲染 1 行入口行（开关须可见方可开启——「零漂移」语义 = 锚点零漂移 + 默认零字段零读数，150 组实测无泄漏）；② LIFE_TABLE_READY 为 spec 未列出的必要新增导出（置空态闸）；③ lensPersonalPension 未落（spec 标注可选）；④ 补采轮待办：生命表逐岁值入库（脚本已备、双渠道已实证附件缺位——若官方后续补附件即可跑批）。
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。

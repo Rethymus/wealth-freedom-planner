@@ -594,6 +594,39 @@ const en = {
     notInRange: "Out of estimation range",
     legalAgeFloorTip:
       "No unified national months-divisor table exists for non-integer retirement ages (e.g. 60 years 3 months) — a policy gap. Fill claiming age uses the integer floor of the lookup table (60y3m counted as 60 → 139 months). Simplified estimate; actual benefits subject to official computation.",
+    // P22-B B1 life-table tiers a/b (China Experience Life Table (2025), pension-class
+    // business table — display-only INFO; empty-table first merge, rows render only
+    // once LIFE_TABLE_READY after the backfill round; folding tier, not in budget)
+    lifeExpectancyRef:
+      "Life-table ref.: {{sexLabel}} age {{age}}, pension-class table life expectancy ≈ {{le}} years (to about age {{toAge}})",
+    lifeTableNote:
+      "Life-table basis: reference values come from the pension-class business table of the China Experience Life Table (2025) (NFRA Reg. 〔2025〕 No. 21, effective 2026-01-01) — an insured-population mortality basis, generally below the national average (longevity-leaning); treat as an upper-bound reference for longevity risk, not a median expectation. National comparison: life expectancy 78.6 years at the 2020 census. Not insurance or actuarial advice.",
+  },
+  // P22-B B2 personal pension account layer (independent third-pillar display block;
+  // three field labels pp.annualContribution / pp.marginalRate / pp.returnPct are
+  // hard budget rows [10,10,21], the rest are tooltips / readout labels / folding notes)
+  pp: {
+    title: "Personal pension (3rd pillar)",
+    enable: "Show in this panel",
+    annualContribution: "Annual contribution",
+    annualContributionTooltip:
+      "Amount you may contribute each year with pre-tax deduction (capped at CNY 12,000/year — MOF & STA Announcement 2024 No. 21; nationwide since MOHRSS Doc. 87 of 2024). Contributed at year-end and compounded at the return assumption until retirement; years actually contributed below the cap count at the actual amount.",
+    marginalRate: "Marginal tax rate",
+    marginalRateTooltip:
+      "Your marginal income-tax bracket on wages (annual comprehensive-income table, 3%–45%, seven brackets — bracket selection, not income-derived). Annual tax saving = contribution × bracket (within-bracket basis); if a CNY 12,000 contribution moves you across a bracket boundary, the actual saving follows your annual reconciliation (the simple formula overestimates across brackets). For the 3% bracket: saving 3% is exactly offset by the 3% withdrawal tax and net advantage turns negative — your money is simply locked away, not worthwhile.",
+    returnPct: "Return assumption",
+    returnPctTooltip:
+      "Assumed annualized return of the self-selected products (wealth / fund / savings / insurance) inside the personal pension account (default 2%, editable). An independent assumption — semantically distinct from the social-insurance individual-account crediting rate (official annual crediting by MOHRSS & MOF); never reused or linked. The account is locked until the retirement unlock point.",
+    balanceAtRetire: "Balance at retirement",
+    withdrawalTax: "Withdrawal tax (3%)",
+    netAmount: "Net amount after tax",
+    annualSaving: "Annual tax saving (within bracket)",
+    totalSaving: "Contribution-phase tax savings",
+    netAdvantage: "Net advantage (nominal total)",
+    sixConditionsTip:
+      "Only the primary case — reaching the basic-pension claiming age (unlock at retirement, flat 3% on the full amount) — is modeled. MOHRSS Doc. 39 of 2025 lists five more withdrawal cases: total loss of working ability, emigration, large out-of-pocket medical bills, 12+ months of unemployment benefits, subsistence allowance; assets are inheritable and monthly / installment / lump-sum withdrawal are interchangeable — the 3% rate is identical either way, only the timing differs; this tool does not model them individually.",
+    caliberNote:
+      "The personal pension is an independent third-pillar display block: EET taxation (pre-tax contributions / tax-deferred investment / flat 3% at withdrawal). Its results are not merged into the social-security pension or the coverage ratio above (two separate institutional bases never mixed); all values are nominal and undiscounted, and tax savings use the within-bracket simple basis (cross-bracket outcomes follow the annual reconciliation). Simplified estimate, not tax advice.",
   },
   common: {
     computing: "Computing…",
@@ -1187,6 +1220,10 @@ const en = {
     finalAssets: "Deterministic final assets",
     depletedAt: "Depleted in year {{year}}",
     survived: "Not depleted",
+    // P22-B B1 tier b (companion read at the depleted year, male/female pair on the
+    // life-table basis — folding tier, not in budget)
+    survivalAtDepleted:
+      "Survival to that age: male {{pMale}} / female {{pFemale}} (from current age, life-table basis)",
     sameSeedRef: "Simulation ref.: {{label}}",
     caliberNote:
       "This timeline is one optimistic reference path where markets simply follow their average; the accumulation-simulation median is the typical outcome across thousands of random markets — usually later and more conservative. Plan with the median as your floor and this line as upside; sustainability caveats in the tip (first touch ≠ sustained).",

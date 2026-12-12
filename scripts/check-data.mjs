@@ -33,6 +33,16 @@
  *    （期望值按《办法》第一条节奏算式独立推导，注释即推导式）+ 封顶边界双例 +
  *    弹性窗口三例（第三条：提前下限 = 原法定、延迟上限 = 法定整岁 + 3）+
  *    域外 null（早于各组基准月 / 超表尾 2099-12 / 出生月非法）。
+ *  R 生命表（P22-B B1，置空态先行）——表键集两键 / e₀ 校准锚 81.1/85.4 / AGE_MAX
+ *    在册 / 置空态显式 skip（打印「生命表待补采」，半成品入库 tripwire）或在库全量
+ *    （行数相等 / qx 域校验 / 0 岁高 6–7 岁最低形态 / e₀ 方向+量级 ±2 / 判性 NaN
+ *    契约）/ 性别映射三例 / @data-meta 四字段；
+ *  S 个人养老金（P22-B B2）——cap 12,000 / 领取税 3%（21号公告直读）/
+ *    MARGINAL_RATE_OPTIONS 与 T1 bands 派生同源七档 / defaults 切片钉住
+ *    （enabled=false 零漂移 + 单源）/ estimatePersonalPension 闭式算例五值
+ *    （486,816.95/14,604.51/472,212.44/21,395.49 + r=0 退化）/ 跨档精确算法勘误算例
+ *    （T(40,000)=1,480、节税 640、净税差 280 + 同档简式一致例 1,200）/
+ *    PensionPanel enabled 条件闸与主链路零并轨静态断言 / @data-meta 四字段。
  *
  * 独立推导纪律：全部数值期望在注释中写明算式（不许「魔法期望数」），可运行处直接运行。
  *
@@ -1371,9 +1381,307 @@ try {
     assert.ok(/EXPIRY\s*[:=]/.test(block) && /PE3\s*=\s*L1/.test(block), "断言 Q5-4 失败：PE3 @data-meta 块应含 EXPIRY（PE3=L1 年度发布制）");
   }
 
+  // ===========================================================================
+  // P22-B 批 B1 扩展（第四套《经验生命表(2025)》结构先行；A–Q 零变化锁定）：
+  // 组 R 生命表机读（p22b-spec §2.2/§2.4）。
+  //  置空态裁定（§2.1 取证登记）：官方双渠道附件缺位实锤（gov.cn content_7046318
+  //  通知页零附件链接 + NFRA docId 1231212 静态 JSON attachmentInfoVOList: []）→
+  //  B1 先落结构/常量/纯函数（置空态合入，禁单源入库），逐值由补采脚本
+  //  （scripts/fetch-life-table-2025.mjs）双独立转载逐值交叉后整表替换。
+  //  R0 表键集恰两键（male/female——多键/少键/改名即挂）；
+  //  R1 e₀ 校准锚常量（男 81.1 / 女 85.4，编制方解读直读）+ AGE_MAX = 105 在册；
+  //  R2–R6 数据在库断言（置空态显式 skip 并打印「生命表待补采」——结构先行可合入）；
+  //  R7 性别映射纯函数（male→male、female55/female50→female——制度组与生物学
+  //     性别分表正交）；
+  //  R8 生命表 @data-meta 四字段在位（YEAR/CHECKED_AT/NEXT_DUE/SOURCE_TYPE——
+  //     K 组机制同款：定位 LIFE_TABLE_2025 之前最近块）。
+  // ===========================================================================
+  const lifeTable = pensionParamsO.LIFE_TABLE_2025;
+  const lifeMax = pensionParamsO.LIFE_TABLE_AGE_MAX;
+  const lifeE0 = pensionParamsO.LIFE_TABLE_ANCHOR_E0;
+  const lifeReady = pensionParamsO.LIFE_TABLE_READY;
+  const lifeTableSexOfFn = pensionParamsO.lifeTableSexOf;
+  const lifeExpectancyFn = pensionParamsO.lifeExpectancy;
+  const survivalProbabilityFn = pensionParamsO.survivalProbability;
+  // ---- R0 表键集（JS 对象键序逐字断言） ----
+  assert.deepEqual(
+    Object.keys(lifeTable),
+    ["male", "female"],
+    "断言 R0 失败：LIFE_TABLE_2025 键集应逐字为 male / female 两键（分性别两表，多键/改名即挂）",
+  );
+  // ---- R1 e₀ 校准锚 + 末档常量（空表阶段先钉常量本身；数据在库后的方向+量级断言在 R5） ----
+  assert.equal(lifeE0.male, 81.1, "断言 R1-1 失败：LIFE_TABLE_ANCHOR_E0.male 应 = 81.1（编制方解读校准锚，2026-12-11 直读）");
+  assert.equal(lifeE0.female, 85.4, "断言 R1-2 失败：LIFE_TABLE_ANCHOR_E0.female 应 = 85.4（编制方解读校准锚）");
+  assert.equal(
+    lifeMax,
+    105,
+    "断言 R1-3 失败：LIFE_TABLE_AGE_MAX 应 = 105（第三套 0–105 惯例外推的提案默认；补采按实采末档校正时本断言随实采改值并登记）",
+  );
+  // ---- R2–R6 数据在库断言（置空态 skip 分支） ----
+  if (lifeReady) {
+    // R2 两表行数相等且 = MAX+1、逐岁键集连续（数组索引天然有序，直接比长度 + 序列）
+    assert.equal(
+      lifeTable.male.length,
+      lifeMax + 1,
+      "断言 R2-1 失败：男性表行数应 = LIFE_TABLE_AGE_MAX + 1（0…MAX 逐岁 106 值）",
+    );
+    assert.equal(
+      lifeTable.female.length,
+      lifeMax + 1,
+      "断言 R2-2 失败：女性表行数应 = LIFE_TABLE_AGE_MAX + 1（两表行数必须相等）",
+    );
+    // R3 qx 全表域校验：∈ (0,1)（末档允许闭 1——开放区间按闭 1 收口，数据层函数同口径）
+    for (const sex of ["male", "female"]) {
+      for (let age = 0; age <= lifeMax; age++) {
+        const qx = lifeTable[sex][age];
+        const ok = age < lifeMax ? qx > 0 && qx < 1 : qx > 0 && qx <= 1;
+        assert.ok(
+          ok,
+          `断言 R3 失败：${sex} 表 ${age} 岁 qx = ${qx} 越域（域 (0,1)；末档允许 = 1）`,
+        );
+      }
+    }
+    // R4 形态断言：0 岁较高 + 6–7 岁最低（补采流程④采样形态——argmin(qx over 1..40)
+    //   应落 {6, 7}；且 0 岁 qx 显著高于最低点 ≥ 2 倍，防「表填平了」的假数据）
+    let minAge = -1;
+    for (let age = 1; age <= 40; age++) {
+      if (minAge === -1 || lifeTable.male[age] < lifeTable.male[minAge]) minAge = age;
+    }
+    assert.ok(
+      minAge === 6 || minAge === 7,
+      `断言 R4-1 失败：男性表 1–40 岁 qx 最低点应落 6–7 岁（实测 ${minAge} 岁——编制解读「0 岁较高 / 6–7 岁最低」形态）`,
+    );
+    assert.ok(
+      lifeTable.male[0] >= 2 * lifeTable.male[minAge],
+      `断言 R4-2 失败：男性表 0 岁 qx（${lifeTable.male[0]}）应 ≥ 最低点（${lifeTable.male[minAge]}）2 倍（婴儿死亡率形态）`,
+    );
+    // R5 e₀ 方向 + 量级双档校准（§2.2 置信度表）：养老类表死亡率下调 → e₀ 方向应 ≥
+    //   解读值；解读值未标注业务表归属 → 量级 ±2 岁封顶（紧等值 ±0.1 变体已否决 §2.5）
+    for (const sex of ["male", "female"]) {
+      const e0 = lifeExpectancyFn(sex, 0);
+      assert.ok(
+        Number.isFinite(e0),
+        `断言 R5-0 失败：lifeExpectancy(${sex}, 0) 应为有限数（表在库 + 函数良态）`,
+      );
+      assert.ok(
+        e0 >= lifeE0[sex],
+        `断言 R5-1 失败：${sex} 表 e₀ = ${e0} 应 ≥ 编制方解读值 ${lifeE0[sex]}（养老类表死亡率下调 → 方向断言）`,
+      );
+      assert.ok(
+        e0 <= lifeE0[sex] + 2,
+        `断言 R5-2 失败：${sex} 表 e₀ = ${e0} 应 ≤ 解读值 ${lifeE0[sex]} + 2 岁（量级防歧义）`,
+      );
+    }
+    // R6 判性行：survivalProbability to ≤ from → 1（三例）+ 单调递减 + 域外 NaN
+    assert.equal(survivalProbabilityFn("male", 30, 30), 1, "断言 R6-1 失败：to = from 应返回 1（恒等退化）");
+    assert.equal(survivalProbabilityFn("male", 40, 30), 1, "断言 R6-2 失败：to < from 应返回 1（反向退化）");
+    assert.equal(survivalProbabilityFn("male", 0, 0), 1, "断言 R6-3 失败：0→0 应返回 1");
+    const p10 = survivalProbabilityFn("male", 30, 40);
+    const p30 = survivalProbabilityFn("male", 30, 60);
+    const p60 = survivalProbabilityFn("male", 30, 90);
+    assert.ok(p10 > p30 && p30 > p60 && p60 > 0 && p10 < 1, "断言 R6-4 失败：生存概率应随目标年龄单调递减且 ∈ (0,1)（30→40/60/90 三点抽查）");
+    assert.ok(
+      Number.isNaN(lifeExpectancyFn("male", -1)) && Number.isNaN(lifeExpectancyFn("male", lifeMax + 1)) && Number.isNaN(lifeExpectancyFn("male", 30.5)),
+      "断言 R6-5 失败：lifeExpectancy 域外（负岁 / 越 MAX / 非整数）应返回 NaN（判性契约）",
+    );
+    assert.ok(
+      Number.isNaN(survivalProbabilityFn("male", lifeMax, lifeMax + 1)) && Number.isNaN(survivalProbabilityFn("male", 0, lifeMax + 1)),
+      "断言 R6-6 失败：survivalProbability 越表尾目标应返回 NaN（末档后无表值承载）",
+    );
+    console.log("[check:data][组 R] 生命表数据在库：R2–R6 全量断言通过（行数/域校验/形态/e₀ 方向+量级/判性）。");
+  } else {
+    // 置空态 tripwire：两表必须均为空（length 0）——若出现「单表有值 / 行数不足 / 行数
+    // 不等」的半成品入库（单源未交叉或截断），在此响亮挂起（禁单源入库纪律的机读承载）
+    assert.equal(
+      lifeTable.male.length,
+      0,
+      "断言 R2-前置 失败：置空态下男性表应为空数组（length 0）——检测到半成品入库（单源未双转载交叉或行数不足/不等，禁单源入库纪律）",
+    );
+    assert.equal(
+      lifeTable.female.length,
+      0,
+      "断言 R2-前置 失败：置空态下女性表应为空数组（length 0）——同上",
+    );
+    assert.ok(
+      Number.isNaN(lifeExpectancyFn("male", 30)),
+      "断言 R6-置空 失败：置空态下 lifeExpectancy 应返回 NaN（NaN 契约——UI 据此零渲染）",
+    );
+    assert.ok(
+      Number.isNaN(survivalProbabilityFn("female", 30, 60)),
+      "断言 R6-置空 失败：置空态下 survivalProbability 应返回 NaN（NaN 契约）",
+    );
+    console.log("[check:data][组 R] 生命表置空态：逐岁 qx 待补采（官方附件缺位——双独立转载交叉后入库，禁单源；R2–R6 显式 skip）。生命表待补采");
+  }
+  // ---- R7 性别映射纯函数（制度组 → 生物学表键） ----
+  assert.equal(lifeTableSexOfFn("male"), "male", "断言 R7-1 失败：male 组应映射男性表");
+  assert.equal(lifeTableSexOfFn("female55"), "female", "断言 R7-2 失败：female55 组应映射女性表（制度组与分性别表正交）");
+  assert.equal(lifeTableSexOfFn("female50"), "female", "断言 R7-3 失败：female50 组应映射女性表");
+  // ---- R8 生命表 @data-meta 四字段在位（K 组机制同款） ----
+  {
+    const src = readFileSync(new URL("../src/data/pensionParams.ts", import.meta.url), "utf8");
+    const anchor = src.indexOf("LIFE_TABLE_2025");
+    assert.ok(anchor > 0, "断言 R8 前置失败：pensionParams.ts 应含 LIFE_TABLE_2025");
+    const blockStart = src.lastIndexOf("@data-meta", anchor);
+    const blockEnd = src.indexOf("*/", blockStart);
+    const block = src.slice(blockStart, blockEnd === -1 ? src.length : blockEnd);
+    assert.ok(/YEAR\s*[:=]\s*2025/.test(block), "断言 R8-1 失败：生命表 @data-meta 块应含 YEAR: 2025");
+    assert.ok(/CHECKED_AT\s*[:=]/.test(block), "断言 R8-2 失败：生命表 @data-meta 块应含 CHECKED_AT");
+    assert.ok(/NEXT_DUE\s*[:=]/.test(block), "断言 R8-3 失败：生命表 @data-meta 块应含 NEXT_DUE（官方附件盯防窗必填）");
+    assert.ok(/SOURCE_TYPE\s*[:=]\s*official/.test(block), "断言 R8-4 失败：生命表 @data-meta 块应含 SOURCE_TYPE: official（official-双转载前缀命中）");
+  }
+
+  // ===========================================================================
+  // P22-B 批 B2 扩展（个人养老金账户层；A–R 零变化锁定）：组 S 机读
+  // （p22b-spec §3.2/§3.3/§3.6——独立显示层零锚点波及，本组只断数据层与 UI 闸）。
+  //  S1 cap / tax 常量（21号公告一/三原文直读值）；
+  //  S2 MARGINAL_RATE_OPTIONS 七档与 T1 bands 派生同源（税率族单源，禁第三处硬编码）；
+  //  S3 defaults.PERSONAL_PENSION_DEFAULTS 钉住（enabled=false 零漂移 + 值与常量
+  //     单源——defaults 不做值导入，两处一致性由本组承载）；
+  //  S4 estimatePersonalPension 闭式算例（n=30、C=12,000、r=2% 五值 + r=0 退化分支）；
+  //  S5 跨档精确算法（§3.3 勘误算例 640/280 + 同档合法域简式一致例）；
+  //  S6 enabled=false 零渲染 UI 闸存在性（PensionPanel 源码静态断言）；
+  //  S7 @data-meta 四字段在位（cap 块）。
+  // ===========================================================================
+  const { mod: ppParams } = await loadModule("../src/data/personalPensionParams.ts", "personalPensionParams", [
+    { rel: "../src/data/taxTables.ts", name: "taxTables" },
+  ]);
+  // T1 真源独立再载（同组 K 元数据轮 taxTablesMeta 同款——S2 断言的本源对照面）
+  const { mod: taxTablesS } = await loadModule("../src/data/taxTables.ts", "taxTablesS");
+  // ---- S1 官方常量 ----
+  assert.equal(
+    ppParams.PERSONAL_PENSION_ANNUAL_CAP_CNY,
+    12000,
+    "断言 S1-1 失败：年缴上限应 = 12,000 元/年（21号公告一「按照12000元/年的限额标准…据实扣除」原文直读）",
+  );
+  assert.equal(
+    ppParams.PERSONAL_PENSION_WITHDRAWAL_TAX_PCT,
+    3,
+    "断言 S1-2 失败：领取税率应 = 3%（21号公告三「单独按照3%的税率计算缴纳个人所得税」原文直读）",
+  );
+  // ---- S2 边际税率选项族与 T1 bands 派生同源 ----
+  const cnTable = taxTablesS.TAX_TABLES.find((tbl) => tbl.countryCode === "CN");
+  assert.ok(cnTable, "断言 S2 前置失败：taxTables 应含 CN 表");
+  const cnRatesPct = cnTable.bands.map((band) => Math.round(band.rate * 100));
+  assert.deepEqual(
+    ppParams.MARGINAL_RATE_OPTIONS,
+    cnRatesPct,
+    "断言 S2-1 失败：MARGINAL_RATE_OPTIONS 应与 T1 CN bands（rate×100）逐档同源（税率族单源裁定）",
+  );
+  assert.deepEqual(
+    ppParams.MARGINAL_RATE_OPTIONS,
+    [3, 10, 20, 25, 30, 35, 45],
+    "断言 S2-2 失败：MARGINAL_RATE_OPTIONS 应逐字为七档 [3,10,20,25,30,35,45]（综合所得税率表，修表随 T1 同步）",
+  );
+  // ---- S3 defaults 切片钉住（enabled=false 零漂移 + 单源） ----
+  assert.equal(
+    defaults.PERSONAL_PENSION_DEFAULTS.enabled,
+    false,
+    "断言 S3-1 失败：PERSONAL_PENSION_DEFAULTS.enabled 应 = false（缺省 = 现状零漂移家族纪律——块隐藏、全链零漂移）",
+  );
+  assert.equal(
+    defaults.PERSONAL_PENSION_DEFAULTS.annualContribution,
+    ppParams.PERSONAL_PENSION_ANNUAL_CAP_CNY,
+    "断言 S3-2 失败：默认年缴应与 PERSONAL_PENSION_ANNUAL_CAP_CNY 单源相等（顶格 12,000）",
+  );
+  assert.equal(
+    defaults.PERSONAL_PENSION_DEFAULTS.annualContribution,
+    defaults.LIMITS.annualContribution.max,
+    "断言 S3-3 失败：默认年缴应与 LIMITS.annualContribution.max 单源相等（域上限 = cap = 12,000）",
+  );
+  assert.ok(
+    ppParams.MARGINAL_RATE_OPTIONS.includes(defaults.PERSONAL_PENSION_DEFAULTS.marginalTaxRatePct),
+    "断言 S3-4 失败：默认边际税率档（10）应在 MARGINAL_RATE_OPTIONS 七档内（3% 档人群净优势为负，不默认推荐）",
+  );
+  assert.equal(
+    defaults.PERSONAL_PENSION_DEFAULTS.returnPct,
+    2,
+    "断言 S3-5 失败：默认账户收益率假设应 = 2（独立假设字段 returnPct，不复用 accountRatePct 语义——§3.4 裁定）",
+  );
+  // ---- S4 闭式算例（§3.2 手算先行：期望值全部注释即推导式，禁实现反抄） ----
+  // 推导：FV = 12,000 × (1.02³⁰ − 1) ÷ 0.02 = 12,000 × 40.568079205… = 486,816.95（round2）；
+  // 领取税 = round2(486,816.95 × 3%) = 14,604.51；净额 = round2(486,816.95 − 14,604.51) = 472,212.44；
+  // 年节税（10% 档内）= 12,000 × 10% = 1,200；节税合计 = 1,200 × 30 = 36,000；
+  // 净优势 = 36,000 − 14,604.51 = 21,395.49
+  const ppEst = ppParams.estimatePersonalPension(
+    { enabled: true, annualContribution: 12000, marginalTaxRatePct: 10, returnPct: 2 },
+    30,
+  );
+  const PP_CASES = [
+    ["balanceAtRetire", 486816.95, "FV = 12,000 × (1.02³⁰ − 1) ÷ 0.02 = 12,000 × 40.568079205"],
+    ["withdrawalTax", 14604.51, "领取税 = round2(FV × 3%)（21号公告三全额计税基数）"],
+    ["netAmount", 472212.44, "净额 = round2(FV − 领取税)"],
+    ["annualSaving", 1200, "年节税 = 12,000 × 10%（档内简式）"],
+    ["totalSaving", 36000, "节税合计 = 1,200 × 30 年（名义不折现）"],
+    ["netAdvantage", 21395.49, "净优势 = 36,000 − 14,604.51"],
+  ];
+  for (const [key, expected, how] of PP_CASES) {
+    assert.ok(
+      Math.abs(ppEst[key] - expected) < 0.01,
+      `断言 S4 失败：estimatePersonalPension.${key} 应 = ${expected}（实测 ${ppEst[key]}；推导：${how}）`,
+    );
+  }
+  assert.equal(ppEst.years, 30, "断言 S4-附 失败：缴费年数应 = 30（入参直通）");
+  // r = 0 退化分支：FV = C × n = 12,000 × 30 = 360,000；税 = 10,800；净 = 349,200
+  const ppEstR0 = ppParams.estimatePersonalPension(
+    { enabled: true, annualContribution: 12000, marginalTaxRatePct: 10, returnPct: 0 },
+    30,
+  );
+  assert.equal(ppEstR0.balanceAtRetire, 360000, "断言 S4-r0 失败：r = 0 应退化 FV = C × n = 360,000（§3.2 闭式 r=0 分支）");
+  assert.equal(ppEstR0.withdrawalTax, 10800, "断言 S4-r0 失败：r = 0 领取税 = 360,000 × 3% = 10,800");
+  assert.equal(ppEstR0.netAmount, 349200, "断言 S4-r0 失败：r = 0 净额 = 349,200");
+  // ---- S5 跨档精确算法（§3.3 勘误算例，任务书简式证伪的三方一致值） ----
+  // T(t) 分段式：T(40,000) = 36,000×3% + 4,000×10% = 1,080 + 400 = 1,480
+  //             （互证：全额累进 40,000×10% − 速算扣除 2,520 = 1,480）
+  // T(28,000) = 28,000×3% = 840；当期节税 = 1,480 − 840 = 640（= 8,000×3% + 4,000×10%）
+  // 净税差 = 640 − 12,000×3% = 280（任务书简式 12,000×(10%−3%) = 840 高估 560，不采）
+  assert.equal(ppParams.annualTaxAt(40000), 1480, "断言 S5-1 失败：annualTaxAt(40,000) 应 = 1,480（T1 分段式 = 全额累进 − 速算扣除双法互证）");
+  assert.equal(ppParams.annualTaxAt(28000), 840, "断言 S5-2 失败：annualTaxAt(28,000) 应 = 840（首档 3% 全额）");
+  assert.equal(ppParams.annualTaxSavingExact(40000, 12000), 640, "断言 S5-3 失败：跨档当期节税应 = 640（T(40,000) − T(28,000)；分段式 8,000×3% + 4,000×10% 两法互证）");
+  assert.equal(
+    ppParams.annualTaxSavingExact(40000, 12000) - 12000 * 0.03,
+    280,
+    "断言 S5-4 失败：净税差应 = 640 − 360 = 280（领取税按节税口径 3%×C 对照——任务书简式 840 高估 560 的勘误承载）",
+  );
+  // 同档合法域：t = 60,000、C = 12,000（t 与 t−C 同落 10% 档）→ 精确 = 简式 = 1,200
+  assert.equal(ppParams.annualTaxSavingExact(60000, 12000), 1200, "断言 S5-5 失败：同档（t 与 t−C 同落 10% 档）当期节税应 = 1,200 = 简式 C×10%（简式合法域对照例）");
+  // ---- S6 enabled=false 零渲染 UI 闸 + 独立显示不进主链路（静态断言——源码锚） ----
+  {
+    const panelSrc = readFileSync(new URL("../src/components/advanced/PensionPanel.tsx", import.meta.url), "utf8");
+    assert.ok(
+      panelSrc.includes("personalPension.enabled ? ("),
+      "断言 S6-1 失败：PensionPanel 应含 personalPension.enabled 条件渲染闸（默认关态零字段零读数——静态承载）",
+    );
+    assert.ok(
+      panelSrc.includes("estimatePersonalPension(personalPension"),
+      "断言 S6-2 失败：PensionPanel 应消费 estimatePersonalPension（独立显示层数据层接线存在性）",
+    );
+    // 主链路零并轨（§3.5 裁定 A 静态承载）：calcPension 提交帧（= estimate_pension 入参
+    // 装配点）不得携带 personalPension 展开键——独立切片并入即漂移 coverageRatio 语义
+    const calcCall = panelSrc.match(/calcPension\(\{[^]*?\}\),/);
+    assert.ok(calcCall, "断言 S6-3 前置失败：PensionPanel 应含 calcPension 提交帧");
+    assert.ok(
+      !calcCall[0].includes("personalPension"),
+      "断言 S6-3 失败：calcPension 提交帧不得携带 personalPension（独立显示层不进 estimate_pension 主链路——§3.5 裁定 A）",
+    );
+  }
+  // ---- S7 @data-meta 四字段在位（cap 块——K 组机制同款） ----
+  {
+    const src = readFileSync(new URL("../src/data/personalPensionParams.ts", import.meta.url), "utf8");
+    const anchor = src.indexOf("PERSONAL_PENSION_ANNUAL_CAP_CNY");
+    assert.ok(anchor > 0, "断言 S7 前置失败：personalPensionParams.ts 应含 PERSONAL_PENSION_ANNUAL_CAP_CNY");
+    const blockStart = src.lastIndexOf("@data-meta", anchor);
+    const blockEnd = src.indexOf("*/", blockStart);
+    const block = src.slice(blockStart, blockEnd === -1 ? src.length : blockEnd);
+    assert.ok(/YEAR\s*[:=]\s*2024/.test(block), "断言 S7-1 失败：cap @data-meta 块应含 YEAR: 2024（87号文全面实施年度）");
+    assert.ok(/CHECKED_AT\s*[:=]/.test(block), "断言 S7-2 失败：cap @data-meta 块应含 CHECKED_AT");
+    assert.ok(/NEXT_DUE\s*[:=]/.test(block), "断言 S7-3 失败：cap @data-meta 块应含 NEXT_DUE");
+    assert.ok(/SOURCE_TYPE\s*[:=]\s*official/.test(block), "断言 S7-4 失败：cap @data-meta 块应含 SOURCE_TYPE: official");
+    assert.ok(/EXPIRY\s*[:=]\s*L2/.test(block), "断言 S7-5 失败：cap @data-meta 块应含 EXPIRY: L2（法规限额修法即 hard）");
+  }
+
   cleanup();
   console.log(
-    "[check-data] 十七组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）+ 对账算例（N：结构在册 / 覆写键集 / 夹具纪律 / 接线存在性）+ 计发月数全表（O：键集连续 / 五档抽样）+ 延迟退休推演（P：元数据自洽 / 七例逐值 / 封顶边界 / 弹性窗口 / 域外 null）+ 记账利率（Q：键集连续 / 五档抽样 / rateAt 判性 / 锚年在册 / PE3 元数据）",
+    "[check-data] 十九组断言全部通过：消费口径/480/年支出/费雪/预设/育儿标注/社保环/算例B/假设区间 + 序列溯源（J：结构/锚值/年份/来源）+ 元数据（K：头块/日期/税表年度/阈值/条目映射）+ 组合参数（L：矩阵域/预设/跨表同源/溯源/台账）+ 台账三语一致性（M：chainRef 存在 / zh-CN 逐字相等 / 宿主接线存在性）+ 对账算例（N：结构在册 / 覆写键集 / 夹具纪律 / 接线存在性）+ 计发月数全表（O：键集连续 / 五档抽样）+ 延迟退休推演（P：元数据自洽 / 七例逐值 / 封顶边界 / 弹性窗口 / 域外 null）+ 记账利率（Q：键集连续 / 五档抽样 / rateAt 判性 / 锚年在册 / PE3 元数据）+ 生命表（R：置空态显式 skip 或在库全量 / e₀ 锚 / 性别映射 / 元数据）+ 个人养老金（S：cap/3% 官方常量 / 税率族单源 / defaults 钉住 / 闭式算例 / 跨档勘误 / UI 零渲染闸 / 元数据）",
   );
 } catch (e) {
   cleanup();
