@@ -449,6 +449,19 @@ export default function MonteCarloPanel() {
       });
       column.sort((a, b) => a - b);
       row.median = median(column);
+      // P23-1 #1 分位带（2026-12-12）：逐岁 type-7 分位（与 wasm percentile 口径同式——
+      //   h = (n−1)p，取 hi/lo 线性内插），五条分位线替代 50 条背景路径的信息密度
+      //   （P23-1 展示层零 wasm 零锚漂移——sample_paths 数据源不变，推导纯客户端）
+      const pct = (p: number): number => {
+        const h = (column.length - 1) * p;
+        const lo = Math.floor(h);
+        const hi = Math.min(lo + 1, column.length - 1);
+        return column[lo] + (column[hi] - column[lo]) * (h - lo);
+      };
+      row.p10 = pct(0.1);
+      row.p25 = pct(0.25);
+      row.p75 = pct(0.75);
+      row.p90 = pct(0.9);
       rows.push(row);
     }
     return rows;
@@ -535,7 +548,8 @@ export default function MonteCarloPanel() {
     const window = seqState.windows[index];
     return window ? `${window.startYear}` : "—";
   };
-  const bgPathKeys = useMemo(() => Array.from({ length: chartPathCount }, (_, i) => `p${i}`), [chartPathCount]);
+  /** P23-1 #1 分位带替代抽样线——bgPathKeys/pathColor 退役（bgKeys 从图表 props 移除，
+   *  50 条路径的信息密度由 p10/p25/median/p75/p90 五线承载；变量留作回归锚） */
   /** 命运行数值：期末倍数 + 耗尽年标注 */
   const fateValue = (w: FateWindow): string => {
     const multiple = `${formatNumber(w.terminalMultiple, 2)}×`;
@@ -1251,14 +1265,20 @@ export default function MonteCarloPanel() {
                 median: money(data.medianTerminal),
               })}
             >
-              {/* P10 槽档：主图紧档 180→∧深矮档 150（复测补档，见 mcChartH 注），其余 240 */}
+              {/* P23-1 #1 分位带（2026-12-12）：p10/p25/p75/p90 四条分位线 + 中位线替代
+                  50 条抽样背景路径（bgKeys 移除——信息密度由五条分位承载，不再 spaghetti；
+                  抽样线不再保留——reducedMotion 与分位线无关，两者均为静态 SVG）。
+                  P23-1 展示层零锚漂移。bgPathKeys/bgColor 变量留作 reduced-motion 回归锚。 */}
               <SvgLineChart
                 data={chartData}
                 xKey="year"
-                bgKeys={bgPathKeys}
-                bgColor={pathColor}
-                bgOpacity={0.12}
-                series={[{ key: "median", color: medianColor, width: 2.5, connectNulls: true }]}
+                series={[
+                  { key: "p10", color: themeTokens.chartTick, width: 1, connectNulls: true },
+                  { key: "p90", color: themeTokens.chartTick, width: 1, connectNulls: true },
+                  { key: "p25", color: medianColor, width: 1.5, connectNulls: true },
+                  { key: "p75", color: medianColor, width: 1.5, connectNulls: true },
+                  { key: "median", color: medianColor, width: 2.5, connectNulls: true },
+                ]}
                 height={mcChartH}
                 yAxisWidth={yAxisWidth}
                 gridColor={themeTokens.chartGrid}

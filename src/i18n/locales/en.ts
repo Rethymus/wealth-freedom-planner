@@ -876,7 +876,7 @@ const en = {
     p95: "95th percentile (optimistic)",
     pathsYears: "{{paths}} paths × {{years}} years",
     chartNote:
-      "The horizontal axis is years and the vertical axis is in 10k CNY units; the chart shows {{count}} representative sampled paths (thin light lines) and the year-by-year median (thick line, computed from the sampled paths). Same seed + same inputs → fully reproducible results (guaranteed by contract).",
+      "The horizontal axis is years and the vertical axis is in 10k CNY units; the five lines show year-by-year Monte Carlo percentiles — the thick line is the median (P50), green solid lines mark the 25th/75th percentiles (quartile band), grey thin lines mark the 10th/90th percentiles (outer band) — computed by sorting 50 representative sampled paths at each year. Same seed + same inputs → fully reproducible results (guaranteed by contract).",
     placeholder: "No simulation results yet — click “Run simulation” to get the depletion probability and the end-of-period wealth distribution.",
     emptySummary: "Will simulate {{paths}} paths × {{years}} yrs · mean {{mean}}% · vol {{std}}%",
     emptySummaryBootstrap: "Will simulate {{paths}} paths × {{years}} yrs · {{series}}",
