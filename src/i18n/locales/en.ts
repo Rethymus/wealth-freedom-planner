@@ -601,6 +601,15 @@ const en = {
       "Life-table ref.: {{sexLabel}} age {{age}}, pension-class table life expectancy ≈ {{le}} years (to about age {{toAge}})",
     lifeTableNote:
       "Life-table basis: reference values come from the pension-class business table of the China Experience Life Table (2025) (NFRA Reg. 〔2025〕 No. 21, effective 2026-01-01) — an insured-population mortality basis, generally below the national average (longevity-leaning); treat as an upper-bound reference for longevity risk, not a median expectation. National comparison: life expectancy 78.6 years at the 2020 census. Not insurance or actuarial advice.",
+    // P22-C early-vs-late three-card comparison (claim-age scan via calcPension;
+    // seg third label claimCompareTitle into the hard budget row, the rest folding-tier)
+    claimCompareTitle: "Claim compare",
+    claimCompareIntro:
+      "Monthly pension across the three elastic claiming ages (computed from current inputs): claiming earlier means a lower monthly amount over more years, claiming later means a higher monthly amount starting later — weigh your health and cash-flow needs.",
+    compareEarliest: "Earliest claim",
+    compareLegal: "At legal age",
+    compareLatest: "Latest claim",
+    claimCompareRun: "Compare ages",
   },
   // P22-B B2 personal pension account layer (independent third-pillar display block;
   // three field labels pp.annualContribution / pp.marginalRate / pp.returnPct are

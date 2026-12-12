@@ -912,6 +912,64 @@ body {
   margin-top: 0;
 }
 
+/* P22-B B2 收口（2026-12-11）：入口行单行化——标题+口径 tip 左、开关行短句+Switch 右。
+   原两行 .wf-field 形态实测 45px（margin 8 + 标签行 + 开关行），1366×635 zh 深链参数
+   页 1 槽 260 > 221（哨兵 data-wf-leak 判挂）主构成行；单行后 26px。短句 min-width:0
+   单行省略 + aria 全文（M-01 段条「省略＋全文在册」同款在册展示机制——320 窄档一行
+   装不下时省略承载，全文读屏可达）。作用域 wf-pp-entry / wf-pension-panel，全局零扰动。 */
+.wf-pp-entry {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wf-pp-entry-title {
+  flex: none;
+  white-space: nowrap;
+}
+
+.wf-pp-entry-enable {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wf-pp-entry .arco-switch {
+  flex: none;
+}
+
+/* P22-B B2 开态字段回归结果槽（p22b-spec §3.5 原设计，见 PensionPanel outBlocks 尾注记）：
+   独立栅格载体 wf-pp-inputs 全宽承载（content 与 parts 拆分单元同形）——参数页两列
+   半宽口径不适用（.wf-slot-fields > .arco-col 的 50% 上限在本载体解除） */
+.wf-pp-inputs > .arco-col {
+  grid-column: 1 / -1;
+  flex: none;
+  max-width: 100%;
+}
+
+/* P22-B B2 收口（2026-12-11）：深矮档面板作用域间距回收——1366×635 zh 深链参数页 1
+   实测内容 260 > 槽 221（+39；入口行 45px 占位 + 页内 9 字段两页满载，该页已含 A2
+   推演行、D8 曾修一轮 10px）。与既有深矮档收口区同界（max-height ≤659.9）三处收紧
+   合计约 5px：栅格行距 2→1、字段下距 1→0（深矮档基线再收）、分页器上距 2→0
+   （槽切换条下距深矮档基线已为 2px，无需再收）。入口行单行化另省 19px（见上方
+   wf-pp-entry 注记）。作用域仅 wf-pension-panel，全局槽套件与其余面板零扰动。 */
+@media (max-height: 659.9px) {
+  .wf-pension-panel .wf-slot-fields {
+    row-gap: 1px;
+  }
+
+  .wf-pension-panel .wf-field {
+    margin-bottom: 0;
+  }
+
+  .wf-pension-panel .wf-slot-pager {
+    padding-top: 0;
+  }
+}
+
 /* 按钮是 group 直接子元素（radio-group-inner 不存在——组件库实测）；flex 直挂 group。
    F4（P12 双验收第 1 轮）：basis 由 0 改 auto——等分（1 1 0）把长标签 chip 压到
    「等份额 < 自身内容宽」而省略（375 档 K1 首 chip「蒙特卡洛模拟/Monte Carlo」

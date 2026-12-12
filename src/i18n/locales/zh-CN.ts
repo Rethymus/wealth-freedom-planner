@@ -560,6 +560,15 @@ const zhCN = {
       "生命表参考：{{sexLabel}} {{age}} 岁按养老类业务表预期余命约 {{le}} 年（至约 {{toAge}} 岁）",
     lifeTableNote:
       "生命表口径注：参考值来自《中国人身保险业经验生命表（2025）》养老类业务表（金规〔2025〕21号，2026-01-01 施行），为保险人群经验死亡率口径——整体低于国民平均（偏长寿），宜作长寿风险上限参考而非中位预期；国民对照：七普人均预期寿命 78.6 岁（2020）。不构成保险或精算建议。",
+    // P22-C 提前 vs 延迟三卡对比（领取年龄扫描 calcPension 现算；段标题入 seg 第三档
+    // ——claimCompareTitle 入预算硬档，其余折行档/短标签豁免）
+    claimCompareTitle: "领取对比",
+    claimCompareIntro:
+      "弹性窗口内三种领取年龄的月养老金对比（按当前参数现算）：最早领取月额低但领取年数长，最晚领取月额高但起步晚——结合自身健康状况与用款节奏选择。",
+    compareEarliest: "最早领取",
+    compareLegal: "法定领取",
+    compareLatest: "最晚领取",
+    claimCompareRun: "测算对比",
   },
   // P22-B B2 个人养老金账户层（第三支柱独立显示块，键消费点见 PensionPanel 结果槽尾
   // 独立块；pp.annualContribution / pp.marginalRate / pp.returnPct 三字段标签入

@@ -109,6 +109,23 @@ export function useIsCompactViewport(): boolean {
   return isCompact;
 }
 
+/** 紧档视口判定（≤ 479.9px，与 global.css「P10 ≤480 压缩套件」媒体界一一对应；
+ *  P22-B 收口：养老金参数槽紧档分页折叠的档位判定——与 useIsCompactViewport 同构
+ *  （matchMedia 惰性初始化，首帧即得正确值） */
+const TIGHT_MEDIA_QUERY = "(max-width: 479.9px)";
+
+export function useIsTightViewport(): boolean {
+  const [isTight, setIsTight] = useState(() => window.matchMedia(TIGHT_MEDIA_QUERY).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(TIGHT_MEDIA_QUERY);
+    const onChange = (e: MediaQueryListEvent) => setIsTight(e.matches);
+    setIsTight(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+  return isTight;
+}
+
 /**
  * 双栏工作台判定（≥ 1200px；P16 §1-1-1 有意变更——高度维退役）：
  * docs/p16-spec.md §1.1 条 1-1。原 P10fix E1「(min-width:1200px) and (min-height:880px)」

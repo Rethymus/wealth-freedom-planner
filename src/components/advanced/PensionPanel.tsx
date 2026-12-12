@@ -20,6 +20,7 @@ import {
   LIFE_TABLE_READY,
   lifeExpectancy,
   lifeTableSexOf,
+  PENSION_MONTHS_TABLE,
   PENSION_WAGE_SOURCE_NOTE,
 } from "../../data/pensionParams";
 import type { PensionGenderGroup } from "../../data/pensionParams";
@@ -109,6 +110,40 @@ export default function PensionPanel() {
         </Text>
       </div>
     ) : null;
+
+  /** P22-C（提前退 vs 延迟退，2026-12-11）：三领取年龄卡对比——弹性窗口两端 + 法定，
+   *  各自 calcPension 现算（retireAge=卡年龄、月数查全表、记账利率经 future_rate_pct
+   *  随 years_to_retire 自动生效——弹性延迟卡会额外体现更长的账户增值窗口）；点击
+   *  触发（确定性、串行、不碰 MC——runRecon 同款纪律）。展示层零锚点漂移；birth/
+   *  gender 读 A2 推演行本地态（隐私裁定同源：不入 store）。失败/未就绪可重试
+   *  （failed 相位保持可点——A2 同款）；诊断经 window.__compareErr（terser 不剥）。 */
+  const [comparePhase, setComparePhase] = useState<"idle" | "running" | "done" | "failed" | "notReady">("idle");
+  const [compareCards, setCompareCards] = useState<Array<{ label: string; age: number; months: number; monthly: number }>>([]);
+  const runClaimCompare = () => {
+    if (!legalAge) return;
+    setComparePhase("running");
+    const ages = [...new Set([legalAge.elasticMin, legalAge.ageYears, legalAge.elasticMax])]
+      .filter((a) => a >= 40 && a <= 70)
+      .sort((a, b) => a - b);
+    const labelOf = (age: number) =>
+      age === legalAge.ageYears ? t("pension.compareLegal") : age < legalAge.ageYears ? t("pension.compareEarliest") : t("pension.compareLatest");
+    (async () => {
+      try {
+        const cards: Array<{ label: string; age: number; months: number; monthly: number }> = [];
+        for (const age of ages) {
+          const months = PENSION_MONTHS_TABLE[age] ?? pensionInputs.monthsDivisor;
+          const res = await calcPension({ ...baseline, ...pensionInputs, retireAge: age, monthsDivisor: months });
+          if (!res.ok) throw new Error(res.notReady ? "WASM_NOT_READY" : res.error);
+          cards.push({ label: labelOf(age), age, months, monthly: Number(res.data.pensionMonthly) });
+        }
+        setCompareCards(cards);
+        setComparePhase("done");
+      } catch (e) {
+        (window as unknown as { __compareErr?: string }).__compareErr = String(e);
+        setComparePhase(e instanceof Error && e.message === "WASM_NOT_READY" ? "notReady" : "failed");
+      }
+    })();
+  };
 
   /** 组合调用：调整后参考线跟随基础参数卡当前值（单一事实来源）；计发月数必须传当刻
    * 联动值 effectiveMonths（不得直传 store 旧值，否则「恢复联动」后展示表值、计算仍按
@@ -260,7 +295,7 @@ export default function PensionPanel() {
   const animatedPensionMonthly = useAnimatedNumber(data?.pensionMonthly ?? 0, undefined, hostRef);
   /** P10 槽契约（§1.2 L4/L5；life 与 pro 两宿主共用）：结果 ⇄ 参数两态等高互换，
    *  超行走槽内分页（§9 对比表槽分页先例同款） */
-  const [slot, setSlot] = useState<"out" | "params">("out");
+  const [slot, setSlot] = useState<"out" | "params" | "compare">("out");
   const [paramPage, setParamPage] = useState(0);
   /** P22-B 收口（2026-12-11）：紧档（≤479.9 = global.css「≤480 压缩套件」媒体界同界）
    *  参数分页折叠——320×568 实测两页装配的页 1 内容 301 > 槽 221（标签+tip 双行 67/68、
@@ -450,10 +485,11 @@ export default function PensionPanel() {
         name="wf-pension-slot"
         ariaLabel={t("advanced.pensionTitle")}
         value={slot}
-        onChange={(v: string) => setSlot(v as "out" | "params")}
+        onChange={(v: string) => setSlot(v as "out" | "params" | "compare")}
         options={[
           { value: "out", label: t("atlas.slotChart") },
           { value: "params", label: t("atlas.slotParams") },
+          { value: "compare", label: t("pension.claimCompareTitle") },
         ]}
       />
       <SlotBox height={200}>
@@ -467,6 +503,40 @@ export default function PensionPanel() {
               blocks={outBlocks}
             />
           ) : null
+        ) : slot === "compare" ? (
+          /* P22-C 提前 vs 延迟三卡对比：按 A2 推演弹性窗口 [最早, 法定, 最晚] 各自
+             calcPension 现算（retireAge=卡年龄、月数查全表、记账利率随 years_to_retire
+             自动生效）；on-demand 点击触发（确定性、串行、不碰 MC）。行 = 卡标签（含
+             领取年龄）→ 月养老金（money 币种换算同主读数）+ 计发月数括注。 */
+          <div className="wf-slot-body">
+            <div className="wf-entry-sec">
+              <div className="wf-entry-reading">
+                <Text type="secondary" className="wf-insights-body">{t("pension.claimCompareIntro")}</Text>
+              </div>
+            </div>
+            {comparePhase === "notReady" ? (
+              <Text type="secondary" role="alert">{t("report.lifeNotReady")}</Text>
+            ) : null}
+            {compareCards.length > 0 ? (
+              <Descriptions
+                {...tbl}
+                column={1}
+                data={compareCards.map((c) => ({
+                  label: `${c.label} · ${c.age}${t("units.ageUnit")}`,
+                  value: `${t("pension.monthlyPension")} ${money(c.monthly)}（${c.months} ${t("pension.monthsUnit")}）`,
+                }))}
+              />
+            ) : null}
+            <Button
+              size="small"
+              className="wf-pressable"
+              loading={comparePhase === "running"}
+              disabled={comparePhase === "running" || comparePhase === "notReady" || !legalAge}
+              onClick={runClaimCompare}
+            >
+              {t("pension.claimCompareRun")}
+            </Button>
+          </div>
         ) : (
           <div className="wf-slot-body">
             {/* 参数槽分页：桌面两页 / 紧档（≤479.9）六页折叠（见 paramsTotal 注记）——

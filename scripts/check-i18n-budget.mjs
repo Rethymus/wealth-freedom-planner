@@ -151,6 +151,8 @@ const BUDGET = [
   { key: "insights.lens.open", limits: [21, 21, 42], hard: true, why: "行15 整行短句（透镜触发器 aria 插值档 ⌊(320−21)/14⌋=21 / ⌊(320−21)/7⌋=42，W=21px 占位常量，pf.corrReset 同款）" },
   // —— P20 批 5 ⑤（对账段标题；主会话收口补登记——批 5 子代理越界未动本文件）——
   { key: "insights.reconTitle", limits: [21, 21, 42], hard: true, why: "行15 整行短句（对账段节标题，SectionTitle 单行关键文案；zh 实测 6 字守成）" },
+  // —— P22-C（提前 vs 延迟三卡对比，seg 第三档段标签；主会话收口登记）——
+  { key: "pension.claimCompareTitle", limits: [10, 10, 21], hard: true, why: "seg 第三档段标签（chip 单行短标——图表/参数 2 字邻位同界；en Claim compare 13 字实测守成）" },
   // —— M-01 英文移动端短形态键族（docs/handover.md §6 M-01 / §9.4 第 6 项，2026-12-09）——
   // §11.1 行 1（C2 tab label <480 短形态 5 键）随渲染接线补齐登记，另按七处宿主登记
   // 全部新增短键。登记口径：短形态仅 html[lang="en"] 窄档渲染，中文值 = 完整中文文案
