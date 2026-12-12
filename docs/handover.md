@@ -639,7 +639,7 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 **验收执行（两轮）**：轮 1 暴露两问题——① Switch 探针点击不切换（Arco/Playwright 兼容，DOM el.click() 修）；② **参数页 1 槽 260>221 溢出哨兵触发**（B2 入口行关态也渲染，叠加 A2 推演行；deep-link+zh 组态矩阵盲区——quick 矩阵未覆盖该组态）。轮 2（溢出收紧 + 探针 DOM click 化）全绿：`verify-p22b.mjs` PASS（组 S 手算算例六值逐位：FV 486,816.95 / 领取税 14,604.51 = 3%×FV / 净 472,212.44 / 年节税 1,200 / 合计 36,000 / 净优势 21,395.49 = 10% 档年节税合计 − 领取税）+ 置空态零渲染 + 哨兵安静；零滚动终版 330+60 组 0 失败。
 
-**门禁状态**：check-data 十九组（R 置空态 skip + S 新组）/check-share v10/check-i18n/check-naming/check-paramsync 14 行/**check-lifecycle 零锚点漂移复跑**/wasm-smoke 27/27（wasm 368,960 B 逐字节未变——两档展示与 pp 层均不入计算路径，结构性证明）/cargo test 61/61；dist 1,704,871 B 余 295,129 B（+14,390，spec 2× 停查线 22 KB 内）；全量 --full 390 组见 `tmp-sweepdrv/check-all-p22b.log`。Mimosa 补扫 seal 见门禁状态（收口轮终态树）。
+**门禁状态**：check-data 十九组（R 置空态 skip + S 新组）/check-share v10/check-i18n/check-naming/check-paramsync 14 行/**check-lifecycle 零锚点漂移复跑**/wasm-smoke 27/27（wasm 368,960 B 逐字节未变——两档展示与 pp 层均不入计算路径，结构性证明）/cargo test 61/61；dist 1,704,871 B 余 295,129 B（+14,390，spec 2× 停查线 22 KB 内）；全量 --full 390 组见 `tmp-sweepdrv/check-all-p22b.log`（16 步 0 失败一次过）。Mimosa 已提交树深扫 **0 发现**，seal `sha256:71861e095111aa8bfac30ed2ad4eb9be7b2ed89ff3eeb1a7a097e32739b4cb73`（scanId `scan-2026-12-12T02-47-44.928Z-c4d372a24932`；seal 链续：P22-A3 终态树 `ad8b8519…` → P22-B 已提交树 `71861e09…`）。
 
 **登记**：① pp 开关用 Switch（basic.planChildren 布尔先例零新交互词汇）+ 关态渲染 1 行入口行（开关须可见方可开启——「零漂移」语义 = 锚点零漂移 + 默认零字段零读数，150 组实测无泄漏）；② LIFE_TABLE_READY 为 spec 未列出的必要新增导出（置空态闸）；③ lensPersonalPension 未落（spec 标注可选）；④ 补采轮待办：生命表逐岁值入库（脚本已备、双渠道已实证附件缺位——若官方后续补附件即可跑批）。
 
