@@ -657,6 +657,31 @@ bash scripts/deploy.sh            # 构建 → dist 内嵌仓提交 → 强推 g
 
 ---
 
+### 6.18 项目研究阶段收官（2026-12-12）
+
+**状态**：从「活跃开发」切换为「维护」。
+
+**收官提交链**：P20 六提交（fcc4c5e→735a17f）→ P22-A1（b789f58）→ A2（86ac6ff/4d8e72c）→ A3（b6650fa/7f25aa4/f352eaa）→ B（b3e5f17/85d8e77）→ C（9e413ee/58ab106）→ knip 清理（38c68f1）→ 不变量审计（479b0ec）→ P23 路线图（8011bb2）→ P23-1 #1（da2f529）→ 过渡性提示（dd1fd93）→ P22-B 补提交（85d8e77）→ P22-C 补提交（38c68f1/f352eaa）→ 本收官。
+
+**Mimosa seal 链**（九枚全 0 发现）：`1d8d6557`（P19 期）→ `ab47e329`（P22-A1）→ `20e76f78`（H-02 树）→ `fd67c62b`（P22-B/C 树）→ `825babed`（P22-A3/B 树）→ `d2a86d42`（P22-A2 提交树）→ `ad8b8519`（P22-A3 终态树）→ `39a1af96`（P22-A1 树）→ **`cf77f9ef`（收官终态树）**。
+
+**分支**：仅 `main`（唯一功能分支）+ `origin/gh-pages`（部署目标，自动生成）。无待清理分支。
+
+**已知遗留（全部有主）**：
+- 生命表逐岁值补采——脚本 `scripts/fetch-life-table-2025.mjs` 已备双渠道探批（附件 0 条实证），半年滚动重探
+- lifecycle L5③ ≤50ms 性能预算——静机复跑已绿（本会话），下次负载下复现则按 §10 教训处理
+- 旧分享链接（v9 以下）一次性失效——share v10 预期行为
+- check-param-sync 机制 B 中 PlanReport +1 行（未来记账利率）未入断言——A3 spec 标注可选
+
+**维护指南**：
+- 参数年度更新：按各数据文件 `@data-meta NEXT_DUE` 窗口复核（NBS 工资 5-6 月、人社部利率/月数/退休年龄 7-8 月、汇率季度）
+- 数据补采：`node scripts/fetch-life-table-2025.mjs`（半年滚动）
+- 门禁总入口：`npm run check:all`（16 步全量）或 `node scripts/check-all.mjs --full`（含 330 组零滚动矩阵）
+- 部署：`bash scripts/deploy.sh`（推 gh-pages 分支）
+- 交接文档：本文档（docs/handover.md）——§6 各批次收口记录 + §8 未竟项台账 + §10 流程教训
+
+---
+
 ## 7. 设计宪法要点
 
 - 设计语言与签名元素：[design-language.md](design-language.md)。令牌单一事实来源在 `src/data/defaults.ts`。
